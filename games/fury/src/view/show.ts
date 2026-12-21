@@ -134,7 +134,7 @@ export function resetLineup(show: Show, s: FuryState, instant: boolean) {
   show.arena.plague.active = s.muts.includes('plague');
   show.arena.rain.active = rain;
   show.arena.doom.stop = stop;
-  show.gore.wipe();
+  show.gore.wipe(instant ? 'reset' : 'travel');
   show.lens.clear();
   show.press.clear();
   show.stolen?.destroy();

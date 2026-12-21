@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { type TestContext } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
 import { createScope } from '../../../../packages/core/src/index';
 import {
@@ -16,35 +16,39 @@ import { FurySession } from '../../src/session';
 import { createFury } from '../../src/sim/sim';
 import { Litter } from '../../src/view/arena/litter';
 import { prepareFury } from '../../src/view/context';
-import type { StageHost } from '../../src/view/stage';
+import { fitLayout, type StageHost } from '../../src/view/stage';
 import { Gore } from '../../src/view/gore';
+import { marchingSheep } from '../combat/entrants';
 import { shaderCanvas } from '../support/shader-canvas';
 import { theatre } from '../support/theatre';
 import { openingRoom } from './sound-room';
 
-void test('a failed first pose leaves no stage or renderer listener after the level ends', async (t) => {
+async function openingStage(t: TestContext) {
   const { audio } = await openingRoom(t, 128);
   const options = { seed: 11 };
   const kit = await prepareFury(audio, options);
   const cues = new FuryCues({ play() {} }, audio);
-  const root = new Litter().view;
+  return { kit, cues, state: createFury(options), stage: new Litter().view };
+}
+
+void test('a failed first pose leaves no stage or renderer listener after the level ends', async (t) => {
+  const { kit, cues, state, stage } = await openingStage(t);
   const renderer = { background: { color: 0 } };
-  const render = Object.assign(new FakeRenderHost(), { stage: root, renderer });
+  const render = Object.assign(new FakeRenderHost(), { stage, renderer });
   const host = render as unknown as StageHost;
   const platform = new FakePlatform();
   const size = platform.viewport.get();
-  const s = createFury(options);
   t.mock.method(kit.art, 'common', () => {
     throw new Error('Pose unavailable');
   });
   try {
     assert.throws(
-      () => new FurySession(host, size, { ...kit, cues }, s),
+      () => new FurySession(host, size, { ...kit, cues }, state),
       /Pose unavailable/,
     );
-    assert.equal(root.children.length, 3);
+    assert.equal(stage.children.length, 3);
     render.scope('level').dispose();
-    assert.equal(root.children.length, 0);
+    assert.equal(stage.children.length, 0);
     renderer.background.color = 0;
     render.lose();
     render.recreate();
@@ -53,6 +57,64 @@ void test('a failed first pose leaves no stage or renderer listener after the le
     kit.art.dispose();
     render.dispose();
     platform.dispose();
+  }
+});
+
+void test('releasing a level after the last rider dismounts frees its pooled body and detached joints', async (t) => {
+  const { kit, cues, state, stage } = await openingStage(t);
+  const screen = {
+    width: 320,
+    height: 568,
+    dpr: 2,
+    safe: { left: 0, top: 0, bottom: 0, right: 0 },
+  };
+  const level = createScope('level');
+  const child = level.child.bind(level);
+  const slot = Object.assign(level, {
+    child: (name: string) =>
+      Object.assign(child(name), {
+        target: () => kit.art.common('carnage/splat'),
+      }),
+  });
+  const use: PassRegistry['use'] = (pass, scope) =>
+    scope.own(Object.assign(unownedPass(pass), { prepare() {} }));
+  const renderer = {
+    background: {},
+    screen,
+    resolution: 1,
+    render() {},
+    generateTexture: () => ({ destroy() {} }),
+  };
+  const render = Object.assign(new FakeRenderHost({ tier: 3 }), {
+    stage,
+    renderer,
+    passes: { use },
+    scope: () => slot,
+  });
+  const host = render as unknown as StageHost;
+  try {
+    const run = new FurySession(host, screen, { ...kit, cues }, state);
+    state.phase = 'wave';
+    marchingSheep(state, 0.3, 1).riders = 6;
+    run.update(state, 0, 0, []);
+    const rider = stage.getChildByLabel('rider', true);
+    if (!rider) assert.fail('Missing rider');
+    const joints = rider.children.slice();
+    assert.equal(joints.length, 4);
+    state.enemies.length = 0;
+    run.update(state, 0, 0, []);
+    assert.equal(rider.parent, null);
+    assert.equal(rider.destroyed, false);
+    level.dispose();
+    run.dispose();
+    assert.equal(rider.destroyed, true);
+    assert.equal(joints.filter((part) => part.destroyed).length, 4);
+    assert.equal(stage.children.length, 0);
+  } finally {
+    level.dispose();
+    render.dispose();
+    stage.destroy({ children: true });
+    kit.art.dispose();
   }
 });
 
@@ -125,7 +187,7 @@ void test('quitting before physics arrives leaves first contact available for Re
   assert.equal(warm.mock.callCount(), 1);
 });
 
-void test('the first falling body lands in the local world without requesting another warmup at stage entry', async (t) => {
+async function openingGore(t: TestContext) {
   shaderCanvas(t);
   const art = theatre(t, 96, 96);
   await art.prepareCommon();
@@ -149,22 +211,62 @@ void test('the first falling body lands in the local world without requesting an
     host as unknown as ConstructorParameters<typeof Gore>[3],
     () => 0.5,
   );
-  try {
-    const physics = await loadPhysics();
-    const warm = t.mock.method(physics, 'warmContacts');
-    gore.prepare(physics);
-    const world = gore.world();
-    const body = world?.fling(
-      { x: 0, y: -38, w: 20, h: 20, vx: 0, vy: 20, spin: 0 },
-      0,
-    );
-    world?.advance(240);
-    assert.equal(Math.round(body?.at[4] ?? 0), -4);
-    assert.equal(gore.world(), world);
-    assert.equal(warm.mock.callCount(), 0);
-  } finally {
+  t.after(() => {
     gore.dispose();
     level.dispose();
     layer.destroy({ children: true });
+  });
+  return { gore, layer };
+}
+
+void test('the first falling body lands in the local world without requesting another warmup at stage entry', async (t) => {
+  const { gore } = await openingGore(t);
+  const physics = await loadPhysics();
+  const warm = t.mock.method(physics, 'warmContacts');
+  gore.prepare(physics);
+  const world = gore.world();
+  const body = world?.fling(
+    { x: 0, y: -38, w: 20, h: 20, vx: 0, vy: 20, spin: 0 },
+    0,
+  );
+  world?.advance(240);
+  assert.equal(Math.round(body?.at[4] ?? 0), -4);
+  assert.equal(gore.world(), world);
+  assert.equal(warm.mock.callCount(), 0);
+});
+
+void test('successive crossings keep a single spray pool through landings, flips and a final hard reset', async (t) => {
+  const { gore, layer } = await openingGore(t);
+  const layout = fitLayout({
+    width: 320,
+    height: 568,
+    dpr: 2,
+    safe: { left: 0, right: 0, top: 0, bottom: 0 },
+  });
+  const floor = layer.children.length;
+  gore.spray(0, -80, 0xff0000, 320, 1);
+  const original = new Set(layer.children.slice(floor));
+  assert.equal(original.size, 320);
+  gore.update(1, layout);
+  assert.equal(layer.children.length, floor);
+  for (const active of [0, 21, 320]) {
+    gore.spray(0, -80, 0xff0000, active, 1);
+    gore.partSpray({ x: 0, y: -80 });
+    assert.equal(gore.backspray.children.length, active);
+    gore.wipe('travel');
+    assert.equal(gore.backspray.children.length, 0);
+    assert.equal(layer.children.length, floor);
+    gore.giblets(0, -80, 0xffff00, 1, -1);
+    gore.spray(0, -80, 0x00ff00, 319, -1);
+    const fresh = layer.children.slice(floor);
+    assert.equal(fresh.length, 320);
+    assert.equal(fresh.filter((p) => original.has(p)).length, 320);
+    assert.deepEqual(
+      fresh.slice(0, 2).map((p) => p.tint),
+      [0xffffff, 0x00ff00],
+    );
+    gore.wipe('travel');
   }
+  gore.wipe();
+  assert.equal([...original].filter((p) => p.destroyed).length, 320);
 });

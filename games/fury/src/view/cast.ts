@@ -1,5 +1,5 @@
 import { circuitLength } from '../sim/content/worlds';
-import type { Container, PointData } from 'pixi.js';
+import { type Container, GraphicsContext, type PointData } from 'pixi.js';
 import type { FuryCues } from '../audio/player';
 import { plusOneAt } from '../sim/content/realms';
 import type { Enemy, FuryEvent, FuryState, Side } from '../sim/types/types';
@@ -43,6 +43,7 @@ export class CastView {
   private readonly cap = new HatSpot();
   private readonly layer: Container;
   private readonly shadows: Container;
+  private readonly shade = new GraphicsContext();
   private readonly art: FuryArt;
   private readonly tethers = new Tethers();
   private readonly torches: Torches;
@@ -64,6 +65,7 @@ export class CastView {
     this.cues = cues;
     this.layer = layer;
     this.shadows = shadows;
+    shadows.once('destroyed', () => this.shade.destroy());
     this.art = art;
     this.torches = new Torches(layer);
     this.tins = new TinHats(layer, art.get(TIN_HAT));
@@ -83,7 +85,8 @@ export class CastView {
     if (prior) this.drop(e.uid);
     const undead =
       e.kind === 'boss' && e.actor === plusOneAt(s.route, s.stop)?.actor;
-    const member = new CastMember(this.art, s, e, undead, rider ?? held);
+    const { art, shade } = this;
+    const member = new CastMember(art, s, e, undead, rider ?? held, shade);
     if (member.player instanceof Player) member.player.setMotion(this.motion);
     if (rider) member.release = { x: rider.view.x, y: rider.view.y };
     this.layer.addChild(member.sprite);
@@ -315,10 +318,8 @@ export class CastView {
 
   /** A perched headliner fills its wing up to the eyebrows, including during the hit hold. */
   fillsWing(side: Side) {
-    for (const member of this.members.values()) {
-      if (member.x * side > 0 && member.player instanceof Headliner)
-        return true;
-    }
+    for (const { x, player } of this.members.values())
+      if (x * side > 0 && player instanceof Headliner) return true;
     return false;
   }
 
@@ -412,8 +413,7 @@ export class CastView {
     this.treads.clear();
     this.soapbox.clear();
     this.blows.clear();
-    const everyone = [...this.members.keys()];
-    for (const uid of everyone) this.drop(uid);
+    for (const uid of this.members.keys()) this.drop(uid);
     this.tins.clear();
     this.tethers.clear();
   }

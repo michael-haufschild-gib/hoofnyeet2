@@ -3,6 +3,7 @@ import test from 'node:test';
 import { createFury } from '../../src/sim/sim';
 import { FuryArt } from '../../src/view/art';
 import { CastView } from '../../src/view/cast';
+import type { CastMember } from '../../src/view/players/member';
 import { marchingSheep } from '../combat/entrants';
 import { Litter } from '../../src/view/arena/litter';
 import { CombatInk } from '../../src/view/fx/combat-ink';
@@ -71,6 +72,54 @@ void test('torches retire one flame at a time and release the last shader and sh
     buffers.map((b) => b.destroyed),
     [true, true, true],
   );
+});
+
+void test('actor shadows share one floor shape through exits and travel and release it with that floor alone', (t) => {
+  shaderCanvas(t);
+  const art = new FuryArt();
+  t.after(() => art.dispose());
+  function stage() {
+    const actors = new Litter().view;
+    const floor = new Litter().view;
+    const cast = new CastView(actors, floor, art);
+    const s = createFury({ seed: 23 });
+    const enter = (side: -1 | 1) => {
+      const e = marchingSheep(s, 0.2, side);
+      cast.enter(s, e.uid, 340);
+      const shadow = floor.getChildAt<CastMember['shadow']>(
+        floor.children.length - 1,
+      );
+      return { shadow, uid: e.uid };
+    };
+    t.after(() => {
+      cast.clear();
+      actors.destroy({ children: true });
+      floor.destroy({ children: true });
+    });
+    return { floor, cast, enter };
+  }
+  const { floor, cast, enter } = stage();
+  const left = enter(-1);
+  const right = enter(1).shadow;
+  const { context } = right;
+  const other = stage().enter(-1).shadow;
+  assert.notEqual(left.shadow, right);
+  assert.equal(left.shadow.context, context);
+  assert.notEqual(other.context, context);
+  assert.ok(left.shadow.x < 0 && right.x > 0);
+  assert.deepEqual([context.bounds.width, context.bounds.height], [80, 18]);
+  cast.take(left.uid);
+  assert.equal(left.shadow.destroyed, true);
+  assert.equal(context.destroyed, false);
+  context.unload();
+  cast.clear();
+  assert.equal(right.destroyed, true);
+  assert.equal(enter(1).shadow.context, context);
+  assert.equal(context.instructions.length, 1);
+  cast.clear();
+  floor.destroy({ children: true });
+  assert.equal(context.destroyed, true);
+  assert.equal(other.context.destroyed, false);
 });
 
 void test('a sprung prize on the same ticket drops its live flame and helmet while the prize stays in flight', (t) => {

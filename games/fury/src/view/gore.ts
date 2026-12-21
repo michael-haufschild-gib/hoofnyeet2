@@ -345,9 +345,8 @@ export class Gore {
       if (!bit) continue;
       this.stepBit(bit, dt, layout);
       if (bit.life > 0) continue;
-      bit.sprite.removeFromParent();
       this.bits.splice(i, 1);
-      this.spare.push(bit);
+      this.park(bit);
     }
     this.flyingBodies(dt, layout.span);
   }
@@ -382,17 +381,23 @@ export class Gore {
     for (const bit of this.bits) bit.sprite.x -= dx;
   }
 
-  private clearBits() {
-    for (const bit of this.bits) bit.sprite.destroy();
-    for (const bit of this.spare) bit.sprite.destroy();
+  private park(bit: Bit) {
+    bit.sprite.removeFromParent();
+    this.spare.push(bit);
+  }
+
+  private clearBits(travel = false) {
+    for (const bit of this.bits) this.park(bit);
     this.bits.length = 0;
+    if (travel) return;
+    for (const bit of this.spare) bit.sprite.destroy();
     this.spare.length = 0;
   }
 
   /** Scrubs the floor and clears the air, for a change of world, whose gravity the next physics world takes. */
-  wipe() {
+  wipe(mode: 'travel' | 'reset' = 'reset') {
     this.offal = new Offal();
-    this.clearBits();
+    this.clearBits(mode === 'travel');
     for (const corpse of this.corpses.splice(0)) corpse.sprite.destroy();
     this.tumble?.free();
     this.tumble = null;

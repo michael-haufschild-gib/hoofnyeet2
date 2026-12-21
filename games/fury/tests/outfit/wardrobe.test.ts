@@ -71,6 +71,28 @@ void test('a held outfit travels with its old coat before the next level adds th
   assert.equal(beans, attachment(pony, 'beans'));
 });
 
+void test('a new broadside releases its old carriage geometry and the last carriage retires with Buttercup', (t) => {
+  const { pony, state, draw } = ponyRing(t);
+  const carriage = () => {
+    const rack = pony.view.getChildByLabel('broadside', true);
+    if (!rack) assert.fail('Missing broadside');
+    const rail = rack.getChildAt<PonyView['shadow']>(0);
+    assert.equal(rail.label, 'carriage');
+    return rail.context;
+  };
+  state.perks = ['cod', 'coil', 'honk'];
+  draw();
+  const first = carriage();
+  assert.equal(first.instructions.length, 3);
+  state.perks.push('frog');
+  draw();
+  const last = carriage();
+  assert.equal(first.destroyed, true);
+  assert.equal(last.destroyed, false);
+  pony.view.destroy({ children: true });
+  assert.equal(last.destroyed, true);
+});
+
 void test('the can rattles at the sound of a fart, spits fuel, then resets across a pair of missed frames', (t) => {
   const { pony, state, draw } = ponyRing(t);
   state.perks = ['beans', 'beans', 'beans', 'frog'];

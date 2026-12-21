@@ -382,6 +382,7 @@ export class FurySession {
     this.show.halftime.clear();
     this.show.front.clear();
     this.show.press.clear();
+    this.show.cast.clear();
     this.show.gore.dispose();
     this.show.arena.dispose();
     this.stage.dispose();

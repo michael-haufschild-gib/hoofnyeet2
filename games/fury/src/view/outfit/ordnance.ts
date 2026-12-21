@@ -56,6 +56,8 @@ const SEATS = [
 
 function brace(tack: Container, y: number) {
   const rail = new Graphics();
+  const context = rail.context;
+  rail.once('destroyed', () => context.destroy());
   rail.label = 'carriage';
   for (const [width, color] of [
     [10, 0x340e1b],

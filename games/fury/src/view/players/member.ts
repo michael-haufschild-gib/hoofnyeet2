@@ -74,7 +74,7 @@ function picture(e: Enemy, art: FuryArt, s: FuryState, undead: boolean) {
     return new Player('broccoli', art);
   if (shootsHoops(s.stop, actor)) return new Player('hogball', art);
   if (PERFORMERS[actor]) return new Player(actor, art);
-  return new Sprite(art.actor(actor));
+  return new Sprite({ texture: art.actor(actor), anchor: 0.5 });
 }
 
 function patient(s: FuryState, actor: ActorId, art: FuryArt, body: Container) {
@@ -96,7 +96,7 @@ export class CastMember {
   readonly pitch: Pitch | null;
   release: Release | null = null;
   readonly actor: ActorId;
-  readonly shadow = new Graphics().ellipse(0, 0, 40, 9).fill(0x000000);
+  readonly shadow: Graphics;
   readonly def: ActorDef;
   readonly lane: number;
   readonly kind: Enemy['kind'];
@@ -119,7 +119,12 @@ export class CastMember {
     e: Enemy,
     undead: boolean,
     held?: Player,
+    shade?: Graphics['context'],
   ) {
+    // The first actor draws the ellipse. Only position, scale and alpha vary per actor.
+    this.shadow = new Graphics(shade);
+    if (!shade?.instructions.length)
+      this.shadow.ellipse(0, 0, 40, 9).fill(0x000000);
     this.art = art;
     this.actor = e.actor;
     this.kind = e.kind;
@@ -132,7 +137,6 @@ export class CastMember {
     const player = held ?? this.disc?.view ?? picture(e, art, s, undead);
     this.player = player;
     this.sprite = 'view' in player ? player.view : player;
-    if (player instanceof Sprite) player.anchor.set(0.5);
     if (player instanceof Headliner) this.sprite.pivot.y = -this.def.h * 0.47;
     this.lane = approachLane(s, e);
     this.sprite.label = e.actor;

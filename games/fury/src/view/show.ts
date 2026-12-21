@@ -122,8 +122,9 @@ export function wireSpatter({
   };
 }
 
-/** 0 when unhurt, 1 when the next hit kills. */
+/** Keep the verdict honest, then let the warning fade on the way out. */
 export function dangerOf(s: FuryState) {
+  if (s.phase === 'travel') return 0;
   const { hearts, maxHearts } = s.pony;
   return Math.min(1, (maxHearts - hearts) / Math.max(1, maxHearts - 1));
 }
@@ -138,6 +139,7 @@ export function resetLineup(show: Show, s: FuryState, instant: boolean) {
   show.arena.doom.stop = stop;
   show.gore.wipe(instant ? 'reset' : 'travel');
   show.lens.clear();
+  show.ink.clearInjury();
   show.press.clear();
   show.stolen?.destroy();
   delete show.stolen;

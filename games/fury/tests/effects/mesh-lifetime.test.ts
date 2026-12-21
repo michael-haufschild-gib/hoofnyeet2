@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import test, { before } from 'node:test';
 import { bookRoadshow } from '../../src/view/players/booking';
-import { createFury } from '../../src/sim/sim';
+import { LEGACY_MAX_DT } from '../../../../packages/host/src/index';
+import { choosePerk, createFury } from '../../src/sim/sim';
+import { NEVER, PHASE_TIME, STEP } from '../../src/sim/tuning';
+import { dangerOf, resetLineup, type Show } from '../../src/view/show';
+import { stageWave } from '../combat/venue-run';
+import { ponyRing } from '../rigs/pony-ring';
+import { playFury, stepOnce } from '../support/fury-bot';
 import { FuryArt } from '../../src/view/art';
 import { CastView } from '../../src/view/cast';
 import type { CastMember } from '../../src/view/players/member';
@@ -181,7 +187,9 @@ function slots(ink: CombatInk) {
   const { uLeft, uRight } = pair;
   if (!(uLeft instanceof Float32Array) || !(uRight instanceof Float32Array))
     assert.fail('Missing ring vectors');
-  return { uLeft, uRight };
+  if (!('uMood' in pair) || !(pair.uMood instanceof Float32Array))
+    assert.fail('Missing combat wash');
+  return { uLeft, uRight, mood: pair.uMood };
 }
 
 void test('a third hit reuses the oldest ring and the last fading stroke retires the panel', (t) => {
@@ -238,3 +246,116 @@ void test('turning a phone crops only clear sky and keeps impact UVs on the full
   }
   assert.equal(uploads, 3);
 });
+
+function crossing(pony: Show['pony'], ink: CombatInk) {
+  const idle = () => {};
+  const prop = { clear: idle };
+  return {
+    pony,
+    ink,
+    arena: { plague: {}, rain: {}, doom: {} },
+    front: { arrive: idle },
+    art: { keepTrip: idle },
+    gore: { wipe: idle },
+    lens: prop,
+    press: prop,
+    cast: prop,
+    halftime: prop,
+    supers: prop,
+    stunts: prop,
+    gizmos: prop,
+    extras: prop,
+    machinery: prop,
+  } as unknown as Show;
+}
+
+void test('an instant retry clears the held wound and keeps unrelated flame, rampage and ring channels intact', (t) => {
+  const s = createFury({ seed: 11, retry: 'death' });
+  const { pony } = ponyRing(t, s);
+  const ink = new CombatInk();
+  t.after(() => ink.dispose());
+  const layout = screen(568, 320);
+  const { mood, uLeft } = slots(ink);
+  ink.update(LEGACY_MAX_DT, layout, true, 1);
+  ink.wound();
+  ink.heat(0.5);
+  ink.shock(0.125, 0.25, 1);
+  const aura = mood[0];
+  assert.ok((aura ?? 0) > 0 && mood[1] === 1 && (mood[2] ?? 0) > 0);
+  resetLineup(crossing(pony, ink), s, true);
+  ink.update(0, layout, false, dangerOf(s));
+  assert.deepEqual([...mood], [aura, 0, 0, 0.5]);
+  assert.deepEqual([...uLeft], [0.125, 0.25, 0, 1]);
+});
+
+for (const [level, hz, route] of [
+  [37, 60, 'direct'],
+  [45, 15, 'demolition'],
+] as const) {
+  void test(`a last-heart ${route} crossing at ${hz} Hz fades the warning and hands a clean frame to level ${level + 1}`, (t) => {
+    const s = stageWave(level);
+    s.phase = 'clear';
+    s.pony.hearts = 1;
+    s.pony.mendAt = NEVER;
+    const { pony, draw } = ponyRing(t, s);
+    const head = pony.rig.slotIndex.get('head') ?? -1;
+    const face = () => pony.rig.attachments[pony.pose.attachment[head] ?? -1];
+    const ink = new CombatInk();
+    t.after(() => ink.dispose());
+    const { mood } = slots(ink);
+    const layout = screen(320, 568);
+    const stride = Math.round(1 / (hz * STEP));
+    const dt = Math.min(LEGACY_MAX_DT, stride * STEP);
+    const frame = () => {
+      draw();
+      ink.update(dt, layout, false, dangerOf(s));
+    };
+    const rim = () => mood[2] ?? 0;
+    assert.equal(dangerOf(s), 1);
+    for (let i = 1; i <= Math.round(PHASE_TIME.clear / STEP); i++) {
+      stepOnce(s);
+      if (i % stride === 0) frame();
+    }
+    assert.deepEqual([s.phase, dangerOf(s)], ['pick', 1]);
+    assert.ok(rim() > 0.98);
+    choosePerk(
+      s,
+      s.offer.findIndex((id) => id !== 'udder' && id !== 'helmet'),
+    );
+    const last = Math.round(PHASE_TIME.travel / STEP);
+    for (let tick = 1; tick < last; tick++) {
+      stepOnce(s);
+      if (tick % stride === 0) frame();
+      if (tick === stride) assert.ok(rim() > 0.8 && rim() < 0.96);
+    }
+    draw();
+    assert.deepEqual(
+      [s.phase, s.pony.hearts, face()],
+      ['travel', 1, 'face:spring'],
+    );
+    assert.ok(rim() > 0 && rim() < 0.02);
+    stepOnce(s);
+    assert.equal(
+      s.demolition?.target,
+      route === 'direct' ? undefined : 'orphanage',
+    );
+    if (s.demolition) playFury(s, (now) => now.phase === 'intro', 60);
+    assert.deepEqual([s.phase, s.pony.hearts], ['intro', s.pony.maxHearts]);
+    resetLineup(crossing(pony, ink), s, false);
+    ink.update(0, layout, false, dangerOf(s));
+    draw();
+    assert.deepEqual(
+      [face(), mood[1], rim(), ink.view.visible],
+      ['head', 0, 0, false],
+    );
+    playFury(s, (now) => now.phase === 'wave', 65);
+    frame();
+    assert.deepEqual([s.phase, rim()], ['wave', 0]);
+    marchingSheep(s, s.time - 0.3, 1);
+    const hurt = stepOnce(s).find((e) => e.type === 'hurt');
+    if (!hurt) assert.fail('Expected a fresh contact');
+    ink.wound();
+    frame();
+    assert.ok((mood[1] ?? 0) > 0.8 && rim() > 0);
+  });
+}

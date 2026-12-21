@@ -148,6 +148,12 @@ export class CombatInk extends ArenaQuad {
     this.mood[1] = 1;
   }
 
+  /** The fight layer can spend an entire demolition hidden with the last travel frame held. */
+  clearInjury() {
+    this.mood[1] = 0;
+    this.mood[2] = 0;
+  }
+
   /** Washes the lane in gold at the point of impact. */
   flash(amount: number) {
     this.frame[0] = Math.max(this.frame[0] ?? 0, amount);

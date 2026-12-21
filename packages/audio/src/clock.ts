@@ -88,6 +88,8 @@ class HeardClock<C extends DeviceContext> implements AudioClock {
   private lag = 0;
   /** contextTime of the last timestamp used, which a later one may not undercut. */
   private stamp = 0;
+  private heldS: number | undefined;
+  private earliestStampMs: number | undefined;
 
   constructor(audio: AudioDevice<C>, page: Pick<FramePort, 'now'>, wake: Wake) {
     this.audio = audio;
@@ -119,6 +121,7 @@ class HeardClock<C extends DeviceContext> implements AudioClock {
   now(): number {
     const ms = this.page.now();
     const mode = this.mode();
+    if (mode !== 'device') this.heldS ??= this.audio.context?.currentTime;
     if (mode === 'held') {
       this.last = 'held';
       this.simMs = ms;
@@ -218,18 +221,33 @@ class HeardClock<C extends DeviceContext> implements AudioClock {
     const context = this.audio.context;
     if (context === null) return this.wall(ms);
     const now = context.currentTime;
+    if (this.heldS !== undefined) {
+      // A cached pair can look recent on a frozen context. Accept only page
+      // times the renderer could have reached since it started moving again.
+      this.earliestStampMs = ms - (now - this.heldS) * 1000;
+      this.heldS = undefined;
+    }
     const ts = context.getOutputTimestamp?.();
     const at = ts?.contextTime ?? 0;
     const pt = ts?.performanceTime ?? 0;
+    const heard = at + (ms - pt) / 1000;
+    // A clock joining an already running device never saw the hold. Its
+    // first speaker sample cannot project beyond what has been rendered.
+    const fresh =
+      this.earliestStampMs === undefined
+        ? heard <= now
+        : pt >= this.earliestStampMs;
     if (
       at > 0 &&
       pt > 0 &&
+      fresh &&
       at <= now &&
       now - at <= STALE_S &&
       at >= this.stamp
     ) {
+      this.earliestStampMs ??= pt;
       this.stamp = at;
-      this.heard = at + (ms - pt) / 1000;
+      this.heard = heard;
       this.lag = now - this.heard;
       return 'timestamp';
     }

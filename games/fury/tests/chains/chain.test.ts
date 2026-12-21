@@ -16,7 +16,7 @@ import {
   playButtons,
   specialFires,
 } from '../combat/entrants';
-import { fingerings, settledTap } from '../rhythm/fingering';
+import { fingerings, firstFingering, settledTap } from '../rhythm/fingering';
 import { leadToFinal, waitForSlot } from '../lessons/player';
 
 function launch(s: FuryState, code: FootCode) {
@@ -69,6 +69,38 @@ void test('all 298 thumb orders can start one step into the previous POWER and l
     }
   }
   assert.equal(orders, 298);
+});
+
+void test('each of the 2450 different POWER pairs launches before the first show ends and keeps the paid SPECIAL intact', () => {
+  // One box every 100 ms, including the four-tick spread inside a two-thumb chord.
+  const rows = FOOTWORK.map(({ code }) => ({
+    code,
+    row: firstFingering(code, 12),
+  }));
+  let pairs = 0;
+  for (const first of FOOTWORK) {
+    const active = commandArena();
+    const opened = launch(active, first.code);
+    const end = opened + commandShow(first.code).ticks;
+    for (const { code, row } of rows) {
+      if (first.code === code) continue;
+      const s = structuredClone(active);
+      const name = first.code + ' into ' + code;
+      const fires = link(s, row);
+      assert.deepEqual(
+        fires.map((event) => event.footwork?.code),
+        [code],
+        name,
+      );
+      const due = opened + 1 + (row.at(-1)?.tick ?? 0) + CHORD_TICKS;
+      assert.equal(s.meter.special?.startTick, due, name);
+      assert.ok(s.step < end, name);
+      assert.equal(specialCharge(s), specialCost(s.stop), name);
+      assert.equal(s.tally.lastSpecial, undefined, name);
+      pairs++;
+    }
+  }
+  assert.equal(pairs, 2450);
 });
 
 void test('a new opener between the last SPECIAL down and its confirmation still counts for the next page', () => {

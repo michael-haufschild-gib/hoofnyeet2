@@ -19,12 +19,12 @@ function button(key: string | undefined): FootPad {
   if (key === 'L' || key === 'R' || key === 'P' || key === 'S') return key;
   assert.fail('Unsupported physical button');
 }
-/** Every physical pair order, twenty ticks between boxes and four within a pair. */
-export function fingerings(piece: FootFigure) {
+/** Every physical pair order, four ticks within a pair and a chosen gap between boxes. */
+export function fingerings(piece: FootFigure, gap = 20) {
   let rows: FootPress[][] = [[]];
   for (const { key, slot } of piece.notes) {
     const first = button(key[0]);
-    const tick = slot * 20;
+    const tick = slot * gap;
     const a = { key: first, tick };
     if (key.length === 1) {
       for (const line of rows) line.push(a);
@@ -40,8 +40,8 @@ export function fingerings(piece: FootFigure) {
   return rows;
 }
 /** The first printed finger order, including each held second tap. */
-export function firstFingering(code: FootFigure['code']) {
-  const line = fingerings(footFigure(code))[0];
+export function firstFingering(code: FootFigure['code'], gap = 20) {
+  const line = fingerings(footFigure(code), gap)[0];
   if (!line) assert.fail('Missing input');
   return line;
 }

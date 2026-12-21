@@ -128,6 +128,19 @@ Each cell counts clears out of 384. The strict two-thumb hands needed at least 2
 
 A recording can stick to an eight-move rotation without getting lost. Test that part with people. In particular, check whether a player who has drilled the first few pages can recover from a missed chord and find their next opening without looking down.
 
+### Can I start another move straight away? · rules 102
+
+Yes. The next sequence can start on the first simulation step after a launch. Its final input counts while the first attack is still playing. A second command can face the other way, and the first move keeps its own contacts. Each move has its own cooldown.
+
+We paired every legal thumb order with every other one in a controlled level 197 fight. Each trial started with a full SPECIAL. The second sequence began one step after the first launched. The two fingers of a chord landed four simulation ticks apart. This tests recognition under overlap. It does not estimate how quickly people can play.
+
+| Gap between steps | Different moves launched | Launched before the first show ended | Same move refused on cooldown | Accidental SPECIAL spends |
+| --- | ---: | ---: | ---: | ---: |
+| 100 ms | 85,436 | 85,436 | 3,368 | 0 |
+| 167 ms | 85,436 | 84,668 | 3,368 | 0 |
+
+At the slower pace, 768 second sequences finished after the first show had ended. All fired on their scheduled confirmation step. The [chain test](../games/fury/tests/chains/chain.test.ts) checks all 2,450 distinct ordered pairs at 100 ms and all 298 finger orders following a starter at 167 ms.
+
 ### Chaining moves · rules 101
 
 We replayed the same blind inputs with the earlier move still fighting when a second move starts. The second move can protect Buttercup and land its own hits. The longer protection wins. Repeating a move on cooldown still fails.

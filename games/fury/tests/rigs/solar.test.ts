@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { before } from 'node:test';
 import { createFury } from '../../src/sim/sim';
 import { FuryArt } from '../../src/view/art';
 import { CastMember } from '../../src/view/players/member';
 import { marchingSheep } from '../combat/entrants';
 import { shaderCanvas } from '../support/shader-canvas';
+import { bookCompany } from '../../src/view/openers/booking';
+
+before(() => bookCompany());
 
 /** A filter fills the screen-space bounds. Local UVs follow the painted diameter during a spin. */
 function paintedWidth(face: CastMember['sprite']) {

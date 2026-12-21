@@ -163,6 +163,9 @@
 .fury-machine-icon[data-page='tack'] {
   --plate: var(--paper-tack);
 }
+.fury-machine-icon[data-page='ticket']::before {
+  background-size: 100% 100%;
+}
 .fury-machine-icon[data-page='promotions'] {
   --plate: var(--paper-promotions);
 }

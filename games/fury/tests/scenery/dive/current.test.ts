@@ -1,3 +1,4 @@
+import { mountPainting } from '../workshop';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { realmArt, standardRoute } from '../../../src/sim/content/realms';
@@ -5,7 +6,6 @@ import { venueAt } from '../../../src/sim/content/venues';
 import { WorldAtmosphere } from '../../../src/view/fx/world-atmosphere';
 import { stageParts, venuePainting } from '../../../src/view/players/program';
 import type { paintGrid } from '../../../src/view/scenery/paint-grid';
-import { Painting } from '../../../src/view/scenery/painting';
 import { shaderCanvas } from '../../support/shader-canvas';
 import { theatre } from '../../support/theatre';
 
@@ -50,7 +50,7 @@ void test('four returning currents reverse or reframe the daylight while both ha
     const venue = venueAt(route, stop);
     const path = venuePainting(venue);
     await art.load(path);
-    const scene = new Painting(art.get(path), art, venue, 0);
+    const scene = await mountPainting(art, venue);
     scene.fit(320, 330, 253);
     scene.place(0, 4.43, 3);
     const films = scene.view

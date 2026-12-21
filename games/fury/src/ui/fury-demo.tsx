@@ -1,4 +1,4 @@
-import { PaperPicture } from './paper/pictures';
+import { PaperPicture, ticketPlate } from './paper/pictures';
 import { useContext } from 'react';
 import { outfitCell } from '../content/outfit';
 import { promotionCell } from '../content/promotions';
@@ -143,42 +143,52 @@ function Demo({ id }: { id: Demonstration }) {
   );
 }
 
-/** The offer previews the very part fitted to the saddle, also shown in Gear. */
+/** Offers and inventory share the illustration. Only equipped pieces need a fitting sheet. */
 export function PrizePicture({
   perk,
-  opening = false,
+  offer,
   level,
   loading,
 }: {
   perk: PerkId;
-  opening?: boolean;
+  offer?: 'opening' | 'ticket';
   level: number;
   loading?: 'lazy';
 }) {
   const picture = useContext(PaperPicture);
-  if (opening && (perk === 'pinball' || perk === 'rubber' || perk === 'frog'))
+  if (
+    offer === 'opening' &&
+    (perk === 'pinball' || perk === 'rubber' || perk === 'frog')
+  )
     return <Demo id={perk} />;
   const [page, cell] =
     level > 1 && isGadget(perk)
       ? (['promotions', promotionCell(perk, level)] as const)
       : outfitCell(perk);
+  const icon =
+    page === 'promotions'
+      ? undefined
+      : picture('/arcade/gear/' + perk + '.webp');
+  const plate = offer ? ticketPlate(icon) : undefined;
   return (
     <span
       aria-hidden="true"
       className="fury-machine-icon"
-      data-page={page}
+      data-page={plate ? 'ticket' : page}
+      style={plate}
       data-prize={perk}
       data-column={cell % 4}
       data-row={Math.floor(cell / 4)}
     >
-      {page !== 'promotions' && (
+      {icon && (
         <img
           key={perk}
-          src={picture('/arcade/gear/' + perk + '.webp')}
+          src={icon}
           alt=""
           width={96}
           height={96}
           loading={loading}
+          decoding={offer ? 'sync' : undefined}
           onLoad={(event) => {
             event.currentTarget.dataset.ready = 'true';
           }}

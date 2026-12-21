@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test, { type TestContext } from 'node:test';
+import test, { before, type TestContext } from 'node:test';
 import { PERCH } from '../../src/sim/combat/blast';
 import { placeEnemy } from '../../src/sim/combat/paths';
 import { createFury } from '../../src/sim/sim';
@@ -21,6 +21,9 @@ import { PonyView } from '../../src/view/pony-view';
 import { marchingSheep } from '../combat/entrants';
 import { shoeTip } from '../rigs/shoe-tip';
 import { shaderCanvas } from '../support/shader-canvas';
+import { bookCompany } from '../../src/view/openers/booking';
+
+before(() => bookCompany());
 
 function guest(t: TestContext, side: Side) {
   shaderCanvas(t);

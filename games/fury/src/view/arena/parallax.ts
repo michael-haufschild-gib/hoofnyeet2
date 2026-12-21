@@ -16,7 +16,7 @@ import { stageParts, venuePainting } from '../players/program';
 import type { Venue } from '../../sim/content/venues';
 import { Flock, type FlockKind } from '../scenery/flock';
 import { Painting } from '../scenery/painting';
-import { waterReady } from '../scenery/water';
+import { sceneryCast } from '../scenery/booking';
 import { Container, Texture } from 'pixi.js';
 import { SkyStrip } from '../fx/sky-strip';
 import type {
@@ -218,7 +218,7 @@ export class Scenery {
     const parts = stageParts(level);
     return (
       (!parts || this.art.get(parts).source !== Texture.EMPTY.source) &&
-      waterReady(level, this.art)
+      (sceneryCast(level)?.waterReady(level, this.art) ?? true)
     );
   }
 

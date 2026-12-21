@@ -1,6 +1,9 @@
 import type { TestContext } from 'node:test';
 import type { Litter } from '../../src/view/arena/litter';
-import type { Painting } from '../../src/view/scenery/painting';
+import { Painting } from '../../src/view/scenery/painting';
+import { bookScenery } from '../../src/view/scenery/booking';
+import type { Venue } from '../../src/sim/content/venues';
+import { venuePainting } from '../../src/view/players/program';
 import { fitLayout } from '../../src/view/stage';
 import { bitmapTexture } from '../../../../packages/render/src/index';
 import { FakeBitmap } from '../../../../packages/testkit/src/index';
@@ -11,6 +14,17 @@ import {
   MIDWAY_FIT,
   type MidwayLevel,
 } from '../../src/view/scenery/midway/pages';
+
+/** Direct scene tests bypass the live crossing that books the cast before mounting the picture. */
+export async function mountPainting(
+  art: FuryArt,
+  venue: Venue,
+  fade = 0,
+  plate = art.get(venuePainting(venue)),
+) {
+  await bookScenery(venue.level);
+  return new Painting(plate, art, venue, fade);
+}
 
 /** Assemble a working machine on the shipped plate, or at its original design scale. */
 export function midwayScene(t: TestContext, level: MidwayLevel, size = 1368) {

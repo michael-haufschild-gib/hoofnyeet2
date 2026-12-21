@@ -9,8 +9,7 @@ import { CastView } from '../../src/view/cast';
 import { billedLead } from '../../src/view/controls/billing';
 import { Acts } from '../../src/view/gear/acts';
 import { curtainCall } from '../../src/view/headliners/exit';
-import { Painting } from '../../src/view/scenery/painting';
-import { paintingCamera } from '../scenery/workshop';
+import { mountPainting, paintingCamera } from '../scenery/workshop';
 import type { Show } from '../../src/view/show';
 import { bossBout } from '../combat/late-cast';
 import { perfectBot, stepOnce } from '../support/fury-bot';
@@ -22,7 +21,6 @@ import {
   costumePath,
   leavingPictures,
   stopArt,
-  venuePainting,
 } from '../../src/view/players/program';
 import { findPerformer, rehearseOpening } from '../headliners/rehearsal';
 
@@ -104,7 +102,7 @@ async function valley(t: TestContext, seed = 11) {
   const art = theatre(t, 1368, 912);
   await art.prepareStop(s.route, stop);
   const venue = venueAt(s.route, stop);
-  const paper = new Painting(art.get(venuePainting(venue)), art, venue, 0);
+  const paper = await mountPainting(art, venue);
   const works = paper.works;
   if (!works || host.path.type !== 'arc')
     throw new Error('No climate entrance');

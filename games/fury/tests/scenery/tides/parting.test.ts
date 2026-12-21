@@ -3,10 +3,9 @@ import { test, type TestContext } from 'node:test';
 import { standardRoute } from '../../../src/sim/content/realms';
 import { venueAt } from '../../../src/sim/content/venues';
 import { stageParts, venuePainting } from '../../../src/view/players/program';
-import { Painting } from '../../../src/view/scenery/painting';
 import { fitLayout } from '../../../src/view/stage';
 import type { paintGrid } from '../../../src/view/scenery/paint-grid';
-import { hangPainting } from '../workshop';
+import { mountPainting, hangPainting } from '../workshop';
 import { bossBout } from '../../combat/late-cast';
 import { theatre } from '../../support/theatre';
 
@@ -30,7 +29,7 @@ async function wash(t: TestContext, venue = venueAt(ROUTE, 30), fade = 0.6) {
   await art.load(parts);
   const picture = art.get(paper);
   const sheet = art.get(parts);
-  const scene = new Painting(picture, art, venue, fade);
+  const scene = await mountPainting(art, venue, fade, picture);
   const fit = hangPainting(t, scene);
   const grid = (label: string) => {
     const node = scene.view

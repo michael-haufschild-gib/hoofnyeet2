@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { before } from 'node:test';
 import sharp from 'sharp';
 import { Atlas, gridFrames } from '../../../../packages/render/src/index';
 import {
@@ -20,6 +20,9 @@ import { FuryArt } from '../../src/view/art';
 import { Headliner } from '../../src/view/headliners/headliner';
 import { HeadlinerPerformance } from '../../src/view/headliners/performance';
 import { stepOnce } from '../support/fury-bot';
+import { bookCompany } from '../../src/view/openers/booking';
+
+before(() => bookCompany());
 
 const cast: BossActor[] = [
   'baler',

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { before } from 'node:test';
 import {
   compileRig,
   createPose,
@@ -20,6 +20,9 @@ import { WAVES } from '../../src/sim/content/realms';
 import { createFury } from '../../src/sim/sim';
 import { HeadlinerPerformance } from '../../src/view/headliners/performance';
 import { stepOnce } from '../support/fury-bot';
+import { bookCompany } from '../../src/view/openers/booking';
+
+before(() => bookCompany());
 
 const frames = new Set(['0', '1', '2', '3', '4', '5']);
 

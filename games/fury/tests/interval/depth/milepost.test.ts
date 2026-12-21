@@ -1,3 +1,4 @@
+import { mountPainting } from '../../scenery/workshop';
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { venueAt, type Venue } from '../../../src/sim/content/venues';
@@ -9,8 +10,6 @@ import { Litter } from '../../../src/view/arena/litter';
 import { Milepost } from '../../../src/view/arena/milepost';
 import { Acts } from '../../../src/view/gear/acts';
 import { seatJudges } from '../../../src/view/gear/judges';
-import { venuePainting } from '../../../src/view/players/program';
-import { Painting } from '../../../src/view/scenery/painting';
 import type { Show } from '../../../src/view/show';
 import { fitLayout } from '../../../src/view/stage';
 import { letteringCanvas, posterLines } from '../../support/lettering';
@@ -138,7 +137,7 @@ void test('only the Last Supper exit retracts below the running thigh when the t
   s.stop = 7;
   await art.prepareStop(s.route, s.stop);
   const venue = venueAt(s.route, s.stop);
-  const paper = new Painting(art.get(venuePainting(venue)), art, venue, 0);
+  const paper = await mountPainting(art, venue);
   t.after(() => paper.view.destroy({ children: true, context: true }));
   paper.place(0, 2, 3);
   paper.read(s, [{ type: 'phase', phase: 'clear' }]);

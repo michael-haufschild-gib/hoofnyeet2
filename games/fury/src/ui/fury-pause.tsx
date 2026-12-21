@@ -14,7 +14,7 @@ import { venueAt } from '../sim/content/venues';
 import { retryWaiting } from '../sim/retry';
 import type { FuryState } from '../sim/types/types';
 import { perkLevel, type PerkId } from '../sim/types/perk-ids';
-import { usePromotionSheet } from './paper/pictures';
+import { fittedSheets } from './paper/pictures';
 import { PrizePicture } from './fury-demo';
 import { FuryControls, FuryGear, FuryMadness } from './fury-controls';
 import { TitleGlyph } from './fury-title-art';
@@ -225,7 +225,7 @@ export function FuryPause({
   const earned = powerCount(state.seed, state.stop);
   const cover = coverGuide(state);
   const items = [...new Set([...state.perks].reverse())];
-  const sheet = usePromotionSheet(state.gadgets.some((g) => g.level > 1));
+  const sheet = fittedSheets(kit.art, state.perks);
   return (
     <dialog
       className="fury-veil fury-paused"

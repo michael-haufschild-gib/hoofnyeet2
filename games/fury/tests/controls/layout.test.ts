@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { before } from 'node:test';
 import type { ViewportInfo } from '../../../../packages/core/src/index';
 import { furyControls, demolitionPads } from '../../src/controls';
 import { fitLayout } from '../../src/view/stage';
@@ -14,6 +14,9 @@ import { bossBout, bossLaunch } from '../combat/late-cast';
 import { stepOnce } from '../support/fury-bot';
 import { posterLines } from '../support/lettering';
 import { scoreboard } from './stand-fixture';
+import { bookCompany } from '../../src/view/openers/booking';
+
+before(() => bookCompany());
 
 function screen(
   width: number,

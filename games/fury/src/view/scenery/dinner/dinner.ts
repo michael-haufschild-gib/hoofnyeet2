@@ -4,12 +4,7 @@ import type { Phase, Side } from '../../../sim/types/types';
 import type { FuryArt } from '../../art';
 import { DinnerBell } from './feast';
 import { RoyalHeist } from './moon';
-
-/** Keep the main stunt in the portrait crop. The ridge is the first row of the fighting lane. */
-export const DINNER_FIT = {
-  moon: { x: 850, ridge: 0.6, ground: 603, height: 445 },
-  feast: { x: 484, ridge: 0.65, ground: 638, height: 335 },
-} as const;
+import { DINNER_FIT } from '../composition';
 
 const TOUCH = 0.1;
 const RELEASE = 0.128;

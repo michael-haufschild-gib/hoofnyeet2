@@ -1,3 +1,4 @@
+import { bookScenery } from '../../../src/view/scenery/booking';
 import assert from 'node:assert/strict';
 import type { TestContext } from 'node:test';
 import { venueAt } from '../../../src/sim/content/venues';
@@ -16,6 +17,7 @@ export async function mountWreckStage(t: TestContext, level: number) {
   const art = theatre(t, 1368, 912);
   await art.prepareStop(s.route, s.stop);
   const venue = venueAt(s.route, s.stop);
+  await bookScenery(venue.level);
   const fresh = () => {
     const painting = new Painting(art.get(venuePainting(venue)), art, venue, 0);
     const fit = hangPainting(t, painting);

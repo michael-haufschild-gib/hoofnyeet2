@@ -1,3 +1,4 @@
+import { bookScenery } from '../../../src/view/scenery/booking';
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { wound } from '../../../src/sim/combat/blast';
@@ -20,6 +21,7 @@ async function service(t: TestContext, level: number) {
   await art.prepareStop(state.route, state.stop);
   const venue = venueAt(state.route, state.stop);
   const plate = art.get(venuePainting(venue));
+  await bookScenery(venue.level);
   function seat() {
     const paper = new Painting(plate, art, venue, 0);
     const fit = hangPainting(t, paper);

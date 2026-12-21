@@ -8,23 +8,36 @@ import {
 import type { Side } from '../../sim/types/types';
 import type { FuryArt } from '../art';
 import type { ContactGrid } from './contact';
-import { CourtShow } from './court/show';
+import type { CourtShow } from './court/show';
 type Family = (typeof FOOT_STARTS)[number];
 
 type Tour = typeof import('./tour').TOURING_ACTS;
 type Production = CourtShow | InstanceType<Tour[keyof Tour]>;
 
 // Only the constructors survive a change of scene. Each instance owns its stage and cast.
+let court: typeof CourtShow | undefined;
 let touring: Tour | undefined;
 
 /** A borrowed set cannot fetch the rest of its players behind an open pause screen. */
 export function tourReady(earned = FOOTWORK.length) {
-  return earned <= FOOT_ENDS.length || touring !== undefined;
+  return (
+    earned === 0 ||
+    (court !== undefined &&
+      (earned <= FOOT_ENDS.length || touring !== undefined))
+  );
 }
 
-/** Start the download alongside the first ticket that can call a later troupe. */
-export async function bookTour(earned?: number) {
-  if (!tourReady(earned)) touring = (await import('./tour')).TOURING_ACTS;
+/** Each troupe arrives with the first medal that can demonstrate one of its moves. */
+export async function bookTour(earned = FOOTWORK.length) {
+  if (tourReady(earned)) return;
+  const [first, rest] = await Promise.all([
+    court ?? import('./court/show').then((m) => m.CourtShow),
+    earned > FOOT_ENDS.length
+      ? (touring ?? import('./tour').then((m) => m.TOURING_ACTS))
+      : undefined,
+  ]);
+  court = first;
+  if (rest) touring = rest;
 }
 
 /** The same performance in play and rehearsal. The earned bill is resident, one troupe is on stage. */
@@ -50,8 +63,7 @@ export class FootworkShow {
     if (!this.performance || this.family !== figure.opening) {
       this.retire();
       this.family = figure.opening;
-      const Act =
-        figure.opening === 'LLRR' ? CourtShow : touring?.[figure.opening];
+      const Act = figure.opening === 'LLRR' ? court : touring?.[figure.opening];
       if (!Act) throw new Error('Unprepared POWER move ' + code);
       this.performance = new Act(this.art);
       this.view.addChild(this.performance.view);
@@ -83,7 +95,8 @@ export class FootworkShow {
     grid?: ContactGrid,
   ): boolean {
     if (!this.performance || !this.view.visible) return false;
-    if (this.performance instanceof CourtShow) this.performance.press = press;
+    if (court && this.performance instanceof court)
+      this.performance.press = press;
     this.view.visible = this.performance.draw(ageSeconds, width, height, grid);
     return this.view.visible;
   }

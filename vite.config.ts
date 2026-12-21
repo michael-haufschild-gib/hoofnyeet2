@@ -63,13 +63,21 @@ export default defineConfig({
             // the screen entry so a retried import cannot reach its rejected URL.
             {
               name: 'combat',
-              test: /[\\/]games[\\/]fury[\\/]src[\\/](?:game|content[\\/]quips)\.ts$/,
+              // Court and the late POWER book share their strike code. A failed
+              // static child import cannot be retried during a paid crossing.
+              test: /[\\/]games[\\/]fury[\\/]src[\\/](?:game|content[\\/]quips|view[\\/]footwork[\\/](?:scored|aftermath))\.ts$/,
               priority: 21,
             },
             {
               name: 'arena',
               test: /[\\/]games[\\/]fury[\\/]src[\\/]ui[\\/]start[\\/]fight\.tsx$/,
               priority: 20,
+            },
+            // Rehearsal uses the same Buttercup as play without the arena or physics.
+            {
+              name: 'pony',
+              test: /[\\/]games[\\/]fury[\\/]src[\\/]view[\\/]pony-view\.ts$/,
+              priority: 16,
             },
           ],
         },

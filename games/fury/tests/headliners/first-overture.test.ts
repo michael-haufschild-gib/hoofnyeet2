@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test, { type TestContext } from 'node:test';
+import test, { before, type TestContext } from 'node:test';
 import { CIRCUIT } from '../../src/sim/content/worlds';
 import type { BossActor } from '../../src/sim/content/bosses';
 import {
@@ -21,6 +21,9 @@ import { CastMember } from '../../src/view/players/member';
 import { stepOnce } from '../support/fury-bot';
 import { shaderCanvas } from '../support/shader-canvas';
 import { isPaintedSprite } from '../support/theatre';
+import { bookCompany } from '../../src/view/openers/booking';
+
+before(() => bookCompany());
 
 const CAST = [
   ['jaws', 'flexPig', 'curl', 'pork link'],

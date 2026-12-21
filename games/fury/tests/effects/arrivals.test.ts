@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test, { type TestContext } from 'node:test';
+import test, { before, type TestContext } from 'node:test';
 import { random } from '../../../../packages/core/src/index';
 import { FURY_CUES } from '../../src/audio/cues';
 import { flipOver, placeEnemy } from '../../src/sim/combat/paths';
@@ -20,6 +20,9 @@ import { marchingSheep, playButtons } from '../combat/entrants';
 import { bossBout, bossLaunch } from '../combat/late-cast';
 import { playFury, stepOnce } from '../support/fury-bot';
 import { letteringCanvas } from '../support/lettering';
+import { bookCompany } from '../../src/view/openers/booking';
+
+before(() => bookCompany());
 
 function stage(t: TestContext, art = new FuryArt()) {
   const layer = new Litter().view;

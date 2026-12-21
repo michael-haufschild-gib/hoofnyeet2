@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { GADGETS, PERK_IDS } from '../../src/sim/types/perk-ids';
+import { GADGETS, PERK_IDS, type PerkId } from '../../src/sim/types/perk-ids';
 import { ENCORES } from '../../src/sim/types/special';
 import { outfitPages } from '../../src/content/outfit';
 import { choosePerk, createFury, rerollPerks } from '../../src/sim/sim';
@@ -36,7 +36,7 @@ import {
 import { prepareFury } from '../../src/view/context';
 import { FuryLoads, prepareTrip } from '../../src/loads';
 import { openingRoom } from './sound-room';
-import { paperSheets } from '../../src/ui/paper/pictures';
+import { fittedSheets, paperSheets } from '../../src/ui/paper/pictures';
 
 const PIANO = '/art/sprites/piano.webp';
 const LASER = costumePath('orbital');
@@ -46,8 +46,9 @@ const SHARED = [
   BANNER_PILOT,
   ...LOOT_ART,
   ...ENCORES.filter((id) => id !== 'orbital').map(costumePath),
-  ...Array.from(outfitPages([...PERK_IDS, ...GADGETS]), costumePath),
 ];
+const FITTINGS = outfitPages([...PERK_IDS, ...GADGETS]);
+const WARDROBE = Array.from(FITTINGS, costumePath);
 
 function verifySheets(art: FuryArt, paths: Iterable<string>) {
   for (const path of paths) {
@@ -58,11 +59,8 @@ function verifySheets(art: FuryArt, paths: Iterable<string>) {
 
 void test('Play caches all possible Farm guests, playable specials, gear offers, death props and prizes before tick zero', async (t) => {
   const { audio, requests } = await openingRoom(t, 128);
-  const options = {
-    seed: 11,
-    tutorial: true,
-    perks: ['fridge' as const, 'piano' as const],
-  };
+  const perks: PerkId[] = ['fridge', 'piano', 'feather', 'pinball'];
+  const options = { seed: 11, tutorial: true, perks };
   const s = createFury(options);
   let ready = 0;
   const { art } = await prepareFury(audio, options, undefined, () => {
@@ -70,17 +68,13 @@ void test('Play caches all possible Farm guests, playable specials, gear offers,
   });
   try {
     assert.equal(ready, 5);
-    verifySheets(art, [
-      PIANO,
-      ...SHARED,
-      ...stopArt(s.route, 0),
-      ...fightPictures(s),
-    ]);
+    const all = [PIANO, ...SHARED, ...WARDROBE];
+    verifySheets(art, [...all, ...stopArt(s.route, 0), ...fightPictures(s)]);
     assert.equal(art.ready('/art/candy-crematorium.webp'), false);
     assert.equal(requests.includes('/audio/candy.mp3'), false);
     assert.equal(requests.includes(LASER), false);
     const before = requests.slice();
-    await Promise.all(SHARED.map((path) => art.load(path)));
+    await Promise.all(all.map((path) => art.load(path)));
     assert.deepEqual(requests, before);
     assert.equal(new Set(requests).size, requests.length);
   } finally {
@@ -128,15 +122,12 @@ void test('Farm keeps every card ready and reserves only the effects in the draw
   const effects = () =>
     requests.filter((path) => [COLD, WEATHER, GAS].includes(path));
   try {
-    verifySheets(
-      art,
-      SHARED.filter((path) => path !== COLD && path !== PROMOTION),
+    verifySheets(art, SHARED);
+    assert.deepEqual(
+      requests.filter((path) => WARDROBE.includes(path)),
+      [],
     );
-    assert.equal(requests.includes(PROMOTION), false);
-    assert.match(
-      paperSheets(art.prints.get)['--paper-sidecar'] ?? '',
-      /data:image/,
-    );
+    assert.equal(paperSheets(art.prints.get)['--paper-sidecar'], undefined);
     assert.deepEqual(effects(), []);
     assert.equal(requests.includes(PIANO), false);
     s.phase = 'pick';
@@ -157,7 +148,9 @@ void test('Farm keeps every card ready and reserves only the effects in the draw
     assert.equal(art.ready(COLD), false);
     choosePerk(s, s.offer.indexOf('fridge'));
     await prepareTrip(art, audio, s);
-    verifySheets(art, [COLD, PIANO, PROMOTION]);
+    verifySheets(art, [COLD, PIANO, PROMOTION, costumePath('sidecar')]);
+    const pause = fittedSheets(art, s.perks);
+    assert.match(pause['--paper-sidecar'] ?? '', /data:image/);
     assert.equal(requests.filter((p) => p === PROMOTION).length, 1);
     assert.equal(requests.filter((p) => p === PIANO).length, 1);
     assert.equal(art.ready(WEATHER), false);

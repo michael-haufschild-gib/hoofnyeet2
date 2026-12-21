@@ -1,16 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { FACTORY_KEYS, KEYBOARD_SAVE } from '../../../src/save/keyboard';
 import { fourTickets, lastBribe, prizeBooth } from './booth';
-import { perfectBot, recordFury } from '../../support/fury-bot';
-import {
-  continueToTray,
-  furyState,
-  prepare,
-  seekTick,
-  startRun,
-  tapsIn,
-  storedFury,
-} from '../fury-fixtures';
+import { continueToTray, furyState, storedFury } from '../fury-fixtures';
 
 test('a runner can read every card, reroll once and take the second fresh perk without a pointer', async ({
   page,
@@ -103,15 +94,7 @@ test('direct fourth pick skips a rebound number, a modified key and an auto-repe
 test('a fresh Enter on the tray takes the first perk without requiring a steering press', async ({
   page,
 }) => {
-  const seed = 11;
-  const run = recordFury({ seed }, perfectBot, (s) => s.phase === 'pick');
-  await prepare(page.context(), {
-    save: { tutorialDone: true },
-    boot: { hold: true, seed },
-  });
-  await page.goto('/');
-  await startRun(page);
-  await seekTick(page, run.end, tapsIn(run));
+  const run = await continueToTray(page, 0);
   await expect(page.locator('.fury-perks')).toBeFocused();
   await page.keyboard.press('Enter');
   expect((await furyState(page)).perks.at(-1)).toBe(run.state.offer[0]);

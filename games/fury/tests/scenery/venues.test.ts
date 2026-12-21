@@ -6,8 +6,8 @@ import type { paintGrid } from '../../src/view/scenery/paint-grid';
 import {
   frameReturnVenue,
   rollReturnVenue,
-  ReturnVenue,
-} from '../../src/view/scenery/venues/venues';
+} from '../../src/view/scenery/venues/framing';
+import { ReturnVenue } from '../../src/view/scenery/venues/venues';
 
 type Grid = ReturnType<typeof paintGrid>;
 

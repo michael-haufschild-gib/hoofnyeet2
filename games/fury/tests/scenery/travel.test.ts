@@ -1,3 +1,4 @@
+import { mountPainting } from './workshop';
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { specialCharge } from '../../src/sim/combat/charge';
@@ -13,7 +14,6 @@ import {
   venuePainting,
 } from '../../src/view/players/program';
 import { composePicture } from '../../src/view/scenery/composition';
-import { Painting } from '../../src/view/scenery/painting';
 import { fitLayout } from '../../src/view/stage';
 import { chargedWave, marchingSheep, playButtons } from '../combat/entrants';
 import { bossBout, bossLaunch } from '../combat/late-cast';
@@ -75,7 +75,7 @@ async function pair(t: TestContext, stop: number) {
   await art.prepareStop(ROUTE, stop);
   const venue = venueAt(ROUTE, stop);
   const picture = art.get(venuePainting(venue));
-  const painting = new Painting(picture, art, venue, 0);
+  const painting = await mountPainting(art, venue, 0, picture);
   t.after(() => painting.view.destroy({ children: true, context: true }));
   return { art, painting, picture, venue };
 }

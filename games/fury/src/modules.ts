@@ -4,18 +4,23 @@ export function reloadNeeded(error: unknown) {
 }
 
 /**
- * Both imports can depend on the same file. Settle their retry counters
+ * Several imports can depend on the same file. Settle their retry counters
  * together, so a late first rejection cannot overtake the next attempt.
- * Media requests are cancellable and deliberately stay outside this pair.
+ * Cancellable media loads stay outside this group.
  */
 export async function openingModules<A, B>(
   left: Promise<A>,
   right: Promise<B>,
+  ...other: readonly (Promise<unknown> | undefined)[]
 ): Promise<[A, B]> {
-  const [a, b] = await Promise.allSettled([left, right]);
-  if (b.status === 'rejected' && reloadNeeded(b.reason)) throw b.reason;
+  const results = await Promise.allSettled([left, right, ...other]);
+  const failures = results.filter((result) => result.status === 'rejected');
+  const stuck = failures.find((result) => reloadNeeded(result.reason));
+  if (stuck) throw stuck.reason;
+  const [a, b, ...rest] = results;
   if (a.status === 'rejected') throw a.reason;
   if (b.status === 'rejected') throw b.reason;
+  for (const task of rest) if (task.status === 'rejected') throw task.reason;
   return [a.value, b.value];
 }
 

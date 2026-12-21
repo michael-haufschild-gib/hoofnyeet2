@@ -1,7 +1,12 @@
 import type { RealmId } from '../../sim/content/realms';
-import { DINNER_FIT } from './dinner/dinner';
 import { MIDWAY_FIT, isMidwayLevel } from './midway/pages';
-import { frameReturnVenue } from './venues/venues';
+import { frameReturnVenue } from './venues/framing';
+
+/** Keep the main stunt in the portrait crop. The ridge is the first row of the fighting lane. */
+export const DINNER_FIT = {
+  moon: { x: 850, ridge: 0.6, ground: 603, height: 445 },
+  feast: { x: 484, ridge: 0.65, ground: 638, height: 335 },
+} as const;
 
 // Keep each mechanism's lowest moving part clear of the lane on shallow screens.
 function anchored(

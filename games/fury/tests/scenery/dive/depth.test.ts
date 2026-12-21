@@ -8,10 +8,9 @@ import {
   leavingPictures,
   venuePainting,
 } from '../../../src/view/players/program';
-import { Painting } from '../../../src/view/scenery/painting';
 import type { paintGrid } from '../../../src/view/scenery/paint-grid';
 import { waterReady } from '../../../src/view/scenery/water';
-import { hangPainting } from '../workshop';
+import { mountPainting, hangPainting } from '../workshop';
 import { theatre } from '../../support/theatre';
 
 const route = standardRoute();
@@ -26,7 +25,7 @@ async function drowned(t: TestContext, stop = 17) {
   await art.load(parts);
   await art.load(ocean);
   const plate = art.get(venuePainting(venue));
-  const scene = new Painting(plate, art, venue, 0.6);
+  const scene = await mountPainting(art, venue, 0.6, plate);
   const fit = hangPainting(t, scene);
   const current = () => {
     const mesh = scene.view

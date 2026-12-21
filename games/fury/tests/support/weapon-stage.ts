@@ -1,3 +1,4 @@
+import { bookCompany } from '../../src/view/openers/booking';
 import assert from 'node:assert/strict';
 import type { TestContext } from 'node:test';
 import { standardRoute } from '../../src/sim/content/realms';
@@ -21,6 +22,7 @@ export async function weaponStage(t: TestContext, width = 390, height = 844) {
   letteringCanvas(t);
   const art = theatre(t);
   await Promise.all([
+    bookCompany(),
     art.prepareCommon(),
     art.prepareStop(standardRoute(), 0),
     art.load(BANNER_PILOT),

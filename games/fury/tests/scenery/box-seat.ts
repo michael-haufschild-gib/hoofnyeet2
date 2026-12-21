@@ -1,3 +1,4 @@
+import { bookCompany } from '../../src/view/openers/booking';
 import assert from 'node:assert/strict';
 import type { TestContext } from 'node:test';
 import { standardRoute } from '../../src/sim/content/realms';
@@ -5,9 +6,7 @@ import { venueAt } from '../../src/sim/content/venues';
 import { Crowd } from '../../src/view/arena/crowd';
 import { Litter } from '../../src/view/arena/litter';
 import { CastView } from '../../src/view/cast';
-import { venuePainting } from '../../src/view/players/program';
-import { Painting } from '../../src/view/scenery/painting';
-import { paintingCamera } from './workshop';
+import { mountPainting, paintingCamera } from './workshop';
 import { bossBout, bossLaunch } from '../combat/late-cast';
 import { shaderCanvas } from '../support/shader-canvas';
 import { theatre } from '../support/theatre';
@@ -31,10 +30,10 @@ export function closeToPin(got: number, expected: number) {
 export async function mountShowground(t: TestContext, stop: number, fade = 0) {
   shaderCanvas(t);
   const art = theatre(t, 1536, 1024);
-  await art.prepareCommon();
+  await Promise.all([bookCompany(), art.prepareCommon()]);
   await art.prepareStop(ROUTE, stop);
   const venue = venueAt(ROUTE, stop);
-  const paper = new Painting(art.get(venuePainting(venue)), art, venue, fade);
+  const paper = await mountPainting(art, venue, fade);
   const rig = paper.racket;
   if (!rig) throw new Error('No showground in ' + venue.id);
   const world = new Litter().view;

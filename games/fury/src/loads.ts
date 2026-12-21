@@ -2,12 +2,16 @@ import type { PhysicsLoader } from '../../../packages/physics/src/index';
 import type { FuryKeyboard } from './keyboard';
 import type { FuryAudio } from './audio/audio';
 import { levelSounds, ORBITAL_RECORDINGS } from './audio/stream';
+import { outfitPages } from './content/outfit';
 import { orbitalBooked } from './content/specials';
-import { bookPractice } from './modules';
+import { bookPractice, openingModules } from './modules';
+import { bookBosses } from './view/openers/booking';
+import { bookDemolition } from './view/demolition/booking';
+import { bookScenery } from './view/scenery/booking';
+import { venueAt } from './sim/content/venues';
 import { realmAt } from './sim/content/realms';
 import { blankFury, checkpointOf } from './sim/fresh';
 import { awardAfter } from './sim/types/lessons';
-import { PERK_IDS } from './sim/types/perk-ids';
 import { ENCORES, ORBITAL_STOP } from './sim/types/special';
 import type { FuryState } from './sim/types/types';
 import type { FuryArt } from './view/art';
@@ -31,8 +35,6 @@ export interface FurySupplies {
   readonly keyboard?: FuryKeyboard;
 }
 
-// Rerolls expose every basic plate. Only an equipped fridge needs the falling fish.
-const CARDS = PERK_IDS.filter((id) => id !== 'fridge');
 // A long boss fight can unlock every regular act, then throw every prize at K.O.
 const PRIZES = [
   BANNER_PILOT,
@@ -46,6 +48,22 @@ const PRIZES = [
 const LASER = costumePath('orbital');
 const EARLY_PRIZES = PRIZES.filter((path) => path !== LASER);
 
+function bookPerformers(
+  s: FuryState,
+  crossing: boolean,
+  engine?: Promise<unknown>,
+) {
+  const pages = arenaPages(s);
+  return openingModules(
+    bookScenery(venueAt(s.route, s.stop).level),
+    bookBosses(s.route, s.stop),
+    crossing ? bookDemolition(s.stop) : undefined,
+    bookTour(pages),
+    pages ? bookPractice('load') : undefined,
+    engine,
+  );
+}
+
 /** Claim every file synchronously so a title or perk preview can safely let go. */
 export async function prepareFight(
   art: FuryArt,
@@ -53,8 +71,9 @@ export async function prepareFight(
   s: FuryState,
   when: 'all' | 'travel' = 'all',
   ready?: () => void,
-  reserve?: ReadonlySet<string>,
+  opening?: { engine: Promise<unknown>; reserve?: ReadonlySet<string> },
 ) {
+  const reserve = opening?.reserve;
   const cast =
     when === 'all' && s.checkpoint.pending === 'demolition'
       ? 'demolition'
@@ -65,25 +84,20 @@ export async function prepareFight(
     ? [...reserve].filter((path) => paths.delete(path))
     : [];
   const sound = audio.prepareLevel(levelSounds(s));
-  const pages = arenaPages(s);
   const shared = Promise.all([
     art.prepareCommon(s),
-    bookTour(pages),
-    pages ? bookPractice('load') : undefined,
+    bookPerformers(s, cast !== 'all', opening?.engine),
   ]);
   const portraits = art.prints.prepare(s.stop);
   const venue = art.prepareStop(
     s.route,
     s.stop,
-    undefined,
+    s.perks,
     cast,
     s.seed,
     s.tutorial,
   );
-  const combat = Promise.all([
-    art.prepareOutfit(s.perks.includes('fridge') ? PERK_IDS : CARDS),
-    ...Array.from(paths, (path) => art.load(path)),
-  ]);
+  const combat = Promise.all(Array.from(paths, (path) => art.load(path)));
   // Reserve every verdict download now. A phone can close each decoded prop
   // as it arrives once the full cast and scenery have first claim on the GPU.
   const gear = props.length
@@ -97,6 +111,12 @@ export async function prepareFight(
   // One rivet per playable set. Compressed previews and failed requests don't count.
   const sets = [sound, shared, portraits, venue, gear];
   await Promise.all(sets.map((set) => Promise.resolve(set).then(ready)));
+  // Pause can open before the first kick. The shop uses the individual prize
+  // illustrations already in the boss fountain, even on a paid redraw.
+  for (const page of outfitPages(s.perks)) {
+    const path = costumePath(page);
+    if (page !== 'coldcase' && art.ready(path)) art.prints.get(path);
+  }
 }
 
 /** The player has banked the choice. Include the incoming recruit, route and new weapon unlocks. */

@@ -1,4 +1,4 @@
-import type { TestContext } from 'node:test';
+import { before, type TestContext } from 'node:test';
 import { Litter } from '../../src/view/arena/litter';
 import { type FuryAction, furySim } from '../../src/sim/def';
 import { createFury } from '../../src/sim/sim';
@@ -8,6 +8,9 @@ import { CastView } from '../../src/view/cast';
 import { PonyView } from '../../src/view/pony-view';
 import { marchingSheep } from '../combat/entrants';
 import { shaderCanvas } from './shader-canvas';
+import { bookCompany } from '../../src/view/openers/booking';
+
+before(() => bookCompany());
 
 /** Issue real combat actions and draw their poses independently at the display cadence. */
 export function contactStage(t: TestContext) {

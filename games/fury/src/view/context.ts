@@ -18,6 +18,11 @@ import type { Checkpoint, FuryState } from '../sim/types/types';
 import { ENCORES } from '../sim/types/special';
 import { verdictPictures } from './gear/loot';
 import { FuryArt } from './art';
+import { bookCompany } from './openers/booking';
+import { bookScenery } from './scenery/booking';
+import { bookDemolition } from './demolition/booking';
+import { venueAt } from '../sim/content/venues';
+import { bookTour } from './footwork/performance';
 import { costumePath } from './players/program';
 import type { RenderHost } from '../../../../packages/render/src/index';
 import type { FurySession } from '../session';
@@ -100,15 +105,18 @@ export async function prepareFury(
     art.dispose();
   });
   try {
-    const [[physics, { FurySession }]] = await Promise.all([
-      openingModules(warmPhysics(opening), import('../session')),
-      prepareFight(art, audio, s, 'all', ready, reserve),
+    // The session and its actors share code. Let the entire cast finish
+    // loading before a failed import can put Retry on the screen.
+    const engine = openingModules(warmPhysics(opening), import('../session'));
+    await Promise.all([
+      prepareFight(art, audio, s, 'all', ready, { engine, reserve }),
       audio.measured,
       document.fonts.load('40px "Lilita One"'),
       nunito(audio, '400', lettering.signal),
       nunito(audio, '700', lettering.signal),
       nunito(audio, '900', lettering.signal),
     ]);
+    const [physics, { FurySession }] = await engine;
     lettering.signal.throwIfAborted();
     keepArt();
     return {
@@ -128,8 +136,14 @@ export async function prepareFury(
 export async function preloadEverything(kit: FuryKit) {
   const route = standardRoute();
   await Promise.all([
+    bookCompany(),
+    bookTour(),
     ...Array.from({ length: circuitLength(route) * 3 }, (_, stop) =>
-      kit.art.prepareStop(route, stop),
+      Promise.all([
+        kit.art.prepareStop(route, stop),
+        bookScenery(venueAt(route, stop).level),
+        bookDemolition(stop),
+      ]),
     ),
     kit.art.prepareCommon(),
     kit.art.prepareActors(['sun']),

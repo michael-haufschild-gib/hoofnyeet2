@@ -222,14 +222,18 @@ function useTrayFocus(closed: boolean, pause: () => void) {
   return counter;
 }
 
+function ticketKind({ rank, rerolls }: PerksProps) {
+  return rank?.level === 1 && rerolls === 0 ? 'opening' : 'ticket';
+}
+
 /** The reward for a dead boss: take one perk or pay to see others. */
 export function FuryPerks(props: PerksProps) {
-  const { offer, held, rank, news, onPause } = props;
+  const { offer, held, news, onPause } = props;
   const arrival = [...held];
   const hire = hireCrew(arrival, props.nextStop);
   const free = hire ? perkName(hire, perkLevel(arrival, hire)) : undefined;
   const sheet = usePromotionSheet(arrival.some(isGadget));
-  const opening = rank?.level === 1 && props.rerolls === 0;
+  const ticket = ticketKind(props);
   const { choose, touch, cancel } = useTrayChoice(props);
   const { keyDown, shortcut } = usePrizeKeys();
   const counter = useTrayFocus(bribeClosed(props.bribe, props.coins), onPause);
@@ -248,7 +252,7 @@ export function FuryPerks(props: PerksProps) {
     >
       <div className="fury-prizes">
         <RewardHeader props={props} hire={free} />
-        <div className="fury-perk-row" data-opening={opening}>
+        <div className="fury-perk-row" data-opening={ticket === 'opening'}>
           {offer.map((perk, index) => {
             const { id } = perk;
             const level = perkLevel(arrival, id);
@@ -266,7 +270,7 @@ export function FuryPerks(props: PerksProps) {
                 <span className="fury-prize-art">
                   <PrizePicture
                     perk={perk.id}
-                    opening={opening}
+                    offer={ticket}
                     level={level + 1}
                   />
                   {key && (

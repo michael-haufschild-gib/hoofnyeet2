@@ -1,3 +1,4 @@
+import { bookScenery } from '../../src/view/scenery/booking';
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { KNOCKOUT_CUES } from '../../src/content/finish';
@@ -10,7 +11,10 @@ import { knockoutScreen, knockoutStage } from '../interval/knockout';
 async function mill(t: TestContext) {
   const { stage, paper, art } = await knockoutStage(t, false);
   const route = standardRoute();
-  await art.prepareStop(route, 25);
+  await Promise.all([
+    bookScenery(venueAt(route, 25).level),
+    art.prepareStop(route, 25),
+  ]);
   stage.scenery.show(venueAt(route, 25), true);
   stage.frame(0.5, 0);
   const painting = stage.scenery.live;

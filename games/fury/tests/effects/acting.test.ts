@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test, { type TestContext } from 'node:test';
+import test, { before, type TestContext } from 'node:test';
 import { lungeSpan, placeEnemy } from '../../src/sim/combat/paths';
 import { lobSpan, stepScripts } from '../../src/sim/combat/scripts';
 import { REALMS } from '../../src/sim/content/realms';
@@ -12,6 +12,9 @@ import { FuryArt } from '../../src/view/art';
 import { CastView } from '../../src/view/cast';
 import { windingUp } from '../../src/view/players/motion';
 import { marchingSheep } from '../combat/entrants';
+import { bookCompany } from '../../src/view/openers/booking';
+
+before(() => bookCompany());
 
 function troupe(t: TestContext) {
   const art = new FuryArt();

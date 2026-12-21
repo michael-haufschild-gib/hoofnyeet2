@@ -1,3 +1,4 @@
+import { bookScenery } from '../../src/view/scenery/booking';
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { standardRoute } from '../../src/sim/content/realms';
@@ -20,10 +21,11 @@ async function plant(t: TestContext, stop = 121) {
   shaderCanvas(t);
   const art = theatre(t, 1368, 912);
   await art.prepareStop(standardRoute(), stop);
+  const venue = venueAt(standardRoute(), stop);
+  await bookScenery(venue.level);
   return (plan: Taps, cadence = 8, seed = 11) => {
     const { s } = bossBout(stop, seed);
     const start = s.step;
-    const venue = venueAt(s.route, stop);
     const paper = new Painting(art.get(venuePainting(venue)), art, venue, 0);
     const fit = hangPainting(t, paper);
     const works = paper.works;

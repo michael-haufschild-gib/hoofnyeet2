@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test, { type TestContext } from 'node:test';
+import test, { before, type TestContext } from 'node:test';
 import { FURY_CUES, type FuryCue } from '../../src/audio/cues';
 import { levelSounds } from '../../src/audio/stream';
 import type { Show } from '../../src/view/show';
@@ -13,6 +13,9 @@ import { bossBout } from '../combat/late-cast';
 import { marchingSheep } from '../combat/entrants';
 import { stepOnce } from '../support/fury-bot';
 import { shaderCanvas } from '../support/shader-canvas';
+import { bookCompany } from '../../src/view/openers/booking';
+
+before(() => bookCompany());
 
 function setup(t: TestContext, stop = 39) {
   shaderCanvas(t);

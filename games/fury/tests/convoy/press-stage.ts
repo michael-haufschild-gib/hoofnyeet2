@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import type { TestContext } from 'node:test';
+import { before, type TestContext } from 'node:test';
 import type { FuryAction } from '../../src/sim/def';
 import { STEP } from '../../src/sim/tuning';
 import type { FuryEvent, FuryState } from '../../src/sim/types/types';
@@ -17,6 +17,9 @@ import { playButtons } from '../combat/entrants';
 import { bossBout } from '../combat/late-cast';
 import { sparringRing } from '../headliners/rehearsal';
 import { perfectBot, stepOnce } from '../support/fury-bot';
+import { bookCompany } from '../../src/view/openers/booking';
+
+before(() => bookCompany());
 
 function canvas(span: number) {
   const width = 2 * span;

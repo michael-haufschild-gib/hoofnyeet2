@@ -16,7 +16,8 @@ import type { FuryEvent, FuryState, Side } from './sim/types/types';
 import { ambience, voiceAmbience } from './view/ambience';
 import { Arena } from './view/arena/arena';
 import type { ScrapRecord } from './view/demolition/board';
-import { ScrapStage } from './view/demolition/stage';
+import type { ScrapStage } from './view/demolition/stage';
+import { scrapVenue } from './view/demolition/booking';
 import { FrontRow } from './view/arena/stands/front-row';
 import { Harvest } from './view/farm/harvest';
 import { FeverWard } from './view/ward/clinic';
@@ -218,14 +219,17 @@ export class FurySession {
   ) {
     if (s.demolition) {
       const { art, pony, cues } = this.show;
-      this.demolition ??= new ScrapStage(
-        this.stage,
-        art,
-        pony,
-        cues,
-        s,
-        previousBest,
-      );
+      if (!this.demolition) {
+        const Stage = scrapVenue();
+        this.demolition = new Stage(
+          this.stage,
+          art,
+          pony,
+          cues,
+          s,
+          previousBest,
+        );
+      }
       return this.demolition.read(s, events);
     }
     if (this.demolition) {

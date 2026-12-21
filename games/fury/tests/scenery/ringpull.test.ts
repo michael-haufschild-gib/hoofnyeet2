@@ -1,5 +1,6 @@
+import { mountPainting } from './workshop';
 import assert from 'node:assert/strict';
-import test, { type TestContext } from 'node:test';
+import test, { before, type TestContext } from 'node:test';
 import { standardRoute } from '../../src/sim/content/realms';
 import { venueAt } from '../../src/sim/content/venues';
 import { Headliner } from '../../src/view/headliners/headliner';
@@ -9,12 +10,14 @@ import {
   stageParts,
   venuePainting,
 } from '../../src/view/players/program';
-import { Painting } from '../../src/view/scenery/painting';
 import { Waterworks, waterReady } from '../../src/view/scenery/water';
 import type { paintGrid } from '../../src/view/scenery/paint-grid';
 import { fitLayout } from '../../src/view/stage';
 import { bossBout } from '../combat/late-cast';
 import { theatre } from '../support/theatre';
+import { bookCompany } from '../../src/view/openers/booking';
+
+before(() => bookCompany());
 
 const ROUTE = standardRoute();
 const PAGE = costumePath('ringpull');
@@ -330,7 +333,7 @@ void test('all three wrecks stay above the fighting lane on portrait, landscape 
   ] as const) {
     await art.prepareStop(ROUTE, stop);
     const place = venueAt(ROUTE, stop);
-    const screen = new Painting(art.get(venuePainting(place)), art, place, 0);
+    const screen = await mountPainting(art, place);
     t.after(() => screen.view.destroy({ children: true, context: true }));
     const show = node(screen.view, subject);
     const { s, host } = bossBout(stop);

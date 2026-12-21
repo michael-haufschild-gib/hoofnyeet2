@@ -1,3 +1,4 @@
+import { bookScenery } from '../../../src/view/scenery/booking';
 import assert from 'node:assert/strict';
 import type { TestContext } from 'node:test';
 import { parseFurySave } from '../../../src/save/save';
@@ -19,6 +20,7 @@ export async function observatory(t: TestContext) {
   const art = theatre(t, 1368, 912);
   const { s } = bossBout(199);
   await art.prepareStop(s.route, s.stop);
+  await bookScenery(venueAt(s.route, s.stop).level);
   return (level = 200, tries = 0, fade = 0) => {
     const { s, host } = bossBout(level - 1, 11, 0, [], tries);
     const guest = s.enemies.find((e) => e.kind === 'boss' && e !== host);

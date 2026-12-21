@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { bitmapTexture } from '../../../../packages/render/src/index';
 import { FakeBitmap } from '../../../../packages/testkit/src/index';
 import { FuryArt } from '../../src/view/art';
-import { DinnerMotion, DINNER_FIT } from '../../src/view/scenery/dinner/dinner';
+import { DINNER_FIT } from '../../src/view/scenery/composition';
+import { DinnerMotion } from '../../src/view/scenery/dinner/dinner';
 import type { banquetCutout } from '../../src/view/scenery/dinner/silhouettes';
 
 function stage(t: TestContext, realm: keyof typeof DINNER_FIT) {

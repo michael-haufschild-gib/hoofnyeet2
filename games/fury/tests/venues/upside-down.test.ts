@@ -1,8 +1,8 @@
+import { bookCompany } from '../../src/view/openers/booking';
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { furyControls } from '../../src/controls';
 import { venueAt } from '../../src/sim/content/venues';
-import { Painting } from '../../src/view/scenery/painting';
 import { specialReady } from '../../src/sim/combat/charge';
 import { specialCost } from '../../src/sim/types/special';
 import { STEP } from '../../src/sim/tuning';
@@ -13,7 +13,7 @@ import { TapeView } from '../../src/view/tape';
 import { playButtons } from '../combat/entrants';
 import { bossBout } from '../combat/late-cast';
 import { knockoutScreen, knockoutStage } from '../interval/knockout';
-import { midwayScene } from '../scenery/workshop';
+import { mountPainting, midwayScene } from '../scenery/workshop';
 import { stepOnce } from '../support/fury-bot';
 import { letteringCanvas } from '../support/lettering';
 
@@ -39,7 +39,7 @@ async function ceilingCast(t: TestContext) {
   ]);
   const { stage, art } = await knockoutStage(t, false);
   s.tally.style = s.checkpoint.tally.style = 30;
-  await art.prepareStop(s.route, s.stop, s.perks);
+  await Promise.all([bookCompany(), art.prepareStop(s.route, s.stop, s.perks)]);
   const gravity = new BeltGravity('full');
   const pony = new PonyView(art, undefined, stage);
   const tape = new TapeView();
@@ -292,7 +292,7 @@ void test('the whole opening lava yolk and its tin lip rise clear of the short p
 void test('the reversed Yolk Belt keeps the painted station and the beak above the active buttons in both short layouts', async (t) => {
   const { s, stage, art, resize } = await ceilingCast(t);
   const { plate } = midwayScene(t, 29);
-  const paper = new Painting(plate, art, venueAt(s.route, s.stop), 0);
+  const paper = await mountPainting(art, venueAt(s.route, s.stop), 0, plate);
   stage.scenery.view.addChild(paper.view);
   const beak = paper.view.getChildByLabel('kiss', true);
   if (!beak) assert.fail('Missing beak');

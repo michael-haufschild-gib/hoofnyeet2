@@ -1,102 +1,41 @@
 import { CLIMATE } from '../../content/climate';
-import { ClimateWorks } from './climate/factory';
+import type { ClimateWorks } from './climate/factory';
 import type { RidgeFrame } from './showground/ridge';
 import { Container, Sprite, type Texture } from 'pixi.js';
 import type { Tier } from '../../../../../packages/core/src/index';
-import { realmArt, type RealmId, WAVES } from '../../sim/content/realms';
+import { realmArt, WAVES } from '../../sim/content/realms';
 import { specialCharge } from '../../sim/combat/charge';
 import { specialCost } from '../../sim/types/special';
 import type { ActorId } from '../../sim/content/roster';
 import type { Venue } from '../../sim/content/venues';
-import { CIRCUIT } from '../../sim/content/worlds';
 import type { FuryEvent, FuryState, Phase, Side } from '../../sim/types/types';
 import type { FuryArt } from '../art';
 import type { Layout } from '../controls/layout';
-import { SunkenFlume } from '../flume/depth';
-import {
-  CAROUSEL_PARTS,
-  DUCK_FLOAT,
-  MINISTRY_PARTS_PATH,
-  stageParts,
-  TOWER_PARTS,
-} from '../players/program';
-import { CarnivalRide } from './carousel';
 import { composePicture } from './composition';
-import { DinnerMotion } from './dinner/dinner';
-import { MidwayMotion } from './midway/midway';
-import { isMidwayLevel } from './midway/pages';
-import { ReturnVenue, rollReturnVenue } from './venues/venues';
-import { MinistryOffice } from './office/ministry';
-import { Showground } from './showground/showground';
+import { sceneryCast } from './booking';
+import { rollReturnVenue } from './venues/framing';
+import type { Showground } from './showground/showground';
 import { FarmWinds } from './sky';
-import { ClockTower } from './tower';
-import { Vents } from './vents/vents';
-import { Waterworks } from './water';
 import { powerStrokes } from './strokes';
 import { Windmill } from './windmill';
-
-function props(level: number, art: FuryArt) {
-  if (level === 13) return art.actor('ghost');
-  if (level === 25) return art.actor('bareEgg');
-  if (level === 28) return art.actor('eggParcel');
-  const path = stageParts(level);
-  return path ? art.get(path) : undefined;
-}
-
-function dress({ level, id }: Venue, art: FuryArt, picture: Texture) {
-  const parts = props(level, art);
-  if (isMidwayLevel(level) && parts)
-    return new MidwayMotion(level, picture, parts, art);
-  if (level > CIRCUIT) return new ReturnVenue(level, picture, parts);
-  if ((id === 'moon' || id === 'feast') && parts)
-    return new DinnerMotion(id, picture, parts, art);
-  return home(id, art, picture);
-}
-
-function home(scene: RealmId, art: FuryArt, picture: Texture) {
-  switch (scene) {
-    case 'farm':
-      return new Windmill(art);
-    case 'clock':
-      return new ClockTower(picture, art.get(TOWER_PARTS));
-    case 'candy':
-    case 'jurassic':
-    case 'opera':
-      return new Vents(scene, picture);
-    case 'carnival':
-      return new CarnivalRide(picture, art.get(CAROUSEL_PARTS));
-    case 'office':
-      return new MinistryOffice(picture, art.get(MINISTRY_PARTS_PATH));
-    case 'reef':
-    case 'gut':
-    case 'afterlife':
-      return new Waterworks(
-        scene,
-        picture,
-        scene === 'afterlife' ? art.get(DUCK_FLOAT) : undefined,
-        art,
-      );
-    default:
-      return null;
-  }
-}
 
 class Landscape {
   readonly image: Sprite;
   readonly front = new Container();
-  readonly details: ReturnType<typeof dress>;
+  readonly details;
   private cutoff = 1;
   private readonly depths;
 
   constructor(picture: Texture, art: FuryArt, scene: Venue) {
     this.image = new Sprite(picture);
     this.image.anchor.set(0.5, 1);
+    const cast = sceneryCast(scene.level);
     this.depths =
-      scene.id === 'flume'
-        ? new SunkenFlume(picture, art.get(realmArt('reef')), scene)
+      cast && scene.id === 'flume'
+        ? new cast.SunkenFlume(picture, art.get(realmArt('reef')), scene)
         : null;
     if (this.depths) this.front.addChild(this.depths.view);
-    this.details = dress(scene, art, picture);
+    this.details = cast ? cast.dress(scene, art, picture) : new Windmill(art);
     if (this.details) this.front.addChild(this.details.view);
   }
 
@@ -115,22 +54,18 @@ class Landscape {
     this.front.y = top;
     this.cutoff = (lane - top) / (height * unit);
     this.depths?.fit(-top / (height * unit), this.cutoff);
-    if (this.details instanceof Windmill)
-      this.details.fit(width, height, visible, lane / unit);
-    if (this.details instanceof ReturnVenue)
-      this.details.headland?.fit(this.front, visible);
-    if (this.details instanceof DinnerMotion)
-      this.details.fitSky(top / (height * unit), visible, focus);
-    if (this.details instanceof MidwayMotion)
-      this.details.fitSky(top / (height * unit), visible);
-    if (this.details instanceof Waterworks)
-      this.details.fitSky(top / (height * unit), visible);
+    const rig = this.details;
+    if (!rig) return;
+    if (rig instanceof Windmill) rig.fit(width, height, visible, lane / unit);
+    if ('headland' in rig) rig.headland?.fit(this.front, visible);
+    const horizon = top / (height * unit);
+    if ('serve' in rig) rig.fitSky(horizon, visible, focus);
+    else if ('fitSky' in rig) rig.fitSky(horizon, visible);
   }
 
-  partSea() {
-    return this.details instanceof MidwayMotion
-      ? this.details.partSea(this.image.texture)
-      : null;
+  get midway() {
+    const rig = this.details;
+    return rig && 'partSea' in rig ? rig : null;
   }
 
   get responsive() {
@@ -182,24 +117,16 @@ export class Painting {
     this.main = new Landscape(picture, art, this.scene);
     this.mirror = new Landscape(picture, art, this.scene);
     this.view.addChild(this.main.image, this.mirror.image);
-    this.tide = this.main.partSea();
+    this.tide = this.main.midway?.partSea(picture);
     if (this.tide) this.view.addChild(this.tide.view);
     this.wind = venue.level === 1 ? new FarmWinds(art) : null;
     if (this.wind) this.view.addChild(this.wind.view);
     this.view.addChild(this.main.front, this.mirror.front);
-    this.works = venue.level === CLIMATE.level ? new ClimateWorks(art) : null;
+    const cast = sceneryCast(venue.level);
+    this.works =
+      cast && venue.level === CLIMATE.level ? new cast.ClimateWorks(art) : null;
     if (this.works) this.view.addChild(this.works.view);
-    const { id } = venue;
-    this.racket =
-      venue.level <= CIRCUIT &&
-      (id === 'candy' ||
-        id === 'carnival' ||
-        id === 'office' ||
-        id === 'jurassic' ||
-        id === 'opera' ||
-        id === 'clock')
-        ? new Showground(id, art)
-        : null;
+    this.racket = cast?.showground(venue, art) ?? null;
     if (this.racket) this.view.addChild(this.racket.view);
     if (this.tide) this.view.addChild(this.tide.divers);
   }
@@ -247,18 +174,16 @@ export class Painting {
   private serve(phase: Phase) {
     const a = this.main.details;
     const b = this.mirror.details;
-    if (a instanceof DinnerMotion) a.serve(this.time, phase);
-    if (b instanceof DinnerMotion) b.serve(this.time, phase);
+    if (a && 'serve' in a) a.serve(this.time, phase);
+    if (b && 'serve' in b) b.serve(this.time, phase);
   }
 
   // Catch the actual clear even if a skipped draw goes straight to travel.
   private crown(s: FuryState, layout?: Layout) {
     if (s.stop !== 199 || this.scene.level !== 32) return;
-    const a = this.main.details;
-    const b = this.mirror.details;
     const freed = s.phase === 'clear' ? this.time - this.fade : undefined;
-    if (a instanceof MidwayMotion) a.dome?.reign(freed, layout);
-    if (b instanceof MidwayMotion) b.dome?.reign(freed, layout);
+    this.main.midway?.dome?.reign(freed, layout);
+    this.mirror.midway?.dome?.reign(freed, layout);
   }
 
   /** Even the first blow can advance the machine it breaks. */
@@ -291,10 +216,10 @@ export class Painting {
     if (this.scene.level === 29) {
       const beltAge = layout?.beltAge;
       this.view.y = this.frameBelt(layout);
-      const a = this.main.details;
-      const b = this.mirror.details;
-      if (a instanceof MidwayMotion) a.beltAge = beltAge;
-      if (b instanceof MidwayMotion) b.beltAge = beltAge;
+      const a = this.main.midway;
+      const b = this.mirror.midway;
+      if (a) a.beltAge = beltAge;
+      if (b) b.beltAge = beltAge;
     }
     if (s.phase === 'clear') this.tide?.lastWash(s, layout);
     if (this.wrecked || !(this.racket || this.main.responsive)) return;
@@ -319,7 +244,7 @@ export class Painting {
     this.works?.rivals(s, find);
     this.racket?.rivals(s, find, world, crowd);
     const rig = this.main.details;
-    if (s.phase !== 'boss' || !(rig instanceof Waterworks)) return;
+    if (s.phase !== 'boss' || !rig || !('rival' in rig)) return;
     for (const e of s.enemies) {
       if (e.actor !== 'lobster') continue;
       const body = find(e.uid);
@@ -330,7 +255,7 @@ export class Painting {
   /** Keep a headliner that caught a prop through its last motion. */
   finish(foe: ActorId, body: Container, world: Container) {
     const rig = this.main.details;
-    if (rig instanceof Waterworks) return rig.finish(foe, body);
+    if (rig && 'rival' in rig) return rig.finish(foe, body);
     return this.racket?.finish(foe, body, world);
   }
 

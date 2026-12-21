@@ -307,18 +307,20 @@ export function tapsIn(recording: Recording) {
 /** Hold a clean seeded clear at the perk tray, ready to test the crossing out of that world. */
 export async function continueToTray(page: Page, stop: number) {
   const seed = 11;
-  const resume = { ...createFury({ seed }).checkpoint, stop };
+  const resume = stop ? { ...createFury({ seed }).checkpoint, stop } : null;
   const run = recordFury(
     { seed, resume },
     perfectBot,
     (s) => s.phase === 'pick',
   );
   await prepare(page.context(), {
-    save: { tutorialDone: true, runs: 3, run: resume },
+    save: resume
+      ? { tutorialDone: true, runs: 3, run: resume }
+      : { tutorialDone: true },
     boot: { seed, hold: true },
   });
   await page.goto('/');
-  await startRun(page, 'Keep kicking');
+  await startRun(page, resume ? 'Keep kicking' : 'Start kicking');
   await seekTick(page, run.end, tapsIn(run));
   expect((await furyState(page)).phase).toBe('pick');
   return run;

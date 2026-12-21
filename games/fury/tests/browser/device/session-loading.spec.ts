@@ -78,6 +78,8 @@ async function missArena(page: Page) {
 
 for (const [name, module] of [
   ['session', SESSION],
+  ['scenery', /\/assets\/attractions-[\w-]+\.js(?:\?|$)/],
+  ['boss', /\/assets\/company-[\w-]+\.js(?:\?|$)/],
   ['fight screen', /\/assets\/arena-[\w-]+\.(?:css|js)(?:\?|$)/],
 ] as const) {
   test(`one lost ${name} download can retry the selected checkpoint and open a styled pause menu without a second title`, async ({
@@ -163,8 +165,14 @@ for (const [name, module] of [
   });
 }
 
-for (const late of ['world', 'session']) {
-  test(`a late ${late} failure finishes with its sibling before Retry can inherit the stale request`, async ({
+for (const [late, shared, count] of [
+  ['world', 'options', 2],
+  ['session', 'options', 2],
+  ['company', 'debris', 3],
+  ['attractions', 'debris', 3],
+  ['session', 'debris', 3],
+] as const) {
+  test(`a late ${late} failure finishes with its siblings before Retry can inherit a stale ${shared} request`, async ({
     page,
     context,
   }) => {
@@ -187,9 +195,8 @@ for (const late of ['world', 'session']) {
       await pending;
       await route.continue();
     });
-    await page.route(/\/assets\/options-[\w-]+\.js/, (route) =>
-      route.abort('failed'),
-    );
+    const dependency = new RegExp('/assets/' + shared + '-[\\w-]+\\.js');
+    await page.route(dependency, (route) => route.abort('failed'));
     await page.goto('/');
     const keep = page.getByRole('button', { name: /Keep kicking.*level 5/ });
     await expect(keep).toBeVisible();
@@ -200,13 +207,17 @@ for (const late of ['world', 'session']) {
     const retry = page.getByRole('button', { name: 'Try again', exact: true });
     try {
       await keep.click();
-      await page.waitForFunction(() => Reflect.get(window, 'misses') === 1);
+      await expect
+        .poll(() => page.evaluate(() => Reflect.get(window, 'misses')))
+        .toBe(count - 1);
       await expect(retry).toHaveCount(0);
     } finally {
       release();
     }
     await expect(retry).toBeFocused();
-    expect(await page.evaluate(() => Reflect.get(window, 'misses'))).toBe(2);
+    expect(await page.evaluate(() => Reflect.get(window, 'misses'))).toBe(
+      count,
+    );
     await page.keyboard.press('Enter');
     await expect(
       page.getByRole('button', { name: 'Reload game', exact: true }),

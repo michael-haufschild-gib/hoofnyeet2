@@ -1,7 +1,7 @@
+import { mountPainting } from './workshop';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { venueAt } from '../../src/sim/content/venues';
-import { Painting } from '../../src/view/scenery/painting';
 import { shaderCanvas } from '../support/shader-canvas';
 import { theatre } from '../support/theatre';
 import type { paintGrid } from '../../src/view/scenery/paint-grid';
@@ -9,7 +9,6 @@ import { standardRoute } from '../../src/sim/content/realms';
 import {
   costumePath,
   TOWER_PARTS,
-  venuePainting,
   stageParts,
   stopArt,
   tinyScenery,
@@ -260,7 +259,7 @@ void test('the first Sun keeps its breakfast and clock through two preloads unti
   await art.prepareCommon();
   await art.prepareStop(route, 11);
   const venue = venueAt(route, 11);
-  const sky = new Painting(art.get(venuePainting(venue)), art, venue, 0);
+  const sky = await mountPainting(art, venue);
   const rig = sky.racket;
   if (!rig) throw new Error('Missing hot plate');
   const queue = pieceOfShowground(sky.view, 'clock queue');

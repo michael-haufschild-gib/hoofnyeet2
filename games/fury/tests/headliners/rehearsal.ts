@@ -7,7 +7,7 @@ import { PonyView } from '../../src/view/pony-view';
 import type { ActorId } from '../../src/sim/content/roster';
 import { PARTS } from '../../src/view/players/directory';
 import { costumePath, stopArt } from '../../src/view/players/program';
-import type { TestContext } from 'node:test';
+import { before, type TestContext } from 'node:test';
 import { checkpointOf } from '../../src/sim/fresh';
 import {
   bossAt,
@@ -21,6 +21,9 @@ import { Headliner } from '../../src/view/headliners/headliner';
 import { CastMember } from '../../src/view/players/member';
 import { stepOnce } from '../support/fury-bot';
 import { shaderCanvas } from '../support/shader-canvas';
+import { bookCompany } from '../../src/view/openers/booking';
+
+before(() => bookCompany());
 
 /** Look up a moving bone, including the ones inside a captive's rig. */
 export function findPerformer(body: Headliner['view'], name: string) {

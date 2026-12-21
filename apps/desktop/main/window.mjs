@@ -1,6 +1,21 @@
 import { join } from 'node:path';
 import { trustedFrame, sourceOrigin, playerReply } from './origin.mjs';
 
+/** A Mac can reject moving the game into a new Space midway through a resize. */
+export function displayCommand(platform) {
+  if (platform !== 'darwin') return { role: 'togglefullscreen' };
+  return {
+    label: 'Toggle Full Screen',
+    accelerator: 'Control+Command+F',
+    click(_item, win) {
+      if (!win || win.isDestroyed()) return;
+      if (win.isSimpleFullScreen()) win.setSimpleFullScreen(false);
+      else if (win.isFullScreen()) win.setFullScreen(false);
+      else win.setSimpleFullScreen(true);
+    },
+  };
+}
+
 // Chromium can leave the document visible while a minimized game is unfocused.
 function observeWindow(window, profile) {
   const { webContents } = window;

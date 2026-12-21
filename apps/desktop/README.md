@@ -23,6 +23,30 @@ profile="$(mktemp -d)"
 
 Quit the game and repeat the second line with the same profile to check that controls and progress survive. These are development builds. Store signing, notarization and Steam services are separate release steps.
 
+## Rehearse an installed layout
+
+Use an unmodified [Electron 45.8.2 ZIP](https://github.com/electron/electron/releases/tag/v45.8.2). Set `target` to `darwin-arm64`, `darwin-x64` or `win32-x64` and use the corresponding archive. Run these commands on the build machine after verifying the desktop player.
+
+```sh
+target=darwin-arm64
+export FURY_ELECTRON_ZIP="$HOME/Downloads/electron-v45.8.2-$target.zip"
+node tooling/desktop/cli.mjs build --target "$target"
+node tooling/desktop/cli.mjs audit --target "$target"
+```
+
+Each command checks the pinned archive digest, verifies the current player and inspects the full runtime tree. Keep the complete `output/desktop-dev/<target>/runtime/` directory together, including the license files. For an Apple Silicon Mac launch with a disposable profile, run
+
+```sh
+profile="$(mktemp -d)"
+output/desktop-dev/darwin-arm64/runtime/Electron.app/Contents/MacOS/Electron --user-data-dir="$profile"
+```
+
+On Windows, launch `runtime\electron.exe` with `--user-data-dir` pointing to a separate empty absolute directory. The Mac menu shortcut Control–Command–F fills the current display. The green window button retains the system’s full-screen mode. Windows uses F11.
+
+After closing the game, `node tooling/desktop/cli.mjs clean --target "$target"` removes that target only if its receipt matches the installed files. Progress stays in the profile. Clean a prior rehearsal before rebuilding the same target.
+
+Use these stock runtimes only for private development. Replacing the demo resources changes the app bundle, so the game still needs its own distribution signing and macOS notarization.
+
 ## Launch and saves
 
 Installed builds launch normally. The game keeps offline progress under the operating system’s application data directory.

@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { localFiles } from './files.mjs';
 import { sourceOrigin } from './origin.mjs';
 import { installedPlayer, offlineDirectory } from './profile.mjs';
-import { attachProfile, desktopWindow } from './window.mjs';
+import { attachProfile, desktopWindow, displayCommand } from './window.mjs';
 
 app.enableSandbox();
 protocol.registerSchemesAsPrivileged([
@@ -51,7 +51,7 @@ async function play(folder) {
         label: 'Hoof & Yeet',
         submenu: [
           { role: 'minimize' },
-          { role: 'togglefullscreen' },
+          displayCommand(process.platform),
           { role: 'quit' },
         ],
       },

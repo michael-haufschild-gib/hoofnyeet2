@@ -2,7 +2,7 @@ import { Graphics, type Container } from 'pixi.js';
 import { ease } from '../../../../../packages/core/src/index';
 import { KNOCKOUT_CUES } from '../../content/finish';
 import { exitReaction } from './finish';
-import { PressLock } from './scissors';
+import { PistonBite, PressLock } from './scissors';
 import { pressTicket } from './epitaph';
 import { STEP } from '../../sim/tuning';
 import type { Enemy, FuryEvent, FuryState, Side } from '../../sim/types/types';
@@ -236,6 +236,7 @@ export class MeatPress {
   private broken?: Record<Side, Point>;
   private readonly caught: Catch[] = [];
   private jaws?: Record<Side, Graphics>;
+  private readonly bites: Partial<Record<Side, PistonBite>> = {};
   private lock?: PressLock;
 
   /** The paid opening volley owns its full entrance, including either early backfire. */
@@ -255,9 +256,25 @@ export class MeatPress {
     });
   }
 
+  /** A second kitchen round can hit while the same piston is already charging. */
+  bite(owner: Headliner, side: Side, impact: number) {
+    const layer = this.jaws?.[side].parent;
+    if (!layer || this.close !== undefined) return;
+    if (owner.actor !== 'toasterBoss' && owner.actor !== 'blender') return;
+    if (this.caught.some((body) => body.ev.side === side)) return;
+    const bite = (this.bites[side] ??= layer.addChild(new PistonBite()));
+    bite.catch(owner.view, impact);
+  }
+
+  private unlatch(side: Side) {
+    this.bites[side]?.destroy({ children: true, context: true });
+    delete this.bites[side];
+  }
+
   /** Reserve both tickets before either toe releases, even when both kills share a tick. */
   catch(show: PressStage, ev: Knockout, impact?: () => void) {
     if (!ev.duel) return;
+    this.unlatch(ev.side);
     const { tick, stage } = ev.duel;
     if (stage === 'clash') this.close = tick;
     const body: Catch = {
@@ -296,6 +313,13 @@ export class MeatPress {
     const open = 1 - ease.outCubic((tick - this.opened) / 20);
     const grip = cinch(held, tick, this.close);
     ride(jaw, side, span, view, open, drawback(live, tick * STEP), grip);
+    this.bites[side]?.pose(
+      jaw,
+      view,
+      live,
+      tick * STEP,
+      show.cast.motion === 'reduced',
+    );
     if (held?.ev.duel?.stage !== 'rail') return;
     if (grip > 0) this.lock ??= show.stage.actors.addChild(new PressLock());
     this.lock?.close(jaw, side, span, grip);
@@ -350,6 +374,8 @@ export class MeatPress {
     this.caught.length = 0;
     this.lock?.destroy({ children: true, context: true });
     this.lock = undefined;
+    this.unlatch(-1);
+    this.unlatch(1);
     if (this.jaws)
       for (const jaw of Object.values(this.jaws))
         if (!jaw.destroyed) jaw.destroy({ context: true });

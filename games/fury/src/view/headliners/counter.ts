@@ -10,7 +10,11 @@ import type { Headliner } from './headliner';
 export const COUNTER_FLIGHT = 0.15;
 const DUST = 0.17;
 
-type Ring = { extras: Acts; cues: Pick<FuryCues, 'play'> };
+type Ring = {
+  extras: Acts;
+  cues: Pick<FuryCues, 'play'>;
+  press?: { bite(owner: Headliner, side: Side, impact: number): void };
+};
 
 class Counter extends Container {
   override destroy() {
@@ -99,7 +103,10 @@ export function sendItBack(
     star.alpha = 1 - ease.smoothstep(out);
   });
   show.extras.after(COUNTER_FLIGHT, () => {
-    if (!owner.view.destroyed) owner.mounted?.counter(impact, receipt?.wax);
+    if (!owner.view.destroyed) {
+      owner.mounted?.counter(impact, receipt?.wax);
+      show.press?.bite(owner, side, impact);
+    }
     show.cues.play('smack', 0.82);
   });
 }

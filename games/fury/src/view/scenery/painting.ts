@@ -3,7 +3,7 @@ import { ClimateWorks } from './climate/factory';
 import type { RidgeFrame } from './showground/ridge';
 import { Container, Sprite, type Texture } from 'pixi.js';
 import type { Tier } from '../../../../../packages/core/src/index';
-import { realmArt, type RealmId } from '../../sim/content/realms';
+import { realmArt, type RealmId, WAVES } from '../../sim/content/realms';
 import { specialCharge } from '../../sim/combat/charge';
 import { specialCost } from '../../sim/types/special';
 import type { ActorId } from '../../sim/content/roster';
@@ -113,7 +113,10 @@ class Landscape {
       this.details.fit(width, height, visible, lane / unit);
     if (this.details instanceof ReturnVenue)
       this.details.headland?.fit(this.front, visible);
-    if (this.details instanceof DinnerMotion)
+    if (
+      this.details instanceof DinnerMotion ||
+      this.details instanceof MidwayMotion
+    )
       this.details.fitSky(top / (height * unit));
     if (this.details instanceof Waterworks)
       this.details.fitSky(top / (height * unit), visible);
@@ -330,11 +333,11 @@ export class Painting {
   }
 }
 
-// The first connection that fills or carries the bank in wave two can start the wreck.
+// The last kill advances the wave and enters the lull before we receive its kick.
 function holdsBank(s: FuryState) {
+  const closing = s.phase === 'lull' && s.wave === WAVES && s.since === s.time;
   return (
-    s.phase === 'wave' &&
-    s.wave === 1 &&
+    (closing || (s.phase === 'wave' && s.wave === WAVES - 1)) &&
     specialCharge(s) === specialCost(s.stop)
   );
 }

@@ -124,13 +124,52 @@ class PickleWaiter {
     this.waiter = midwayJoint(this.cart, art, 'pickle', 0, -23, 34, 62);
   }
 
-  pin(w: MidwayWreck) {
-    this.cart.x = w.mix(this.cart.x, 880 + 11 * w.swing);
-    this.cart.y = w.mix(this.cart.y, 533 - 5 * w.lift);
+  pin(w: MidwayWreck, room: number) {
+    const push = 1 - ease.smoothstep(w.releaseAge / 0.12);
+    this.cart.x = w.mix(this.cart.x, 880 + 11 * w.swing * push);
+    this.cart.y = w.mix(this.cart.y, 533 - 5 * w.lift * push);
     this.waiter.y = w.mix(this.waiter.y, -11);
-    this.waiter.rotation = w.mix(this.waiter.rotation, 0.31 * w.swing);
+    this.waiter.rotation = w.mix(this.waiter.rotation, 0.31 * w.swing * push);
     this.cart.scale.y = w.mix(this.cart.scale.y, 1);
+    this.tray.rotation = w.mix(this.tray.rotation, -0.11);
     this.cart.visible = true;
+    if (w.releaseAge >= 0) this.escape(w, room);
+  }
+
+  /** The trolley skids to a stop under its own waiter. Later kicks bounce the whole stack. @hot */
+  private escape(w: MidwayWreck, room: number) {
+    const age = w.releaseAge;
+    const flight = ease.linear((age - 0.2) / 0.98);
+    const leap = midwayArc(flight, 1);
+    const rebound = midwayArc(age - 1.18, 0.31);
+    const skid = ease.outQuad((age - 1.18) / 0.31);
+    // Roll away from the safety sign. It covers the left-hand booths on a phone.
+    const travel = 72 * flight + 18 * skid;
+    const hop = skid * w.lift;
+    const rise = room * room;
+    this.cart.x += travel + 11 * skid * w.swing;
+    // The middle of the counter has a raised hub at y=519. Land the wheel on its crest.
+    const hub = 25 * ease.inQuad((flight - 0.3) / 0.7);
+    const bounce = Math.min(1, 3 * room) * (14 * rebound + 17 * hop);
+    this.cart.y -= hub + (5 + 60 * rise) * leap + bounce;
+    this.cart.rotation += -0.21 * leap + 0.14 * rebound + 0.17 * skid * w.swing;
+    this.roller.rotation += travel / 11;
+    this.tray.rotation += 0.12 * leap;
+
+    // Keep the spin about his belly in the air and return both shoes to the plate.
+    const turn = 2 * Math.PI * ease.smoothstep(flight);
+    const size = Math.min(0.63, 0.3 + 1.8 * room) + room * (1.53 + 0.71 * leap);
+    const stretch = ease.smoothstep((age - 0.14) / 0.21);
+    this.tray.scale.set(1 + 1.36 * room * stretch, 1 + 0.6 * room * stretch);
+    const body = this.waiter.scale;
+    body.set(
+      body.x + (size - body.x) * stretch,
+      body.y + (size - body.y) * stretch,
+    );
+    this.waiter.x = -28 * size * Math.sin(turn);
+    this.waiter.y -=
+      (2 + 41 * rise * room) * leap + 28 * size * (1 - Math.cos(turn));
+    this.waiter.rotation += turn;
   }
 
   frame(t: number, press: number) {
@@ -148,7 +187,8 @@ class PickleWaiter {
     this.cart.scale.y = (1 - off) * ease.outQuad(start * 2);
     this.roller.rotation = 0.47 * Math.sin(t * 9.4);
     this.tray.rotation = -0.11 + 0.22 * flight;
-    this.waiter.y = -13 - 87 * flight;
+    this.tray.scale.set(1);
+    this.waiter.position.set(0, -13 - 87 * flight);
     this.waiter.rotation =
       0.24 * Math.sin(t * 6.3) +
       2 * Math.PI * ease.smoothstep((t - 4.34) / 1.14);
@@ -166,6 +206,7 @@ export class LastRitesDiner {
   private readonly fringe: Sprite;
   private readonly waiter: PickleWaiter;
   private readonly bottles: Condiment[];
+  private room = 1;
 
   constructor(art: MidwaySheet) {
     const booths = this.view.addChild(new Container());
@@ -188,6 +229,11 @@ export class LastRitesDiner {
     midwayJoint(this.view, art, 'counter', 607, 506);
   }
 
+  /** The tray starts at 522 in the 1024-high painting. Reserve headroom above the spinning hat. */
+  fitSky(top: number) {
+    this.room = ease.linear((522 + 1024 * top - 80) / 326);
+  }
+
   /** The napkin swings on two seams. The second follows only after the first has taken the hit. @hot */
   frame(time: number, tier: Tier, wreck: MidwayWreck | null) {
     const t = time % 7.18;
@@ -195,16 +241,32 @@ export class LastRitesDiner {
       ease.inCubic((t - 2.31) / 0.68) -
       0.09 * midwayArc(t - 2.99, 0.18) -
       ease.outQuad((t - 4.04) / 0.98);
-    const press = wreck ? wreck.mix(close, 0.93 - 0.13 * wreck.lift) : close;
+    const age = wreck?.releaseAge ?? -1;
+    const opening = ease.outCubic((age - 0.12) / 0.22);
+    const squeeze = 1 - ease.smoothstep(age / 0.12);
+    const pump = wreck
+      ? Math.min(0.84, (0.13 + 0.75 * wreck.power) * wreck.lift)
+      : 0;
+    const clamp = 1 - squeeze * (0.07 + pump);
+    const press = wreck ? wreck.mix(close, clamp * (1 - opening)) : close;
     const nudge = wreck ? 0 : midwayArc(t - 2.07, 0.43);
     const flap = midwayArc(t - 2.88, 0.64) + 0.51 * midwayArc(t - 3.52, 0.46);
-    this.lid.rotation = 0.036 * nudge - 0.198 * press;
+    const settle = ease.inOutQuad((age - 0.81) / 0.37);
+    const kickback =
+      0.055 * (midwayArc(age - 1.18, 0.31) + settle * (wreck?.lift ?? 0));
+    this.lid.rotation =
+      0.036 * nudge -
+      0.198 * press +
+      this.room * (0.6 * opening - 0.37 * settle + kickback);
     this.fabric.rotation =
-      0.051 * Math.sin(time * 4.1) - 0.15 * press + 0.42 * flap;
+      0.051 * Math.sin(time * 4.1) -
+      0.15 * press +
+      0.42 * flap -
+      0.65 * midwayArc(age - 0.18, 0.57);
     this.fringe.rotation =
       0.074 * Math.sin(time * 4.3 - 0.8) + 0.78 * flap * Math.sin(t * 8.6);
     this.waiter.frame(t, press);
-    if (wreck) this.waiter.pin(wreck);
+    if (wreck) this.waiter.pin(wreck, this.room);
     for (let i = 0; i < this.bottles.length; i++) {
       const bottle = this.bottles[i];
       if (!bottle) continue;

@@ -69,6 +69,11 @@ export class MidwayMotion {
       : null;
   }
 
+  /** The crop can change in mid-flight without resetting the mechanism. */
+  fitSky(top: number) {
+    if (this.stage instanceof LastRitesDiner) this.stage.fitSky(top);
+  }
+
   /** The first successful special or first boss wound starts the one persistent wreck. @hot */
   wreck(seconds: number) {
     this.damage.begin(seconds);

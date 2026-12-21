@@ -3,12 +3,14 @@ import type { Side } from '../../../sim/types/types';
 import { midwayArc } from './mechanism';
 
 const FLIGHT = 0.43;
+const ENTRY = 0.57;
+const FULL_TRAVEL = 9;
 
 class Stroke {
   private stamp: number | null = null;
   private extension = 0;
-  private count = 0;
   private pending = 0;
+  count = 0;
   pulse = 0;
   flight = 1;
   travel = 0;
@@ -57,6 +59,7 @@ class Stroke {
 /** A single broken mechanism per painting. Each leg can push it independently on the same frame. */
 export class MidwayWreck {
   private start: number | null = null;
+  private wound = -1;
   readonly left = new Stroke();
   readonly right = new Stroke();
   elapsed = 0;
@@ -74,6 +77,13 @@ export class MidwayWreck {
     if (this.start === null || seconds < this.start) return;
     const foot = side === -1 ? this.left : this.right;
     foot.push(seconds);
+    if (this.left.count + this.right.count === FULL_TRAVEL)
+      this.wound = Math.max(ENTRY, seconds - this.start);
+  }
+
+  /** The spring can trip between frames. Finish seating the mechanism before it can let go. */
+  get releaseAge() {
+    return this.wound < 0 ? -1 : this.elapsed - this.wound;
   }
 
   mix(source: number, target: number) {
@@ -84,13 +94,15 @@ export class MidwayWreck {
   sample(seconds: number) {
     if (this.start === null || seconds < this.start) return null;
     this.elapsed = seconds - this.start;
-    this.entered = ease.smoothstep(this.elapsed / 0.57);
-    this.impact = midwayArc(this.elapsed, 0.57);
+    this.entered = ease.smoothstep(this.elapsed / ENTRY);
+    this.impact = midwayArc(this.elapsed, ENTRY);
     this.left.sample(seconds);
     this.right.sample(seconds);
     this.swing = this.right.pulse - this.left.pulse;
     this.lift = Math.min(1.48, this.left.pulse + this.right.pulse);
-    this.power = ease.linear((this.left.travel + this.right.travel) / 9);
+    this.power = ease.linear(
+      (this.left.travel + this.right.travel) / FULL_TRAVEL,
+    );
     return this;
   }
 }

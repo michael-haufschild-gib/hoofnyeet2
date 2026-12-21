@@ -14,22 +14,38 @@ const archives = {
     '995589212d0daceb6e37e828dcc565765c343aba9bf2b7acbc4f912c8b1be3b3',
 };
 
+function requireZip(zip, key) {
+  assert.ok(
+    zip && isAbsolute(zip),
+    'Set ' + key + ' to an absolute path to the official Electron ZIP.',
+  );
+}
+
 /** Only the archive location is configurable. Output, release and digest are pinned. */
-export function runtimeRequest(args, zip) {
+export function runtimeRequest(args, zip, pair) {
   const [action, option, target] = args;
+  const universal = target === 'darwin-universal';
   assert.ok(
     args.length === 3 &&
       ['build', 'audit', 'clean'].includes(action) &&
       option === '--target' &&
-      Object.hasOwn(archives, target),
-    'Use node tooling/desktop/cli.mjs build|audit|clean --target darwin-arm64|darwin-x64|win32-x64',
+      (universal || Object.hasOwn(archives, target)),
+    'Use node tooling/desktop/cli.mjs build|audit|clean --target darwin-arm64|darwin-x64|darwin-universal|win32-x64',
   );
-  if (action !== 'clean')
-    assert.ok(
-      zip && isAbsolute(zip),
-      'Set FURY_ELECTRON_ZIP to an absolute path to the official Electron ZIP.',
-    );
-  return { action, target, zip, electron: '45.8.2', sha256: archives[target] };
+  const request = { action, target, electron: '45.8.2' };
+  if (universal) {
+    if (action !== 'clean') {
+      requireZip(pair?.arm64, 'FURY_ELECTRON_ARM64_ZIP');
+      requireZip(pair?.x64, 'FURY_ELECTRON_X64_ZIP');
+    }
+    const sha256 = {
+      arm64: archives['darwin-arm64'],
+      x64: archives['darwin-x64'],
+    };
+    return { ...request, zip: pair, sha256 };
+  }
+  if (action !== 'clean') requireZip(zip, 'FURY_ELECTRON_ZIP');
+  return { ...request, zip, sha256: archives[target] };
 }
 
 if (import.meta.main) {
@@ -37,6 +53,10 @@ if (import.meta.main) {
   const request = runtimeRequest(
     process.argv.slice(2),
     process.env.FURY_ELECTRON_ZIP,
+    {
+      arm64: process.env.FURY_ELECTRON_ARM64_ZIP,
+      x64: process.env.FURY_ELECTRON_X64_ZIP,
+    },
   );
   await stageRuntime(join(root, 'output'), request, () => {
     execFileSync(

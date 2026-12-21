@@ -47,6 +47,31 @@ After closing the game, `node tooling/desktop/cli.mjs clean --target "$target"` 
 
 Use these stock runtimes only for private development. Replacing the demo resources changes the app bundle, so the game still needs its own distribution signing and macOS notarization.
 
+### Universal Mac rehearsal
+
+Build the desktop player once. Supply both unmodified Electron 45.8.2 Mac archives. No separate ARM or Intel installation is required.
+
+```sh
+target=darwin-universal
+export FURY_ELECTRON_ARM64_ZIP="$HOME/Downloads/electron-v45.8.2-darwin-arm64.zip"
+export FURY_ELECTRON_X64_ZIP="$HOME/Downloads/electron-v45.8.2-darwin-x64.zip"
+node tooling/desktop/cli.mjs build --target "$target"
+node tooling/desktop/cli.mjs audit --target "$target"
+```
+
+The builder streams both native slices into each of 14 executables and libraries, keeps both V8 snapshots and installs one copy of the game. The audit verifies the full tree and compares each slice with its pinned archive. Both commands reject differing shared resources.
+
+On Apple silicon, quit fully between launches. Use the Intel command only when Rosetta is already available. Reuse this disposable profile to check that progress survives switching architectures.
+
+```sh
+game="$PWD/output/desktop-dev/darwin-universal/runtime/Electron.app/Contents/MacOS/Electron"
+profile="$(mktemp -d)"
+/usr/bin/arch -arm64 "$game" --user-data-dir="$profile"
+/usr/bin/arch -x86_64 "$game" --user-data-dir="$profile"
+```
+
+Keep this bundle private. Rosetta checks translated execution. Native Intel testing, distribution signing, notarization and Steam integration remain separate.
+
 ## Launch and saves
 
 Installed builds launch normally. The game keeps offline progress under the operating system’s application data directory.

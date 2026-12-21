@@ -14,6 +14,7 @@ import { verifyPlayer } from '../build/delivery.mjs';
 import { digest, pretty } from '../portable/identity.mjs';
 import { stockMembers } from './archive.mjs';
 import { runtimeLayout } from './layout.mjs';
+import { checkUniversalSlices, universalMembers } from './universal.mjs';
 import {
   distributionFolder,
   inspectTree,
@@ -67,7 +68,7 @@ function receipt(request, player, tree) {
 }
 
 // Recompute from the directory itself. A receipt supplies no file paths or removal list.
-async function owned(root, request, expected) {
+async function owned(root, request, expected, members) {
   assert.ok(distributionFolder(root), 'Missing desktop package');
   assert.deepEqual(readdirSync(root).sort(), ['receipt.json', 'runtime']);
   const text = receiptAt(root);
@@ -79,6 +80,8 @@ async function owned(root, request, expected) {
     receipt(request, JSON.parse(text).player, actual),
     'Modified desktop package',
   );
+  if (members && request.target === 'darwin-universal')
+    await checkUniversalSlices(join(root, 'runtime'), members);
   return text;
 }
 
@@ -101,7 +104,7 @@ async function clean(root, stage, request, out, base) {
   }
 }
 
-async function install(root, stage, request, nodes, player) {
+async function install(root, stage, request, nodes, player, members) {
   assert.ok(
     !distributionFolder(root),
     'Output exists. Audit or clean this target first.',
@@ -112,7 +115,7 @@ async function install(root, stage, request, nodes, player) {
     const tree = await runtimeFingerprint(nodes, join(stage, 'runtime'));
     const proof = receipt(request, player, tree);
     writeFileSync(join(stage, 'receipt.json'), proof, { flag: 'wx' });
-    await owned(stage, request, proof);
+    await owned(stage, request, proof, members);
     assert.ok(!distributionFolder(root), 'Destination occupied during staging');
     renameSync(stage, root);
     transferred = true;
@@ -124,7 +127,10 @@ async function install(root, stage, request, nodes, player) {
 /** Stage a single pinned runtime. A clean remains possible after the player or ZIP has moved. */
 export async function stageRuntime(out, request, verify) {
   const { action, target } = request;
-  assert.match(target, /^(?:darwin-arm64|darwin-x64|win32-x64)$/);
+  assert.match(
+    target,
+    /^(?:darwin-arm64|darwin-x64|darwin-universal|win32-x64)$/,
+  );
   const base = join(out, 'desktop-dev');
   const root = join(base, target);
   const stage = join(base, '.' + target + '-stage');
@@ -136,16 +142,19 @@ export async function stageRuntime(out, request, verify) {
       !distributionFolder(root),
       'Output exists. Audit or clean this target first.',
     );
-  const members = stockMembers(request);
+  const members =
+    target === 'darwin-universal'
+      ? await universalMembers(request)
+      : stockMembers(request);
   const { player, files } = await checkedPlayer(out, request, verify);
   const nodes = await runtimeLayout(request, members, files);
   if (action === 'audit') {
     const expected = receipt(request, player, await runtimeFingerprint(nodes));
     assert.ok(checkedBase(out, base), 'Missing desktop output');
-    await owned(root, request, expected);
+    await owned(root, request, expected, members);
     return;
   }
   assert.equal(action, 'build');
   if (!checkedBase(out, base)) mkdirSync(base);
-  await install(root, stage, request, nodes, player);
+  await install(root, stage, request, nodes, player, members);
 }

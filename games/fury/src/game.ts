@@ -184,7 +184,7 @@ export function startFury(
     outcome: furyOutcome,
   };
   const run = host.start(
-    LOCAL_POWER
+    FURY_DEBUG && LOCAL_POWER
       ? localPowerGame(game, kit, globalThis.location?.hostname ?? '')
       : game,
     options,

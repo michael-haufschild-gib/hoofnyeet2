@@ -43,7 +43,7 @@ const edits = [
   ],
   [
     GAME + 'ui/fury-app.tsx',
-    "show({ kind: 'failed', plan });",
+    "show({ kind: 'failed', plan, reloadHost: stuck ? host : null });",
     M + '.mark("failed");$&',
   ],
   [GAME + 'view/context.ts', 'keepArt();', '$&' + M + '.mark("kit");'],

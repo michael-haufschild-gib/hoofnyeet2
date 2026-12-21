@@ -258,6 +258,45 @@ function openingBill(
   };
 }
 
+// The Dome's telescope catches to the right of the split score, left of
+// the portrait camera. Hold the opposite half for the whole call.
+function sideBills(
+  board: ReturnType<typeof fitScoreboard>,
+  strip: Strip,
+  opening: Strip,
+  ring: Strip,
+  ui: number,
+  cx: number,
+) {
+  const { shallow, split, left, right } = board;
+  const centre = (left + right) / 2;
+  const half = Math.min(124 * ui, 0.28 * (right - left));
+  const verdict = {
+    left: centre - half,
+    right: centre + half,
+    top: board.numbersY + 19 * ui,
+    bottom: strip.bottom,
+    singleLine: true,
+  };
+  const wide = split || board.short;
+  const dome = wide
+    ? { ...strip, right: Math.min(strip.right, 1.04 * cx) }
+    : { ...strip, left: Math.max(strip.left, 1.11 * cx) };
+  const challenge = {
+    ...opening,
+    left: shallow ? Math.max(dome.left, cx - 150 * ui) : dome.left,
+    right: dome.right,
+  };
+  // Stay inside the reserved ring. The two grades flank its outer edges.
+  const court = wide
+    ? ring
+    : {
+        ...ring,
+        left: Math.max(ring.left, Math.min(cx, ring.right - 84 * ui)),
+      };
+  return { verdict, dome, challenge, court };
+}
+
 /** Reserve space for hand lettering, then route scenery below both rows of live information. */
 export function fitSky(
   board: ReturnType<typeof fitScoreboard>,
@@ -323,15 +362,17 @@ export function fitSky(
   const cap = Math.min(24 * ui, 32 * zoom);
   const inner = bottom > board.bottom ? gap - 3 * ui : cx;
   const orbit = { left, right, top: bandTop, bottom: bandTop + cap };
+  const opening = openingBill(board, bout, cx, ground, zoom, ui);
   return {
     ...strip,
     orbit,
     ...callSlots(strip, cx, inner, zoom),
+    ...sideBills(board, strip, opening, ring, ui, cx),
     ...satelliteBands(board, ui, cap, bout, ring),
     bout,
     ring,
     wings: bankWings(board, ui, cx, zoom, ground),
-    opening: openingBill(board, bout, cx, ground, zoom, ui),
+    opening,
     flightY: clear + 32 * flightScale + (air - 64 * flightScale) * 0.25,
     flightScale,
     signTop,

@@ -94,10 +94,18 @@ export class Loadout {
     this.limit = this.shown.length > slots ? slots - 1 : slots;
     const hidden = this.shown.length - this.limit;
     this.extra.visible = hidden > 0;
-    if (hidden <= 0) return;
+    const pitch = 26 * ui;
+    if (hidden <= 0) return pitch;
     this.extra.text = '+' + hidden;
-    const x = board.left + board.flank - 13 * ui;
+    // Centre the count in the remaining space. A full-width punchline and
+    // the last machine at maximum spring both need clear ink around it.
+    const room = board.flank - this.limit * pitch;
+    const inset = board.split ? Math.max(19 * ui, room / 2) : 13 * ui;
+    const x = board.left + board.flank - inset;
     fitWord(this.extra, x, board.statusY, 28 * ui, 20 * ui, board.density);
+    if (!board.split) return pitch;
+    const last = board.flank - inset - 32 * ui;
+    return Math.min(pitch, last / (this.limit - 0.5));
   }
 
   /** Boss gauges take the same space. A jump still runs out while its icon is hidden. */
@@ -109,7 +117,7 @@ export class Loadout {
       else this.pops.set(id, amount - dt * 4);
     }
     if (!this.view.visible) return;
-    this.arrange(layout);
+    const pitch = this.arrange(layout);
     const { ui, board } = layout;
     for (const sprite of this.icons.values()) sprite.visible = false;
     for (let index = 0; index < this.limit; index += 1) {
@@ -121,7 +129,7 @@ export class Loadout {
       sprite.setSize(23 * ui * (1 + pop * 0.32));
       sprite.alpha = this.charge(s, id);
       sprite.position.set(
-        board.left + (13 + 26 * index) * ui,
+        board.left + (0.5 + index) * pitch,
         board.statusY - pop * 3 * ui,
       );
     }

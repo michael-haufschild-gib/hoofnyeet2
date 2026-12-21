@@ -284,6 +284,32 @@ export function openingBeat(s: FuryState, expected: number, portrait: boolean) {
   return !portrait && crowded ? 'stunt' : 'title';
 }
 
+function waveArea(s: FuryState, layout: Layout, card: Card | null) {
+  const { sky, board } = layout;
+  if (besideCrown(s, card)) return sky.dome;
+  // Only the illustrated knockout can borrow the shelf between the gear
+  // and the crowd. Its words still sit below the whole row.
+  if (s.phase === 'clear' && board.shallow && card?.ink) return sky.verdict;
+  const slot = card?.inset;
+  if (slot && (!board.split || slot === 'inner')) return sky[slot];
+  return sky;
+}
+
+function besideCrown(s: FuryState, card: Card | null) {
+  if (s.stop !== 199 || !card || card.inset || card.lesson) return false;
+  if (specialBilling(card) || venueAt(s.route, s.stop).level !== 32)
+    return false;
+  if (card.billing) return s.phase === 'boss' && !s.meter.special;
+  if (s.phase !== 'wave' && s.phase !== 'lull' && s.phase !== 'boss')
+    return false;
+  return (
+    !!card.minor ||
+    card.move === 'trick' ||
+    card.move === 'auto' ||
+    card.move === 'rampage'
+  );
+}
+
 /** Find the free lane beside the boss billing or above the field. */
 export function headlineArea(
   s: FuryState,
@@ -292,12 +318,10 @@ export function headlineArea(
   wing: keyof Layout['sky']['wings'] | null,
   card: Card | null,
 ) {
-  if (s.phase !== 'boss') {
-    const slot = card?.inset;
-    if (!slot || (layout.board.split && slot !== 'inner')) return layout.sky;
-    return layout.sky[slot];
-  }
+  if (s.phase !== 'boss') return waveArea(s, layout, card);
   if (introducing && wing) return layout.sky.wings[wing];
+  if (besideCrown(s, card))
+    return introducing ? layout.sky.challenge : layout.sky.court;
   if (introducing && !s.meter.special && !layout.portrait)
     return layout.sky.opening;
   return introducing ? layout.sky.bout : layout.sky.ring;

@@ -1,62 +1,21 @@
 import assert from 'node:assert/strict';
-import test, { type TestContext } from 'node:test';
-import { parseFurySave } from '../../../src/save/save';
-import { wound } from '../../../src/sim/combat/blast';
+import test from 'node:test';
 import { specialCharge } from '../../../src/sim/combat/charge';
-import { slay } from '../../../src/sim/combat/slay';
-import { venueAt } from '../../../src/sim/content/venues';
-import { createFury } from '../../../src/sim/sim';
+import { plusOneAt } from '../../../src/sim/content/realms';
+import { TRICKS } from '../../../src/sim/gear/tricks';
+import { STEP } from '../../../src/sim/tuning';
+import { SUPERS } from '../../../src/sim/types/auto';
 import { specialCost } from '../../../src/sim/types/special';
 import type { FuryAction } from '../../../src/sim/def';
-import { venuePainting } from '../../../src/view/players/program';
-import { Painting } from '../../../src/view/scenery/painting';
+import { Banner } from '../../../src/view/banner';
+import { BossGauge } from '../../../src/view/controls/gauge';
+import { headlineArea } from '../../../src/view/controls/headline';
 import { playButtons } from '../../combat/entrants';
-import { bossBout, bossLaunch } from '../../combat/late-cast';
 import { perfectBot } from '../../support/fury-bot';
-import { theatre } from '../../support/theatre';
-import { closeToPin, pieceOfShowground } from '../box-seat';
-import { hangPainting } from '../workshop';
-
-async function observatory(t: TestContext) {
-  const art = theatre(t, 1368, 912);
-  const { s } = bossBout(199);
-  await art.prepareStop(s.route, s.stop);
-  return (level = 200, tries = 0, fade = 0) => {
-    const { s, host } = bossBout(level - 1, 11, 0, [], tries);
-    const guest = s.enemies.find((e) => e.kind === 'boss' && e !== host);
-    if (!guest) throw new Error('No second boss');
-    bossLaunch(s, host);
-    const venue = venueAt(s.route, s.stop);
-    assert.equal(venue.level, 32);
-    const paper = new Painting(art.get(venuePainting(venue)), art, venue, fade);
-    const fit = hangPainting(t, paper);
-    const find = (name: string) => pieceOfShowground(paper.view, name);
-    const egg = find('orb');
-    const crown = find('finial');
-    const tube = find('tube');
-    const place = (seconds: number, tier: 0 | 3 = 3) =>
-      paper.place(0, seconds + fade, tier);
-    const hit = () => {
-      assert.equal(wound(s, host, 1, 'kick', 'perfect'), false);
-      paper.react(s);
-    };
-    const knockOut = (first: boolean) => {
-      slay(s, first ? guest : host, 'special', 'perfect');
-      const events = playButtons(s);
-      paper.read(s, events);
-      assert.equal(s.phase, first ? 'boss' : 'clear');
-    };
-    const pinned = () => {
-      const lip = tube.toGlobal({ x: 116, y: 20 });
-      const base = crown.getGlobalPosition();
-      closeToPin(base.x, lip.x);
-      closeToPin(base.y, lip.y);
-    };
-    paper.react(s);
-    place(0);
-    return { fit, find, egg, crown, tube, place, hit, knockOut, pinned, paper };
-  };
-}
+import { letteringCanvas, posterLines } from '../../support/lettering';
+import { closeToPin } from '../box-seat';
+import type { FuryEvent } from '../../../src/sim/types/types';
+import { continueDome, courtLayout, observatory } from './observatory';
 
 void test('the Dome seats its crown in the lens on level 200 and keeps the old sneeze on level 56', async (t) => {
   const fresh = await observatory(t);
@@ -82,15 +41,9 @@ void test('the Dome seats its crown in the lens on level 200 and keeps the old s
 
 void test('a continued or retried level 200 earns one capture on the same banked hoof after the count-in', async (t) => {
   const fresh = await observatory(t);
-  const seed = 11;
-  const run = { ...createFury({ seed }).checkpoint, stop: 199, tries: 1 };
-  const resume = parseFurySave(JSON.stringify({ run })).run;
-  if (!resume) throw new Error('Missing Dome checkpoint');
   const times: number[] = [];
   for (const again of [false, true]) {
-    const s = createFury(
-      again ? { seed, resume, retry: 'death' } : { seed, resume },
-    );
+    const s = continueDome(again);
     const { paper, egg, place, pinned, crown } = fresh();
     const taps: FuryAction[] = [];
     let struck = 0;
@@ -117,6 +70,195 @@ void test('a continued or retried level 200 earns one capture on the same banked
     assert.ok(egg.scale.x > 1.1);
   }
   assert.deepEqual(times, [2249, 2609]);
+});
+
+function courtCall(ev: FuryEvent, banner: Banner) {
+  if (ev.type === 'trick' && ev.id === 'nado') {
+    const { name, cry } = TRICKS[ev.id];
+    banner.show({ title: name, sub: cry, move: 'trick', minor: true });
+    return true;
+  }
+  if (ev.type !== 'super' || ev.weapon !== 'vortex') return false;
+  const weapon = SUPERS.find((w) => w.id === ev.weapon);
+  if (!weapon) throw new Error('Missing Black Hole');
+  banner.show({ title: weapon.name, sub: weapon.cry, move: 'auto' });
+  return true;
+}
+
+void test('the banked L200 crown flies clear of Hoofnado and Black Hole through a turn without taking over POWER or KO', async (t) => {
+  letteringCanvas(t);
+  const fresh = await observatory(t);
+  const { paper, place, find, crown, pinned } = fresh();
+  const brow = find('brow');
+  const s = continueDome(false);
+  const banner = new Banner();
+  t.after(() => banner.view.destroy({ children: true }));
+  const screens = [
+    courtLayout(568, 320),
+    courtLayout(320, 568),
+    courtLayout(390, 844),
+    courtLayout(480, 320),
+    courtLayout(480, 320, 44),
+    courtLayout(568, 320, 59),
+    courtLayout(568, 320, 59, 20),
+    courtLayout(480, 320, 44, 20),
+    courtLayout(844, 390, 44),
+    courtLayout(1280, 720),
+  ];
+  const cues: number[] = [];
+  const taps: FuryAction[] = [];
+  while (s.step < 2550) {
+    taps.length = 0;
+    perfectBot(s, (action) => taps.push(action));
+    const events = playButtons(s, ...taps);
+    paper.read(s, events);
+    for (const ev of events)
+      if (s.step >= 2300 && courtCall(ev, banner)) cues.push(s.step);
+    paper.react(s);
+    place(s.time);
+    if (s.step < 2316) continue;
+    let dt = STEP;
+    for (const layout of screens) {
+      banner.update(s, layout, dt);
+      dt = 0;
+      if (s.step < 2376 || s.step % 3) continue;
+      paper.fit(layout.width, layout.ground, layout.lane);
+      paper.react(s, layout);
+      place(s.time);
+      if (s.step >= 2455) pinned();
+      const target = (s.step < 2455 ? crown : brow).getBounds();
+      const words = posterLines(banner.view.children);
+      assert.equal(words.length, 2);
+      const x = (target.minX + target.maxX) / 2;
+      const y = (target.minY + target.maxY) / 2;
+      if (layout.board.shallow)
+        assert.ok(
+          y > layout.board.numbersY + 15 * layout.ui,
+          'coin at ' + s.step,
+        );
+      if (layout.board.split && x >= layout.board.weaponStart)
+        assert.ok(
+          y > layout.board.gaugeY + 13 * layout.ui,
+          'AUTO at ' + s.step,
+        );
+      for (const line of words) {
+        const mark = line.getBounds();
+        assert.ok(
+          x < mark.minX - 3 ||
+            x > mark.maxX + 3 ||
+            y < mark.minY - 3 ||
+            y > mark.maxY + 3,
+          layout.width + ' at ' + s.step + ' under ' + line.text,
+        );
+      }
+      const paid = { title: 'THE LAST BARBECUE', move: 'command' } as const;
+      assert.equal(headlineArea(s, layout, false, null, paid), layout.sky);
+    }
+  }
+  assert.deepEqual(cues, [2316, 2426, 2503]);
+  s.phase = 'clear';
+  const screen = courtLayout(568, 320);
+  assert.equal(
+    headlineArea(s, screen, false, null, { title: 'RANK S' }),
+    screen.sky,
+  );
+});
+
+void test('the portrait return keeps its boss challenge and Auto inside separate lanes while ordinary visits use the full bill', async (t) => {
+  const fresh = await observatory(t);
+  const { s, hit, place, find, paper } = fresh();
+  const opening = { title: 'SMASH THE WALL!', billing: 2 } as const;
+  const auto = { title: 'BLACK HOLE', move: 'auto' } as const;
+  const paid = { title: 'THE LAST BARBECUE', move: 'command' } as const;
+  hit();
+  for (const layout of [
+    courtLayout(320, 568),
+    courtLayout(390, 844),
+    courtLayout(768, 1024),
+  ]) {
+    const { ring } = layout.sky;
+    const card = headlineArea(s, layout, true, null, opening);
+    const receipt = headlineArea(s, layout, false, null, auto);
+    assert.ok(receipt.left >= ring.left && receipt.right <= ring.right);
+    assert.ok(receipt.right - receipt.left >= 80 * layout.ui);
+    assert.ok(card.right - card.left > 145 * layout.ui);
+    assert.equal(headlineArea(s, layout, false, null, paid), ring);
+    paper.fit(layout.width, layout.ground, layout.lane);
+    paper.react(s, layout);
+    const eye = find('brow');
+    for (let i = 0; i < 62; i++) {
+      place(2.29 + i / 30);
+      const face = eye.getBounds();
+      assert.ok(face.maxX < card.left);
+      assert.ok((face.minX + face.maxX) / 2 < receipt.left);
+    }
+  }
+  const layout = courtLayout(320, 568);
+  assert.equal(
+    headlineArea(fresh(56).s, layout, false, null, auto),
+    layout.sky.ring,
+  );
+  assert.equal(
+    headlineArea({ ...s, route: ['farm'] }, layout, false, null, auto),
+    layout.sky.ring,
+  );
+});
+
+void test('the trapped king strains below the notched second plate without burying the brass lip in the lane', async (t) => {
+  letteringCanvas(t);
+  const fresh = await observatory(t);
+  const { s, guest, paper, hit, place, crown, find, egg, pinned } = fresh();
+  const gauge = new BossGauge();
+  t.after(() => gauge.destroy({ children: true, context: true }));
+  const brow = find('brow');
+  hit();
+  const screens = [59, 44, 0].map((cut) => courtLayout(568, 320, cut));
+  screens.push(courtLayout(568, 320, 59, 20));
+  for (let frame = 0; frame < 68; frame++) {
+    const seconds = 2.29 + frame / 30;
+    for (const layout of screens) {
+      const cut = layout.safe.right;
+      paper.fit(layout.width, layout.ground, layout.lane);
+      paper.react(s, layout);
+      gauge.nameBoss(plusOneAt(s.route, s.stop), layout);
+      gauge.track(s, guest, layout, false);
+      const plate = gauge.getBounds();
+      place(seconds, frame % 2 ? 3 : 0);
+      pinned();
+      for (const piece of [crown, brow]) {
+        const b = piece.getBounds();
+        assert.ok(
+          b.minY > plate.maxY || b.maxX < plate.minX,
+          piece.label + ' at ' + cut + '/' + frame,
+        );
+      }
+      assert.ok(egg.getBounds().maxY < layout.lane);
+      assert.ok(egg.getGlobalPosition().x > layout.cx + 32 * layout.zoom);
+    }
+    if (frame % 8 === 0) paper.kick(frame % 16 ? 1 : -1);
+  }
+});
+
+void test('the loaded cup squats on its own foot to clear the cutout and springs back after the catch', async (t) => {
+  const fresh = await observatory(t);
+  const { s, hit, paper, place, find } = fresh();
+  const cup = find('cup');
+  const dome = find('Omelette Dome');
+  const layout = courtLayout(568, 320, 59);
+  hit();
+  paper.fit(layout.width, layout.ground, layout.lane);
+  paper.react(s, layout);
+  place(0);
+  const foot = dome.toGlobal({ x: 896, y: 480 });
+  for (const at of [0.54, 1.06, 1.72, 2.3]) {
+    place(at);
+    const base = cup.toGlobal({ x: 0, y: 118 });
+    closeToPin(base.x, foot.x);
+    closeToPin(base.y, foot.y);
+    if (at === 1.06 || at === 1.72)
+      assert.ok(cup.scale.y > 0.16 && cup.scale.y < 0.6);
+    else assert.equal(cup.scale.y, 1);
+  }
 });
 
 void test('the corked egg fights the moving barrel until the second boss falls even across skipped frames', async (t) => {

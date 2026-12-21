@@ -1,5 +1,6 @@
 import { Container, type Sprite } from 'pixi.js';
 import { ease, type Tier } from '../../../../../../packages/core/src/index';
+import type { Layout } from '../../controls/layout';
 import { midwayArc, midwayJoint, midwayMount } from './mechanism';
 import type { MidwaySheet } from './pages';
 import type { MidwayWreck } from './wreck';
@@ -74,6 +75,7 @@ class Peppermill {
 
 class Sneeze {
   readonly egg: Container;
+  private readonly cup: Sprite;
   private readonly brows: Sprite;
   private readonly mouth: Sprite;
   private readonly left: Sprite;
@@ -85,7 +87,7 @@ class Sneeze {
     this.egg = midwayMount(layer, art, 'orb', 965, 373, 47, 47);
     this.brows = midwayJoint(this.egg, art, 'brow', 55, 22, 27, 27);
     this.mouth = midwayJoint(this.egg, art, 'gasp', 59, 40, 24, 24);
-    midwayJoint(layer, art, 'cup', 896, 362);
+    this.cup = midwayJoint(layer, art, 'cup', 896, 480, 0, 118);
     this.left = midwayJoint(layer, art, 'shutter', 879, 386, 15, 88);
     this.right = midwayJoint(layer, art, 'other', 1048, 386, 42, 88);
     this.spray = midwayJoint(layer, art, 'spritz', 0, 0, 9, 48);
@@ -110,17 +112,26 @@ class Sneeze {
   }
 
   get crownLine() {
-    return this.egg.y - 39;
+    return this.egg.y - 39 * this.egg.scale.y;
+  }
+
+  /** The pedestal telescopes into its foot so the eyes stay above the rim. */
+  crouch(top: number, seat: number) {
+    const sink = Math.max(0, top + 124 - this.egg.y) * seat;
+    this.egg.y += sink;
+    // Below y430 the yolk squashes against the fixed foot of the cup.
+    this.egg.scale.y = 1 - Math.min(0.46, Math.max(0, this.egg.y - 430) / 50);
+    this.cup.scale.y = 1 - Math.min(0.83, sink / 118);
   }
 
   /** The shutters slam on an empty cup. The yolk still tries to sneeze inside its collar. */
   strain(pull: number, tug: number, tilt: number, crop: number) {
     this.egg.zIndex = pull > 0.12 ? 3 : -1;
-    this.egg.scale.set(
-      1 + pull * (0.31 - 0.13 * tug - crop),
-      1 + pull * (0.28 + 0.1 * tug - crop),
-    );
+    const scale = this.egg.scale;
+    scale.x = 1 + pull * (0.31 - 0.13 * tug - crop);
+    scale.y += (1.28 + 0.1 * tug - crop - scale.y) * pull;
     if (pull <= 0) return;
+    this.cup.scale.y += (1 - this.cup.scale.y) * pull;
     this.egg.rotation += (tilt - this.egg.rotation) * pull;
     this.brows.scale.y += (0.92 - 0.62 * tug - this.brows.scale.y) * pull;
     this.mouth.scale.x += (0.53 + 0.27 * tug - this.mouth.scale.x) * pull;
@@ -141,6 +152,8 @@ class Sneeze {
   }
 
   frame(t: number) {
+    this.cup.scale.y = 1;
+    this.egg.scale.y = 1;
     const peek = midwayArc(t - 0.45, 2.39);
     const sniff = midwayArc(t - 2.51, 0.48);
     const hold =
@@ -176,6 +189,10 @@ export class OmeletteDome {
   private narrow = 0;
   private reach = 0;
   private shallow = 0;
+  private crowded = 0;
+  private opening = 0;
+  private across = 0;
+  private pressure = 0;
 
   constructor(art: MidwaySheet) {
     this.scope = new Peppermill(this.view, art);
@@ -187,7 +204,11 @@ export class OmeletteDome {
 
   /** The egg must stay below the crop even when the main dome is above a landscape phone. */
   fitSky(top: number, visible: number) {
+    this.crowded = 0;
+    this.pressure = 0;
+    this.across = 1536 * visible;
     this.ceiling = Math.max(0, -1024 * top);
+    this.opening = this.ceiling;
     this.shallow = ease.smoothstep((this.ceiling - 248) / 98);
     const wide = ease.smoothstep((visible - 0.76) / 0.12);
     const tablet = ease.smoothstep((visible - 0.59) / 0.12) - wide;
@@ -203,19 +224,38 @@ export class OmeletteDome {
   }
 
   /** Only the full bill's curtain releases the egg, never the first of a pair. */
-  reign(freed?: number) {
+  reign(freed?: number, layout?: Layout) {
     if (typeof this.court !== 'number') this.court = freed ?? 'armed';
+    if (!layout) return;
+    // When a cutout pushes the right boss inboard, set the brass stop
+    // deeper and swing under its plate before the king ever leaves his cup.
+    const { board, width, ui } = layout;
+    const edge = board.bout.right - board.bout.flank;
+    this.crowded = board.split
+      ? (ease.smoothstep((0.67 - edge / width) / 0.055) * ui) / board.plateScale
+      : 0;
+    this.pressure = board.shallow ? 1 : this.crowded;
+    // The crown's centre sits 51 design units below the highest arc.
+    // A shallow board puts its coin across that arc instead of the gun.
+    const row = board.shallow
+      ? board.numbersY + 15 * ui
+      : board.gaugeY + 13 * ui;
+    const space = (row * this.across) / width - 51;
+    const drop = Math.min(
+      329 - this.ceiling,
+      space * Math.min(1, 1.4 * this.pressure),
+    );
+    this.opening = this.ceiling + Math.max(0, drop);
   }
 
   private cork(age: number, lock: number, throwTo: number) {
     const { crown, scope } = this;
     const seat = ease.smoothstep((age - 0.57) / 0.35) * lock;
-    this.royal.egg.y +=
-      Math.max(0, this.ceiling + 124 - this.royal.egg.y) * seat;
+    this.royal.crouch(this.opening, seat);
     crown.x += (this.royal.egg.x - crown.x) * seat;
     crown.y += (this.royal.crownLine - crown.y) * seat;
     const arc = midwayArc(age - 1.06, 0.66) * lock;
-    const headroom = Math.max(0, crown.y - this.ceiling - 90);
+    const headroom = Math.max(0, crown.y - this.opening - 90);
     crown.x += (scope.lipX - crown.x) * throwTo - (88 - 18 * this.narrow) * arc;
     crown.y +=
       (scope.lipY - crown.y) * throwTo -
@@ -229,16 +269,17 @@ export class OmeletteDome {
   private yank(age: number, lock: number, tug: number, tilt: number) {
     const pull = ease.smoothstep((age - 1.72) / 0.57) * lock;
     const { egg } = this.royal;
-    this.royal.strain(pull, tug, tilt, 0.27 * this.shallow);
+    const crop = Math.max(this.shallow, this.pressure);
+    this.royal.strain(pull, tug, tilt, 0.27 * crop);
     if (pull <= 0) return;
     const jump = midwayArc(age - 1.72, 0.57) * lock;
     const direction = this.scope.pivot.rotation - 0.5;
     // Keep the lip inside the yolk even at maximum extension on an ultrawide crop.
-    const stretch = (42 + 10 * tug) * (1 - 0.24 * this.shallow);
+    const stretch = (42 + 10 * tug) * (1 - 0.24 * crop);
     const x = this.scope.lipX + Math.cos(direction) * stretch;
     const y = this.scope.lipY + Math.sin(direction) * stretch;
     egg.x += (x - egg.x) * pull - 68 * jump;
-    egg.y += (y - egg.y) * pull - (36 - 22 * this.shallow) * jump;
+    egg.y += (y - egg.y) * pull - (36 - 22 * crop) * jump;
   }
 
   /** Rack, catch the crown prongs first, swallow the king and strain against the lodged yolk. */
@@ -262,14 +303,15 @@ export class OmeletteDome {
     const shove = wreck.swing;
     const fight = Math.sin(13 * effort) * tug;
     const pitch =
-      this.pitch +
+      this.pitch -
+      0.18 * this.pressure +
       (0.08 * recoil + 0.061 * fight + 0.047 * shove) *
-        (1 - 0.6 * this.shallow);
+        (1 - 0.6 * Math.max(this.shallow, this.pressure));
     this.scope.jam(
       turn,
       pitch,
       17 - 14 * recoil + 9 * tug - 5 * shove,
-      this.reach,
+      this.reach + 0.28 * this.crowded,
     );
     this.cork(age, lock, plug);
     this.yank(age, lock, tug, -0.23 + 0.55 * fight + 0.27 * shove);

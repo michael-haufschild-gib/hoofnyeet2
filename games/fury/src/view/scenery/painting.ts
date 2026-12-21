@@ -252,13 +252,13 @@ export class Painting {
   }
 
   // Catch the actual clear even if a skipped draw goes straight to travel.
-  private crown(s: FuryState) {
+  private crown(s: FuryState, layout?: Layout) {
     if (s.stop !== 199 || this.scene.level !== 32) return;
     const a = this.main.details;
     const b = this.mirror.details;
     const freed = s.phase === 'clear' ? this.time - this.fade : undefined;
-    if (a instanceof MidwayMotion) a.dome?.reign(freed);
-    if (b instanceof MidwayMotion) b.dome?.reign(freed);
+    if (a instanceof MidwayMotion) a.dome?.reign(freed, layout);
+    if (b instanceof MidwayMotion) b.dome?.reign(freed, layout);
   }
 
   /** Even the first blow can advance the machine it breaks. */
@@ -287,7 +287,7 @@ export class Painting {
 
   /** An empty move leaves the backdrop intact. A cover that saved the pony counts. */
   react(s: FuryState, layout?: Layout) {
-    this.crown(s);
+    this.crown(s, layout);
     if (this.scene.level === 29) {
       const beltAge = layout?.beltAge;
       this.view.y = this.frameBelt(layout);

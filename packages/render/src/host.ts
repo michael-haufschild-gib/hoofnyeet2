@@ -17,7 +17,7 @@ import {
 import type { RenderHost, RenderHostOptions } from './host-types.ts';
 import { faceReady, LabelFont, type LabelFontSpec } from './labels.ts';
 import { type LayerOptions, type Layers, LayerSet } from './layers.ts';
-import { measureGpu, rebuildGroups, resolutionAt } from './meter.ts';
+import * as meter from './meter.ts';
 import { Passes } from './passes.ts';
 import { PictureBank } from './pictures.ts';
 import { checkPatches } from './pixi-patches.ts';
@@ -91,7 +91,7 @@ class PixiHost<Id extends string, G extends string> implements RenderHost<
         drawable: () => this.drawable(),
         renderer: () => this.gpu.renderer,
         changed: () => this.invalidate(),
-        measure: (overlap) => measureGpu(budget, this.scopes, overlap),
+        measure: (overlap) => meter.measureGpu(budget, this.scopes, overlap),
       },
       o.budget,
       cpuCopy === 'encoded'
@@ -183,7 +183,7 @@ class PixiHost<Id extends string, G extends string> implements RenderHost<
     );
     if (this.life.state === 'disposed')
       throw new Error('the render host was disposed before the font installed');
-    const resolution = resolutionAt(0, this.view.dpr, this.o.maxDpr);
+    const resolution = meter.resolutionAt(0, this.view.dpr, this.o.maxDpr);
     return scope.own(new LabelFont(spec, resolution));
   }
 
@@ -197,7 +197,7 @@ class PixiHost<Id extends string, G extends string> implements RenderHost<
   }
 
   fit(): BudgetPlan<string> {
-    measureGpu(this.o.budget, this.scopes);
+    meter.measureGpu(this.o.budget, this.scopes);
     const plan = this.o.budget.plan();
     for (const group of plan.evict)
       if (this.isGroup(group) && this.uploads.resident(group))
@@ -296,7 +296,7 @@ class PixiHost<Id extends string, G extends string> implements RenderHost<
   /** The drawing buffer the view and tier ask for. */
   private surface(): { width: number; height: number; resolution: number } {
     const { width, height, dpr } = this.view;
-    const resolution = resolutionAt(
+    const resolution = meter.resolutionAt(
       this.tiers.signal.get(),
       dpr,
       this.o.maxDpr,
@@ -317,6 +317,8 @@ class PixiHost<Id extends string, G extends string> implements RenderHost<
 
   /** Listens after Pixi, which attached during init: Pixi restores its own systems first. */
   private attach(canvas: HTMLCanvasElement): void {
+    const { budget, cpuCopy } = this.o;
+    meter.watchDraws(this.renderer, budget, this.scopes, cpuCopy === 'encoded');
     canvas.addEventListener('webglcontextlost', this.onLost);
     canvas.addEventListener('webglcontextrestored', this.onRestored);
   }
@@ -335,9 +337,12 @@ class PixiHost<Id extends string, G extends string> implements RenderHost<
     await this.bank.restore(renderer, alive);
     if (alive()) await this.scopes.restore(renderer);
     if (!alive()) return;
-    measureGpu(this.o.budget, this.scopes);
+    meter.measureGpu(this.o.budget, this.scopes);
     this.bank.resumeOpenings(renderer);
     checkPatches(renderer);
+    // Only the watched draw's targets need to refill during a crossing.
+    // Idle compile probes and offscreen bakes never return in play.
+    if (this.o.cpuCopy === 'encoded') TexturePool.clear(true);
     const unlinked = unlinkedDuring(renderer.gl, () =>
       renderer.render(this.stage),
     );
@@ -364,7 +369,7 @@ class PixiHost<Id extends string, G extends string> implements RenderHost<
     this.gpu = next;
     this.container.appendChild(next.canvas);
     this.attach(next.canvas);
-    rebuildGroups(this.stage);
+    meter.rebuildGroups(this.stage);
     await this.restoreAll(alive);
   }
 
@@ -398,7 +403,7 @@ export async function createRenderHost<Id extends string, G extends string>(
     dpr: doc.defaultView?.devicePixelRatio ?? 1,
   };
   const unquiet = quietTicker();
-  const resolution = resolutionAt(o.tier, view.dpr, o.maxDpr);
+  const resolution = meter.resolutionAt(o.tier, view.dpr, o.maxDpr);
   const gpu = await makeGpu(doc, { ...view, resolution }).catch(
     (error: unknown) => {
       unquiet();

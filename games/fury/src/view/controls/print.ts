@@ -8,7 +8,8 @@ export const FURY_LETTERS: LabelFontSpec = {
   size: 68,
   stroke: { color: 0x1c0a14, width: 68 / 6 },
   shadow: 3.1,
-  chars: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 !?+/-.,\'●:•★&×…·–%#()’"$ÎÜÑ§\n',
+  chars:
+    'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 !?+/-.,\'●:•★&×…·–%#()’"$ÎÜÑ§À\n',
 };
 
 /** Credit, combo and callout text all draw from the level's existing pages. */

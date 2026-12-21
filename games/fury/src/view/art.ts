@@ -39,6 +39,7 @@ import {
   queueEntrants,
   retireSheetCells,
   sheetFrame,
+  uploadCrop,
 } from './players/rows';
 import { bookSheets, tripPictures, type TripStage } from './players/booking';
 import type { RealmId } from '../sim/content/realms';
@@ -160,7 +161,7 @@ export class FuryArt {
       owner: claim,
       signal,
       images: 'open',
-      crop,
+      crop: uploadCrop(path, this.crops !== undefined, crop),
     });
     if (signal.aborted || this.claims.get(path) !== claim) return Texture.EMPTY;
     const ready = this.loaded.get(path);

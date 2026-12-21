@@ -12,6 +12,7 @@ import {
   type Container,
 } from 'pixi.js';
 import { type FrameTime, secondsSince } from './acts.ts';
+import { pictureGpuBytes } from './meter.ts';
 import type { GpuOwner } from './scope.ts';
 
 /** A tick and the ticks per second, as a presenter's tick sees them. */
@@ -31,6 +32,16 @@ export interface LabelFontSpec {
   readonly chars?: string;
   /** Distance in px of a hard black shadow at half opacity. */
   readonly shadow?: number;
+}
+
+// Pixi 8.23 counts stroke and shadow in both the measured glyph and its
+// margin. Reclaim only whole pixels of that overlap, leaving at least six
+// around heavy lettering for mip sampling, with the same subpixel origin.
+function gutter(spec: LabelFontSpec): number {
+  if (spec.chars === undefined) return 8;
+  const effects = spec.stroke.width + (spec.shadow ?? 0);
+  const overlap = Math.min(spec.stroke.width, effects - 5);
+  return 1 - Math.max(0, Math.floor(overlap));
 }
 
 /** An installed label font: a GpuOwner of the scope RenderHost.font was given. */
@@ -62,7 +73,7 @@ export class LabelFont implements GpuOwner {
       chars: spec.chars ?? [[' ', '~']],
       skipKerning: spec.chars !== undefined,
       resolution,
-      padding: spec.chars === undefined ? 8 : 1,
+      padding: gutter(spec),
     });
     for (const page of this.font.pages)
       page.texture.source.autoGarbageCollect = false;
@@ -76,7 +87,7 @@ export class LabelFont implements GpuOwner {
   bytes(): number {
     let total = 0;
     for (const { texture } of this.font.pages)
-      total += texture.source.pixelWidth * texture.source.pixelHeight * 4;
+      total += pictureGpuBytes(texture.source);
     return total;
   }
 

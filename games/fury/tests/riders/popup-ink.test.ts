@@ -6,6 +6,7 @@ import { createFury } from '../../src/sim/sim';
 import { costumePath } from '../../src/view/players/program';
 import { STEP } from '../../src/sim/tuning';
 import { SPECIALS } from '../../src/content/specials';
+import { FOOTWORK_BILL } from '../../src/content/footwork';
 import { ringsideAt } from '../../src/content/ringside';
 import { SafetySign } from '../../src/view/arena/sign';
 import { Evidence } from '../../src/view/arena/evidence';
@@ -207,8 +208,9 @@ void test('the SPECIAL key on level twenty replaces an empty starter draw and ho
   assert.equal(icon.texture, art.stunt('dung'));
 });
 
-void test('the first fatality, all specials and ringside heckles use letters already on the page', (t) => {
+void test('the first fatality, every POWER credit, all specials and ringside heckles use letters already on the page', (t) => {
   const { drawn, ink } = letteringCanvas(t);
+  const warmed = FURY_LETTERS.chars;
   const initial = ink.bytes();
   const sign = new SafetySign();
   const markers = new Evidence();
@@ -233,8 +235,11 @@ void test('the first fatality, all specials and ringside heckles use letters alr
     name + '!',
     cry,
   ]);
-  for (let stop = 0; stop < 132; stop++) lines.push(...ringsideAt(stop));
+  for (const { name } of Object.values(FOOTWORK_BILL))
+    lines.push(name.toUpperCase());
+  for (let stop = 0; stop < 240; stop++) lines.push(...ringsideAt(stop));
   for (const line of lines) {
+    for (const glyph of line) assert.ok(warmed?.includes(glyph), line);
     key.text = line;
     assert.ok(key.width > 0);
   }

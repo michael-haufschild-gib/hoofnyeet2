@@ -18,6 +18,7 @@ import {
   type WebGLRenderer,
 } from 'pixi.js';
 import { unlinkedDuring } from './restore.ts';
+import { filterPlanes } from './pixi-patches.ts';
 import type { GpuOwner, GpuScope } from './scope.ts';
 import { PASS_VERTEX, passHeader } from './shader-kit.ts';
 
@@ -33,6 +34,8 @@ export interface PassSpec<U extends PassUniforms, P extends string = string> {
   readonly id: P;
   /** True for a pass the picture needs at every tier (a tone or the damage vignette): it never turns off. */
   readonly essential: boolean;
+  /** A softened backdrop or a temporary composite around it, both behind the actors. */
+  readonly plane?: 'distant' | 'scene';
   /**
    * The fragment stage after the kit's header (shader-kit.ts#passHeader):
    * its own uniforms and main(), reading the kit's varyings and uTexture,
@@ -57,6 +60,8 @@ export interface PassSpec<U extends PassUniforms, P extends string = string> {
 export interface PassHandle<U extends PassUniforms, P extends string = string> {
   readonly id: P;
   readonly essential: boolean;
+  /** Which background plane the pass draws, as in PassSpec. */
+  readonly plane?: PassSpec<U>['plane'];
   /** The mode at each tier, fixed by definePass. */
   readonly modes: Readonly<Record<Tier, PassMode>>;
   /** The complete fragment stage of each mode, GLSL ES 3.00. */
@@ -121,6 +126,7 @@ export function definePass<U extends PassUniforms, const P extends string>(
   return Object.freeze({
     id: spec.id,
     essential: spec.essential,
+    plane: spec.plane,
     modes: Object.freeze(modes),
     fragment: Object.freeze({
       full: passHeader(false) + spec.glsl,
@@ -196,6 +202,7 @@ class PassUse<U extends PassUniforms, P extends string> implements Pass<U, P> {
       resolution: 'inherit',
     });
     this.filter.enabled = this.current !== 'off';
+    filterPlanes.set(this.filter, pass.plane ?? 'actor');
   }
 
   get id(): P {
@@ -245,6 +252,7 @@ class PassUse<U extends PassUniforms, P extends string> implements Pass<U, P> {
 
   dispose(): void {
     this.forget(this);
+    filterPlanes.delete(this.filter);
     this.filter.destroy();
   }
 

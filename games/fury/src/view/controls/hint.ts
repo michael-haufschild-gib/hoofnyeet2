@@ -70,8 +70,18 @@ export class SideHint {
   }
 
   /** Offer either hoof together, then point to the survivor the player left behind. */
-  teach(s: FuryState, keys = FACTORY_KEYS) {
-    if (s.stop || s.wave || s.phase !== 'wave' || s.meter.armed || rampage(s))
+  teach(s: FuryState, keys = FACTORY_KEYS, covered = false) {
+    if (s.stop || s.wave) {
+      this.retire();
+      return false;
+    }
+    if (
+      covered ||
+      !s.tutorial ||
+      s.phase !== 'wave' ||
+      s.meter.armed ||
+      rampage(s)
+    )
       return false;
     if (s.tutorial === 'hints' && s.tally.hits < 2)
       return this.set(
@@ -96,6 +106,13 @@ export class SideHint {
     this.side = side;
     this.mark.visible = side !== null;
     return true;
+  }
+
+  /** A pause between kicks can reuse the label. A finished lesson or bout no longer needs it. */
+  retire() {
+    if (!this.word.text) return;
+    this.word.unload();
+    this.word.text = '';
   }
 
   /** Reserve the tip and its gap before scaling. Return the full width for the tape label. */

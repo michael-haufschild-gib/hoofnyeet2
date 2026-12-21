@@ -202,8 +202,7 @@ export class PictureBank<Id extends string, G extends string> {
     if (!(source instanceof FileImage) || !source.uploaded) return;
     const file = this.loose.get(source);
     if (!file || file.pixels > limit) return;
-    const free = this.budget.caps.gpu - this.budget.used('gpu');
-    if (meter.pictureGpuBytes(source) + limit > free) return;
+    if (!meter.backdropFits(this.budget, renderer, source, limit)) return;
     if (!renderer.gl.isContextLost()) renderer.texture.initSource(source);
   }
 
@@ -276,8 +275,9 @@ export class PictureBank<Id extends string, G extends string> {
       return;
     }
     file.pending = undefined;
-    const bill = meter.openingBill(this.budget, this.gpu, mode, retired);
-    if (bill + meter.pictureGpuBytes(source) <= this.budget.caps.gpu)
+    const { budget, gpu } = this;
+    const bill = meter.openingBill(budget, gpu, mode, retired, renderer);
+    if (bill + meter.pictureGpuBytes(source) <= budget.caps.gpu)
       renderer.texture.initSource(source);
   }
 

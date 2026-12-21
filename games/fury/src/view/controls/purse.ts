@@ -78,6 +78,11 @@ export class FightPurse extends Container {
   present(s: FuryState, layout: Layout) {
     const age = s.time - s.since;
     const active = this.points > 0 && s.phase === 'clear';
+    if (this.visible && !active) {
+      this.payout.unload();
+      this.cash.unload();
+      this.layout = null;
+    }
     this.visible = active && age >= 0.68;
     if (!active) {
       this.last = null;

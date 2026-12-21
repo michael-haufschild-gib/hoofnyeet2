@@ -217,10 +217,15 @@ export class BossGauge extends Gauge {
         : (RING_NAMES[boss.actor] ?? full.replace(/^THE (?:LATE )?/u, ''));
   }
 
+  private retire() {
+    if (this.visible && this.title.text) this.title.unload();
+    this.visible = false;
+  }
+
   /** Keep the same corner after the last hit, even across a phone turn. */
   track(s: FuryState, boss: Enemy | undefined, layout: Layout, left: boolean) {
     if (s.phase !== 'boss' && s.phase !== 'clear') {
-      this.visible = false;
+      this.retire();
       this.hp = this.max = 0;
       this.struck = -1;
       return;
@@ -232,15 +237,12 @@ export class BossGauge extends Gauge {
       this.struck = -1;
       this.bars = 0;
     }
-    if (!this.max) {
-      this.visible = false;
-      return;
-    }
+    if (!this.max) return this.retire();
     const age = this.hurt(s, boss?.hp ?? 0);
     // Let the empty sockets register through contact, then clear the face before the jaws close.
     this.alpha = boss ? 1 : 1 - ease.smoothstep((age - 0.075) / 0.1);
-    this.visible = this.alpha > 0;
-    if (!this.visible) return;
+    if (!this.alpha) return this.retire();
+    this.visible = true;
     this.drawArmour(layout, age, boss, s);
   }
 

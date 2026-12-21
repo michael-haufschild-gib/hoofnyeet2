@@ -103,6 +103,7 @@ function swing(
 export const RUPTURE = definePass({
   id: 'fury-rupture',
   essential: false,
+  plane: 'scene',
   // The detonation reads the kit's varyings by their old names. highp keeps
   // the fire hash's noise, and every WebGL2 fragment stage has it.
   glsl:

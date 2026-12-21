@@ -5,7 +5,12 @@
 
 import type { MemoryBudget } from '@kiln/core';
 import type { Texture, WebGLRenderer } from 'pixi.js';
-import { pooledBytes, releaseIdleScreen, UPLOAD_POLICY } from './meter.ts';
+import {
+  PROP_BYTES,
+  pooledBytes,
+  releaseIdleScreen,
+  UPLOAD_POLICY,
+} from './meter.ts';
 import type { PictureBank } from './pictures.ts';
 
 /** How a group's pictures reach the GPU. */
@@ -118,17 +123,17 @@ export class Uploads<
     this.bank.trackPicture(texture, url, files);
     const renderer =
       mode !== 'standby' && this.host.drawable() ? this.host.renderer() : null;
-    if (renderer) {
-      const released = this.host.measure(
-        mode === 'crossfade' ? renderer : undefined,
-      );
-      // A covered stage still pumps idle frames between downloads.
-      if (released) this.refill = released + pooledBytes();
-    }
+    if (renderer) this.measureOpening(renderer, mode === 'crossfade');
     const admission = mode === 'prop' ? 'standby' : (mode ?? 'opening');
     const retired = this.refill ? Math.max(0, this.refill - pooledBytes()) : 0;
     this.bank.prime(texture, renderer, admission, retired);
   };
+
+  private measureOpening(renderer: WebGLRenderer, crossfade: boolean) {
+    const released = this.host.measure(crossfade ? renderer : undefined);
+    // A covered stage still pumps idle frames between downloads.
+    if (released) this.refill = released + pooledBytes();
+  }
 
   get pendingBytes(): number {
     let total = 0;
@@ -164,9 +169,7 @@ export class Uploads<
   stageBackdrop(texture: Texture | null, kind?: 'handoff' | 'prop') {
     if (kind === 'handoff' && this.beforeBitmap && this.host.drawable())
       releaseIdleScreen(this.host.renderer());
-    this.backdropBytes = kind
-      ? UPLOAD_POLICY.frameBytes / 2
-      : UPLOAD_POLICY.backdropBytes;
+    this.backdropBytes = kind ? PROP_BYTES : UPLOAD_POLICY.backdropBytes;
     this.backdrop = texture;
   }
 

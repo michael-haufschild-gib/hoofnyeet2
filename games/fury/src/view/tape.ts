@@ -160,6 +160,11 @@ export class TapeView {
     this.view.visible = fighting && !!s.tape.length && !rampage(s);
     if (!this.view.visible) {
       this.code = 0;
+      if (this.sky && !fighting && s.phase !== 'lull') {
+        this.hints[-1].cue.retire();
+        this.hints[1].cue.retire();
+        this.sky = null;
+      }
       return;
     }
     const code = pattern(s.tape);

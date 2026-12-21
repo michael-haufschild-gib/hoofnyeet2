@@ -7,6 +7,7 @@
 import type { MemoryBudget, Tier } from '@kiln/core';
 import {
   type Container,
+  type Text,
   isPow2,
   RenderGroup,
   Texture,
@@ -14,7 +15,12 @@ import {
   type TextureSource,
   type WebGLRenderer,
 } from 'pixi.js';
-import { poolBuckets } from './pixi-patches.ts';
+import {
+  largeSurface,
+  observeCaptions,
+  poolBuckets,
+  shareFilterTargets,
+} from './pixi-patches.ts';
 import type { ScopeTree } from './scope.ts';
 
 const MB = 1024 * 1024;
@@ -55,6 +61,35 @@ export const UPLOAD_POLICY = Object.freeze({
 const CROSSFADE_RESERVE = 28 * MB;
 const DRAW_RESERVE = 2 * UPLOAD_POLICY.frameBytes;
 
+/** A prop can take half a frame. Leave the other half to the first visible bind. */
+export const PROP_BYTES = UPLOAD_POLICY.frameBytes / 2;
+
+// A tablet can need the softened scene and a new actor on the same beat,
+// including when a crossing resumes after a context loss.
+function sceneReserve(renderer: WebGLRenderer) {
+  if (!largeSurface(renderer)) return 0;
+  const { width, height } = renderer.screen;
+  return (
+    Math.min(
+      UPLOAD_POLICY.backdropBytes,
+      Math.ceil(width) * Math.ceil(height) * 4,
+    ) + PROP_BYTES
+  );
+}
+
+/** A speculative bind must leave space for the next draw or a second transfer. */
+export function backdropFits(
+  budget: MemoryBudget,
+  renderer: WebGLRenderer,
+  source: TextureSource,
+  limit: number,
+) {
+  const room = budget.caps.gpu - budget.used('gpu');
+  return (
+    pictureGpuBytes(source) + Math.max(limit, sceneReserve(renderer)) <= room
+  );
+}
+
 // A large pass can fill the pool before either stage has bound its backdrop.
 function backdropReserve(pool: number) {
   return pool >= UPLOAD_POLICY.reclaimPoolBytes
@@ -79,6 +114,7 @@ export function openingBill(
   files: number,
   mode: 'opening' | 'crossfade' | 'standby',
   retired: number,
+  renderer: WebGLRenderer,
 ): number {
   const used = budget.used('gpu');
   if (mode === 'opening') return used;
@@ -89,7 +125,8 @@ export function openingBill(
     retired > frame
       ? retired + Math.max(frame, backdropReserve(retired))
       : frame;
-  if (mode === 'crossfade' && crowdedCopies(budget)) return used + draw;
+  if (mode === 'crossfade' && crowdedCopies(budget))
+    return used + Math.max(draw, sceneReserve(renderer));
   // Optional props must also leave one full batch for the last hit.
   const props = mode === 'standby' ? UPLOAD_POLICY.frameBytes : 0;
   return Math.max(
@@ -151,13 +188,111 @@ export function measureGpu<Id extends string>(
   scopes: ScopeTree<Id>,
   overlap?: WebGLRenderer,
 ): number {
-  for (const node of scopes.page.tree())
-    budget.hold(`render:${node.name}`, 'gpu', node.ownBytes());
+  scopes.page.meter(budget);
   const before = pooledBytes();
   if (overlap && crowdedCopies(budget)) releaseIdleScreen(overlap);
   const idle = overlap ? reclaimLargeTargets() : before;
   budget.hold('render:pool', 'gpu', idle);
   return before - idle;
+}
+
+/** The tier changes only at fit. Keep the live bill current between loads, including after restore. */
+export function watchDraws<Id extends string>(
+  renderer: WebGLRenderer,
+  budget: MemoryBudget,
+  scopes: ScopeTree<Id>,
+  mobile: boolean,
+) {
+  // Pixi omits the entire canvas text extension from sprite-only bundles.
+  const captions = renderer.canvasText
+    ? new CaptionMeter(renderer, budget, mobile)
+    : undefined;
+  renderer.runners.postrender.add({
+    postrender() {
+      captions?.trim();
+      if (renderer.renderTarget.rootRenderTarget.isRoot)
+        measureGpu(budget, scopes);
+    },
+  });
+  if (mobile) fitPasses(renderer, budget, scopes);
+}
+
+// Caption textures are shared by equal text and style. Only their last
+// release returns them to a pool, which on mobile also owns the canvases.
+class CaptionMeter {
+  private readonly budget: MemoryBudget;
+  private readonly active = new Map<Texture, number>();
+  private readonly local = new WeakSet<Texture>();
+  private readonly captions: ReturnType<typeof observeCaptions>;
+  private live = 0;
+  private idle = 0;
+
+  constructor(renderer: WebGLRenderer, budget: MemoryBudget, mobile: boolean) {
+    this.budget = budget;
+    this.captions = observeCaptions(renderer, mobile, this.get, this.put);
+    if (!mobile) return;
+    renderer.on('resize', this.clear);
+    renderer.runners.contextChange.add({ contextChange: this.clear });
+    renderer.runners.destroy.add({ destroy: this.clear });
+  }
+
+  private publish() {
+    const bytes = this.live + this.idle;
+    if (bytes) this.budget.hold('render:captions', 'gpu', bytes);
+    else this.budget.release('render:captions');
+  }
+
+  private readonly clear = () => {
+    this.captions.pool?.clear();
+    this.idle = 0;
+    this.publish();
+  };
+
+  trim() {
+    // Keep one 512 × 96 line spare for changing numbers or names.
+    if (this.idle > 512 * 96 * 4) this.clear();
+  }
+
+  private readonly get = (text: Text) => {
+    const { take, pool } = this.captions;
+    const fitted = text.style.filters ? null : pool;
+    const texture = fitted ? fitted.use(take, text) : take(text);
+    if (this.active.has(texture)) return texture;
+    const size = pictureGpuBytes(texture.source);
+    this.active.set(texture, size);
+    if (this.local.has(texture)) this.idle -= size;
+    if (fitted) this.local.add(texture);
+    this.live += size;
+    this.publish();
+    return texture;
+  };
+
+  private readonly put = (texture: Texture) => {
+    const { release, pool } = this.captions;
+    const size = this.active.get(texture);
+    if (size === undefined) return release(texture);
+    this.active.delete(texture);
+    this.live -= size;
+    if (pool && this.local.has(texture)) {
+      pool.use(release, texture);
+      if (!texture.destroyed) this.idle += size;
+    } else release(texture);
+    this.publish();
+  };
+}
+
+// Check both live owners and idle targets when a temporary composite first appears.
+function fitPasses<Id extends string>(
+  renderer: WebGLRenderer,
+  budget: MemoryBudget,
+  scopes: ScopeTree<Id>,
+) {
+  shareFilterTargets(renderer, (allowDraws) => {
+    measureGpu(budget, scopes);
+    return (
+      budget.caps.gpu - budget.used('gpu') - (allowDraws ? DRAW_RESERVE : 0)
+    );
+  });
 }
 
 /** At a stage boundary, release screen-fitted targets without losing hot power-of-two buckets. */
@@ -182,8 +317,7 @@ function listBytes(textures: unknown): number {
   if (!Array.isArray(textures)) return 0;
   let total = 0;
   for (const texture of textures)
-    if (texture instanceof Texture)
-      total += texture.source.pixelWidth * texture.source.pixelHeight * 4;
+    if (texture instanceof Texture) total += pictureGpuBytes(texture.source);
   return total;
 }
 

@@ -322,8 +322,7 @@ export class Banner {
     if (this.strike) this.strike.visible = false;
     this.title.visible = live;
     this.sub.visible = live && !!this.card?.sub;
-    this.hint.view.visible =
-      !live && s.tutorial && this.hint.teach(s, this.keyboard?.legend);
+    this.hint.view.visible = this.hint.teach(s, this.keyboard?.legend, live);
     if (!live && !this.hint.view.visible) return;
     if (live && this.card?.move === 'orbital')
       return this.broadcast(layout, s, this.card);

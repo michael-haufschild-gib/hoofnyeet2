@@ -4,7 +4,12 @@
  * render targets it redraws, object pools and the stable picture textures.
  */
 
-import { createScope, type Releasable, type Scope } from '@kiln/core';
+import {
+  createScope,
+  type MemoryBudget,
+  type Releasable,
+  type Scope,
+} from '@kiln/core';
 import { RenderTexture, type Texture, type WebGLRenderer } from 'pixi.js';
 
 /** The lifetimes a render host keeps, each inside the one before. */
@@ -137,6 +142,7 @@ class ScopePool<T extends Releasable> implements Pool<T> {
 /** One scope of the host's tree, over a core Scope. */
 export class GpuScopeNode<Id extends string> implements GpuScope<Id> {
   private readonly inner: Scope;
+  private readonly charge: string;
   private readonly host: ScopeHost<Id>;
   private readonly parent: GpuScopeNode<Id> | null;
   private owners: GpuOwner[] = [];
@@ -149,6 +155,7 @@ export class GpuScopeNode<Id extends string> implements GpuScope<Id> {
     parent: GpuScopeNode<Id> | null,
   ) {
     this.inner = inner;
+    this.charge = `render:${inner.name}`;
     this.host = host;
     this.parent = parent;
     inner.onDispose(() => this.retire());
@@ -213,6 +220,12 @@ export class GpuScopeNode<Id extends string> implements GpuScope<Id> {
     let total = this.ownBytes();
     for (const child of this.children) total += child.bytes();
     return total;
+  }
+
+  /** Refresh each owner's line without materializing a new tree at every draw. */
+  meter(budget: MemoryBudget): void {
+    budget.hold(this.charge, 'gpu', this.ownBytes());
+    for (const child of this.children) child.meter(budget);
   }
 
   /** Bytes of this scope alone, its children left out. */

@@ -4,6 +4,7 @@ import { definePass } from '../../../../../packages/render/src/index';
 export const DISTANT_BACKDROP = definePass({
   id: 'fury-distant-backdrop',
   essential: true,
+  plane: 'distant',
   precision: 'highp',
   uniforms: {},
   mode: () => 'full',

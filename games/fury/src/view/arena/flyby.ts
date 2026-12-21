@@ -98,6 +98,8 @@ export class Flyby {
 
   /** Never take an old axle, a ticket or a disappearing horizon into another arena. */
   clear() {
+    // A swallowed ad comes back. Only a new flight draws a new sponsor.
+    if (this.across >= 0) this.rag.print.unload();
     this.wait = 7;
     this.across = -1;
     this.view.visible = false;

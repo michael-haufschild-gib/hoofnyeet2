@@ -32,6 +32,11 @@ const SUITS = new Set<PartSheet>([
   'found',
   'disco',
   'hottakes',
+  'egged',
+  'meltdown',
+  'handoff',
+  'freight',
+  'ringside',
 ]);
 const FACES = new Set<SheetId>([
   'broadside',
@@ -41,7 +46,30 @@ const FACES = new Set<SheetId>([
   'cast/op-ed',
   'crew',
   'discotheque',
+  'laboratory',
+  'supper',
+  'specimens',
+  'birdbrain',
+  'bearers',
+  'carried',
 ]);
+
+// Keep one pixel beyond each inside edge for bilinear filtering.
+const TOUR_CROPS = new Map<string, Frame>([
+  // The only streetlight portrait is Smooch, cell two.
+  [sheetPath('streetlight'), { x: 511, y: 0, w: 257, h: 257 }],
+  // Plague and the umbrella frog share the lower strip.
+  ['/arcade/weather.webp', { x: 257, y: 241, w: 760, h: 238 }],
+  // The soprano's shoes end at row 440. Loot throws ten rows of twelve.
+  ['/arcade/bandwagon.webp', { x: 0, y: 0, w: 512, h: 441 }],
+  ['/arcade/understudies.webp', { x: 0, y: 0, w: 576, h: 481 }],
+]);
+
+/** A phone can trim pages shared by adjacent stops only when every act
+ * fits in the same rectangle. Other cuts belong to one stop's cast. */
+export function uploadCrop(path: string, mobile: boolean, actor?: Frame) {
+  return mobile ? (actor ?? TOUR_CROPS.get(path)) : undefined;
+}
 
 /** The texture keeps its file identity through trims, stage handoff and recovery. */
 export function pictureSheet(bitmap: ImageBitmap, path: string) {
@@ -82,41 +110,84 @@ function strip(index: number, count: number, size: number) {
   return [start, end - start] as const;
 }
 
-/** One visiting actor can keep a single row instead of a six- or twelve-cell page.
- * Retire it before another stop can request different pixels of the same file. */
+function span(a: Frame | undefined, b: Frame): Frame {
+  if (!a) return b;
+  const x = Math.min(a.x, b.x);
+  const y = Math.min(a.y, b.y);
+  return {
+    x,
+    y,
+    w: Math.max(a.x + a.w, b.x + b.w) - x,
+    h: Math.max(a.y + a.h, b.y + b.h) - y,
+  };
+}
+
+// A crossing mounts the next cast before the old one retires. At rest
+// reservations can bridge one empty stop. If the page could stay mounted
+// beyond these three casts, keep it whole, including on short looping tours.
+function sharedPages(
+  route: readonly RealmId[],
+  stop: number,
+  cast: Set<ActorId>,
+) {
+  const next = stopArt(route, stop + 1, 'all', cast);
+  const second = stopArt(route, stop + 2, 'all', cast);
+  const third = stopArt(route, stop + 3);
+  const fourth = stopArt(route, stop + 4);
+  const whole = new Set([
+    stageParts(venueAt(route, stop).level),
+    stageParts(venueAt(route, stop + 1).level),
+    stageParts(venueAt(route, stop + 2).level),
+  ]);
+  for (const path of next) if (third.has(path)) whole.add(path);
+  for (const path of second)
+    if (third.has(path) || fourth.has(path)) whole.add(path);
+  // A plucked peacock tosses the two loose cells beside its portrait.
+  if (cast.has('peacock')) whole.add(sheetPath('birdbrain'));
+  return whole;
+}
+
+function actorCells(
+  actor: ActorId,
+  add: (path: string, cell: Frame, width: number, height: number) => void,
+) {
+  const suit = PARTS.get(actor);
+  if (suit && SUITS.has(suit.page)) {
+    const [y, h] = strip(suit.offset / 4, 3, 144);
+    add(costumePath(suit.page), { x: 0, y, w: 576, h }, 576, 432);
+  }
+  const art = actorDef(actor).art;
+  if ('sheet' in art && FACES.has(art.sheet)) {
+    const size = SHEETS[art.sheet];
+    const [x, w] = strip(art.cell % 3, 3, size);
+    const [y, h] = strip(Math.floor(art.cell / 3), 2, size);
+    add(sheetPath(art.sheet), { x, y, w, h }, 3 * size, 2 * size);
+  }
+}
+
+/** One guarded rectangle per actor page for its entire stay on stage. */
 export function actorCrops(
   route: readonly RealmId[],
   stop: number,
   actors: ReadonlySet<ActorId>,
 ) {
   const booked = new Map<string, Frame>();
-  // The next cast can mount before the old one leaves. At rest a reservation
-  // can survive one more stop. Both neighbours must accept the full page.
-  const shared = new Set([
-    stageParts(venueAt(route, stop).level),
-    ...stopArt(route, stop + 1),
-    ...stopArt(route, stop + 2),
-  ]);
-  function add(path: string, frame: Frame) {
-    if (booked.has(path)) {
-      shared.add(path);
+  const cast = new Set(actors);
+  const whole = sharedPages(route, stop, cast);
+  function add(path: string, cell: Frame, width: number, height: number) {
+    if (whole.has(path)) return;
+    const frame = span(booked.get(path), cell);
+    if (frame.w === width && frame.h === height) {
+      whole.add(path);
       booked.delete(path);
-    } else if (!shared.has(path)) booked.set(path, frame);
-  }
-  for (const actor of actors) {
-    const suit = PARTS.get(actor);
-    if (suit && SUITS.has(suit.page)) {
-      const [y, h] = strip(suit.offset / 4, 3, 144);
-      add(costumePath(suit.page), { x: 0, y, w: 576, h });
+      return;
     }
-    const art = actorDef(actor).art;
-    if ('sheet' in art && FACES.has(art.sheet)) {
-      const size = SHEETS[art.sheet];
-      const [x, w] = strip(art.cell % 3, 3, size);
-      const [y, h] = strip(Math.floor(art.cell / 3), 2, size);
-      add(sheetPath(art.sheet), { x, y, w, h });
-    }
+    booked.set(path, frame);
   }
+  function extend(path: string, cell: Frame, width: number, height: number) {
+    if (booked.has(path)) add(path, cell, width, height);
+  }
+  for (const actor of cast) actorCells(actor, actors.has(actor) ? add : extend);
   return booked;
 }
 

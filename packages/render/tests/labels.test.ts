@@ -1,13 +1,30 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { type BitmapFont, BitmapText, Cache, Container } from 'pixi.js';
+import {
+  type BitmapFont,
+  BitmapText,
+  Cache,
+  CanvasPool,
+  Container,
+  Text,
+  TextStyle,
+  TexturePool,
+} from 'pixi.js';
 import {
   FONT_WAIT_FRAMES,
   LABEL_FEEL,
-  type LabelFont,
+  LabelFont,
   Labels,
 } from '../src/index.ts';
-import { flush, openHost, type Rig } from './support/host.ts';
+import { pooledBytes } from '../src/meter.ts';
+import {
+  flush,
+  mockTimers,
+  openHost,
+  openPhoneHost,
+  outage,
+  type Rig,
+} from './support/host.ts';
 
 const HZ = 120;
 const SPEC = {
@@ -92,6 +109,7 @@ void test('a compact font packs only requested characters onto its first page an
   assert.deepEqual(Object.keys(page.chars).sort(), ['!', '2', 'H', 'O']);
   assert.equal(page.pages.length, 1);
   const bytes = font.bytes();
+  assert.equal(bytes, 5_592_404);
   const label = new BitmapText({
     text: 'HOO!',
     style: { fontFamily: font.name, fontSize: 30 },
@@ -107,6 +125,89 @@ void test('a compact font packs only requested characters onto its first page an
   label.destroy();
   rig.host.dispose();
   assert.equal(Cache.has('popup-bitmap'), false);
+});
+
+void test('heavy outlined lettering fits 64 glyphs on two mipped pages with the same advances and room around the ink', async (t) => {
+  const { host } = await openPhoneHost(t);
+  const font = host.scope('level').own(
+    new LabelFont(
+      {
+        ...SPEC,
+        size: 68,
+        stroke: { color: 0, width: 68 / 6 },
+        shadow: 3.1,
+        chars:
+          'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+!',
+      },
+      1,
+    ),
+  );
+  const ink = Cache.get<BitmapFont>('popup-bitmap');
+  assert.equal(ink.pages.length, 2);
+  assert.equal(font.bytes(), 2_796_200);
+  for (const glyph of Object.values(ink.chars)) {
+    const z = glyph.texture?.source.resolution;
+    assert.equal(z, 0.68);
+    assert.equal(Math.round(glyph.xAdvance), 55);
+    assert.ok(-glyph.xOffset * z >= 6);
+    assert.equal(glyph.xOffset, glyph.yOffset);
+  }
+});
+
+void test('matching phone captions keep one 2× canvas and report it once across restore and retirement', async (t) => {
+  const rig = await openPhoneHost(t);
+  const { host, budget } = rig;
+  mockTimers(t);
+  const style = new TextStyle({ fontSize: 26 });
+  const pair = () => new Text({ text: 'TRACK RECORD', style });
+  const first = host.stage.addChild(pair());
+  const second = host.stage.addChild(pair());
+  const draw = () => {
+    host.invalidate();
+    host.render();
+    return [budget.used('gpu'), pooledBytes()];
+  };
+  const globalPool = t.mock.method(CanvasPool, 'getOptimalCanvasAndContext');
+  const bytes = 352 * 56 * 4;
+  assert.deepEqual(draw(), [bytes, 0]);
+  assert.equal(globalPool.mock.callCount(), 0);
+  const text = host.renderer.canvasText;
+  assert.equal(text.getReferenceCount(first.styleKey), 2);
+  const sample = text.getManagedTexture(first);
+  assert.deepEqual(
+    [sample.frame.width, sample.frame.height, sample.source.resolution],
+    [172, 26, 2],
+  );
+  text.decreaseReferenceCount(first.styleKey);
+  first.destroy();
+  assert.deepEqual(draw(), [bytes, 0]);
+  await outage(t, rig);
+  assert.deepEqual(draw(), [bytes, 0]);
+  second.destroy();
+  assert.deepEqual(draw(), [bytes, 0]);
+  host.resize({ width: 390, height: 844, dpr: 2 });
+  assert.deepEqual(draw(), [0, 0]);
+});
+
+void test('a failed caption checkout restores both public pool sizing methods before another host draws', async (t) => {
+  const { host } = await openPhoneHost(t);
+  const canvas = Reflect.get(CanvasPool, 'getOptimalSize');
+  const texture = Reflect.get(TexturePool, 'getOptimalTexture');
+  const release = Reflect.get(TexturePool, 'returnTexture');
+  const broken = new Text({ text: 'fault' });
+  Object.defineProperty(broken, 'styleKey', {
+    get() {
+      throw new Error('no style');
+    },
+  });
+  assert.throws(
+    () => host.renderer.canvasText.getManagedTexture(broken),
+    /no style/,
+  );
+  assert.equal(Reflect.get(CanvasPool, 'getOptimalSize'), canvas);
+  assert.equal(Reflect.get(TexturePool, 'getOptimalTexture'), texture);
+  assert.equal(Reflect.get(TexturePool, 'returnTexture'), release);
+  broken.destroy();
 });
 
 void test('a label pops in at its tick, rises 70 px a second, swells then settles, fades over its last 35 %, and goes at the end of its span', async () => {

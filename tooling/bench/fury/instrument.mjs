@@ -158,13 +158,8 @@ const edits = [
   ],
   [
     PACKAGES + 'render/src/host.ts',
-    'import { measureGpu,',
-    'import { pooledBytes, measureGpu,',
-  ],
-  [
-    PACKAGES + 'render/src/host.ts',
     'this.attach(gpu.canvas);',
-    '$&' + M + '.watch(this.scopes.page,pooledBytes);',
+    '$&' + M + '.watch(this.scopes.page,meter.pooledBytes);',
   ],
   [
     PACKAGES + 'core/src/budget.ts',

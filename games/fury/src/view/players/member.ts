@@ -4,7 +4,6 @@ import { type Container, Graphics, Sprite } from 'pixi.js';
 import { ease } from '../../../../../packages/core/src/index';
 import { CONTACT_LANE, CONTACT_TIME } from '../pony/strike';
 import { STEP } from '../../sim/tuning';
-import { PERCH } from '../../sim/combat/blast';
 import {
   type EnemyPlacement,
   placeEnemy,
@@ -24,7 +23,7 @@ import { SUN_LAP } from '../arena/doom';
 import type { FuryArt } from '../art';
 import { shootsHoops } from '../halftime/hogball';
 import { Headliner } from '../headliners/headliner';
-import { enterStage, fitHeadliner } from '../headliners/dais';
+import { fitHeadliner, perchPull, seatHeadliner } from '../headliners/dais';
 import { SunDisc } from '../fx/sun';
 import { alleyRise, alleyScale } from './alley';
 import { cloakAlpha, flightTurn, gaitPose, tintFor } from './motion';
@@ -305,39 +304,27 @@ export class CastMember {
     this.sprite.rotation *= t;
   }
 
-  /** Charge with the weapon out in front. A large chassis must not drive through the pony. */
-  private headline(
-    s: FuryState,
-    e: Enemy,
-    time: number,
-    boss: Headliner,
-    span: number,
-  ) {
-    boss.update(s, e, time);
+  private headline(e: Enemy, boss: Headliner, span: number, room: number) {
     const { at, shadow, sprite } = this;
-    if (boss.entrance < 1) enterStage(at, span, boss.entrance);
-    const scale = fitHeadliner(e, at, span);
+    const scale = seatHeadliner(boss, e, at, span, room);
     this.h = this.def.h * scale;
-    const reach = at.side * (at.x + boss.contact.x * scale);
-    const clear = Math.max(0, 28 + at.d * 0.39 - reach);
-    const back = clear * ease.smoothstep((PERCH - at.d) / 58);
-    this.x = at.x + at.side * back;
+    this.x = at.x;
     this.y = -at.y + sprite.pivot.y * scale;
     sprite.scale.set(scale);
     shadow.position.set(this.x, 0);
-    shadow.scale.set(
-      (this.def.h / 118) * scale * Math.max(0.3, 1 - at.y / 390),
-      1.4 * scale,
-    );
+    const width = (this.h / 118) * Math.max(0.3, 1 - at.y / 390);
+    shadow.scale.set(width, 1.4 * scale);
   }
 
   /** The passenger's crown or a bare actor's own head supplies the seat. */
-  seat(e: Enemy, layer: Container, spot: HatSpot) {
+  seat(e: Enemy, layer: Container, spot: HatSpot, span: number) {
     const { sprite, player } = this;
     const grip = this.pitch?.grip;
     spot.x = this.x;
     spot.y = this.y;
-    spot.tall = this.def.h * e.size;
+    // The last plate is full size at either perch, even on a narrow phone.
+    spot.tall =
+      e.kind === 'boss' ? this.h / (1 - perchPull(span)) : this.def.h * e.size;
     spot.side = e.side;
     spot.lean = sprite.rotation;
     spot.alpha = sprite.alpha;
@@ -370,7 +357,14 @@ export class CastMember {
   }
 
   /** Play at render time. Report a lid strike even when its exact pose fell between draws. */
-  place(s: FuryState, e: Enemy, time: number, span: number, first = false) {
+  place(
+    s: FuryState,
+    e: Enemy,
+    time: number,
+    span: number,
+    first = false,
+    room = 0,
+  ) {
     const { player, sprite } = this;
     const drummer =
       this.actor === 'skeleton' && player instanceof Player ? player : null;
@@ -379,9 +373,10 @@ export class CastMember {
     sampleEnemy(e, time, this.at);
     if (player instanceof Player)
       this.perform(e, time, player, span, s.grid.beat);
-    else if (player instanceof Headliner)
-      this.headline(s, e, time, player, span);
-    else this.pose(s, e, time, player, span);
+    else if (player instanceof Headliner) {
+      player.update(s, e, time);
+      this.headline(e, player, span, room);
+    } else this.pose(s, e, time, player, span);
     sprite.position.set(this.x, this.y);
     this.foreground(e, first);
     sprite.alpha = cloakAlpha(e, this.at.d);

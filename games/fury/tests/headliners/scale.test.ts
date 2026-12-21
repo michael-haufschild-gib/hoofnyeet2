@@ -1,20 +1,169 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { PERCH } from '../../src/sim/combat/blast';
+import { PERCH, wound } from '../../src/sim/combat/blast';
 import { placeEnemy } from '../../src/sim/combat/paths';
 import { stepScripts } from '../../src/sim/combat/scripts';
 import { bossAct, type BossActor } from '../../src/sim/content/bosses';
 import { bossAt, plusOneAt, standardRoute } from '../../src/sim/content/realms';
+import { applyFury } from '../../src/sim/def';
 import { createFury } from '../../src/sim/sim';
 import { STEP, STRIKE } from '../../src/sim/tuning';
 import type { Side } from '../../src/sim/types/types';
 import { FuryArt } from '../../src/view/art';
+import { headlinerRoom } from '../../src/view/headliners/dais';
 import { CastMember } from '../../src/view/players/member';
+import { fitLayout } from '../../src/view/stage';
 import { marchingSheep } from '../combat/entrants';
 import { bossBout, bossLaunch } from '../combat/late-cast';
-import { stepOnce } from '../support/fury-bot';
-import { sparringRing } from './rehearsal';
+import { knockoutScreen } from '../interval/knockout';
+import { perfectBot, stepOnce } from '../support/fury-bot';
+import { findPerformer, sparringRing } from './rehearsal';
 import { shaderCanvas } from '../support/shader-canvas';
+
+function defend({ s }: ReturnType<typeof bossBout>) {
+  perfectBot(s, (button) => applyFury(s, button));
+  stepOnce(s);
+}
+
+function vault(bout: ReturnType<typeof bossBout>, hurry = false) {
+  const { s } = bout;
+  while (s.step < 2400 && s.phase === 'boss') {
+    defend(bout);
+    const boss = s.enemies.find((enemy) => enemy.kind === 'boss');
+    if (!boss) break;
+    const arc = boss.path;
+    if (arc.type !== 'arc' || arc.from * arc.to >= 0) continue;
+    if (hurry && arc.span >= 2 * s.grid.beat) continue;
+    return { s, arc, uid: boss.uid };
+  }
+  assert.fail('No perch swap at stop ' + s.stop);
+}
+
+void test('the surviving Blue Bastard crosses centre in one continuous stride in both directions and on a hurried hop', (t) => {
+  for (const [stop, hurry] of [
+    [119, false],
+    [95, false],
+    [95, true],
+  ] as const) {
+    const { s, arc, uid } = vault(bossBout(stop), hurry);
+    const { cast } = sparringRing(t, 290);
+    for (const span of [290, 417]) {
+      const perch = span === 290 ? 208.92 : PERCH;
+      for (let i = 0; i <= 60; i++) {
+        const time = arc.at + (arc.span * i) / 60;
+        cast.update(s, time, 0, span);
+        const x = cast.headliner(uid)?.x;
+        if (x === undefined) assert.fail('Lost survivor');
+        const expected = Math.sign(arc.from) * perch * (1 - i / 30);
+        assert.ok(Math.abs(x - expected) < 0.001, 'sample ' + i + ' at ' + x);
+      }
+    }
+  }
+});
+
+void test('turning a short phone under a vault keeps the solar face below the score rail and restores the full landing size', (t) => {
+  const { s, arc, uid } = vault(bossBout(119));
+  const { cast } = sparringRing(t, 417);
+  const short = fitLayout(knockoutScreen(568, 320));
+  const tall = fitLayout(knockoutScreen(320, 568));
+  const middle = arc.at + arc.span / 2;
+  for (const view of [short, tall, short]) {
+    const rail = view.board.bout.statusY + 24 * view.ui;
+    const room = headlinerRoom(view);
+    cast.update(s, middle, 0, view.span, room);
+    const body = cast.headliner(uid);
+    if (!body) assert.fail('Lost Blue Bastard');
+    const face = findPerformer(body, 'solar-disc');
+    const centre = face.toGlobal({ x: 0, y: 0 });
+    const y = view.ground + centre.y * view.zoom;
+    assert.ok(y > rail, 'solar centre at ' + y);
+    assert.ok(face.getBounds().width * view.zoom > 140);
+    if (view === tall) assert.equal(body.scale.y, 0.74);
+    cast.update(s, arc.at + arc.span, 0, view.span, room);
+    assert.equal(body.scale.y, view === short ? 1 : 0.74);
+    assert.ok(Math.abs(body.y - body.pivot.y * body.scale.y) < 0.001);
+  }
+});
+
+void test('the last plate stays on its owner during a hurried crossing and returns to its original perch fit', (t) => {
+  const bout = bossBout(119);
+  const { s, host } = bout;
+  while (s.step < 404) defend(bout);
+  assert.equal(host.path.type, 'hold');
+  wound(s, host, host.hp, 'gadget', 'good');
+  assert.equal(host.hard, true);
+  const { arc } = vault(bout, true);
+  const { cast, lane } = sparringRing(t, 417);
+  for (const screen of [knockoutScreen(568, 320), knockoutScreen(320, 568)]) {
+    const view = fitLayout(screen);
+    const room = headlinerRoom(view);
+    cast.update(s, arc.at, 0, view.span, room);
+    const body = cast.headliner(host.uid);
+    if (!body) assert.fail('No plated headliner');
+    const plate = findPerformer(lane, 'tin helmet');
+    const fit = body.scale.y;
+    const rim = plate.scale.y;
+    const rise = body.y - plate.y;
+    assert.ok(Math.abs(rise - 420 * 0.36) < 0.01);
+    for (const p of [0.25, 0.5, 0.75, 1]) {
+      cast.update(s, arc.at + p * arc.span, 0, view.span, room);
+      const depth = body.scale.y / fit;
+      assert.equal(plate.x, body.x);
+      assert.ok(Math.abs(plate.scale.y - rim * depth) < 0.001);
+      assert.ok(Math.abs(body.y - plate.y - rise * depth) < 0.001);
+    }
+  }
+});
+
+void test('Popcorn clears the score row on the first solo crossing after Frostbite falls', (t) => {
+  const bout = bossBout(39);
+  const { s, host } = bout;
+  while (s.step < 240) defend(bout);
+  assert.equal(host.actor, 'frostbite');
+  assert.equal(wound(s, host, host.hp, 'kick', 'good'), true);
+  const { arc, uid } = vault(bout);
+  const { cast } = sparringRing(t, 417);
+  for (const screen of [
+    knockoutScreen(568, 320),
+    knockoutScreen(430, 235),
+    knockoutScreen(320, 480),
+    knockoutScreen(1280, 720),
+  ]) {
+    const view = fitLayout(screen);
+    const room = headlinerRoom(view);
+    const time = arc.at + arc.span / 2;
+    cast.update(s, time, 0, view.span, room);
+    const body = cast.headliner(uid);
+    if (!body) assert.fail('Missing guest');
+    assert.equal(body.label, 'popcorn');
+    const brim = findPerformer(body, 'brim').toGlobal({ x: 0, y: 0 });
+    const y = view.ground + brim.y * view.zoom;
+    assert.ok(y > view.board.bout.statusY + 24 * view.ui, 'brim at ' + y);
+    assert.ok(Math.abs(body.x) < 0.001);
+  }
+});
+
+void test('the Mothership pilot banks under the far gauge before the first landing on a short phone', (t) => {
+  const { s, arc, uid } = vault(bossBout(4));
+  const view = fitLayout(knockoutScreen(568, 320));
+  const { cast } = sparringRing(t, view.span);
+  const rail = view.board.bout;
+  const start = rail.right - rail.flank;
+  const bottom = rail.statusY + 24 * view.ui;
+  let beneath = 0;
+  for (let i = 0; i <= 60; i++) {
+    const time = arc.at + (i / 60) * arc.span;
+    cast.update(s, time, 0, view.span, headlinerRoom(view));
+    const body = cast.headliner(uid);
+    if (!body) assert.fail('Missing saucer');
+    const pilot = findPerformer(body, 'pilot').toGlobal({ x: 0, y: 0 });
+    if (view.cx + pilot.x * view.zoom < start) continue;
+    const y = view.ground + pilot.y * view.zoom;
+    assert.ok(y > bottom, 'pilot at ' + y + ' against rail ' + bottom);
+    beneath++;
+  }
+  assert.ok(beneath >= 10);
+});
 
 function roster() {
   const route = standardRoute();

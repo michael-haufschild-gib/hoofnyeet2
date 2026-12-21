@@ -150,6 +150,8 @@ export class Headliner {
   private readonly shot: Container;
   private readonly projectile: Player | null;
   readonly actor: BossActor;
+  /** The neutral face plus room to bank, independent of live recoil and idle motion. */
+  readonly flightHeight: number;
   readonly climate: Polluter | null;
   private readonly disc: SunDisc | null;
   private readonly child: SunDisc | null;
@@ -167,6 +169,9 @@ export class Headliner {
     role: 'principal' | 'guest' | 'climate' = 'principal',
   ) {
     this.performance = new HeadlinerPerformance(actor);
+    const face = { x: 0, y: 0 };
+    this.performance.aim(face);
+    this.flightHeight = Math.max(actorDef(actor).h * 0.6, 16 - face.y);
     this.fuse = new BarrelFuse(art);
     const { rig, skin } = this.performance;
     this.pictures = parts;

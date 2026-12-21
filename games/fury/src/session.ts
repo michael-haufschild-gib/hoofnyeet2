@@ -21,6 +21,7 @@ import { FrontRow } from './view/arena/stands/front-row';
 import { Harvest } from './view/farm/harvest';
 import { FeverWard } from './view/ward/clinic';
 import { Banner } from './view/banner';
+import { headlinerRoom } from './view/headliners/dais';
 import { MeatPress } from './view/headliners/press';
 import { CastView } from './view/cast';
 import { directCombat } from './view/director';
@@ -304,7 +305,7 @@ export class FurySession {
     ambience(show, s);
     show.gore.slide(show.arena.speed * dt);
     show.arena.update(s.time, dt, layout, beatPhase(s, s.time));
-    show.cast.update(s, renderTime, dt, layout.span);
+    show.cast.update(s, renderTime, dt, layout.span, headlinerRoom(layout));
     show.stolen?.update(show, s, renderTime);
     this.wakes.update(s, renderTime, layout.span);
     const turn = this.leanIntoPress(s, taps);

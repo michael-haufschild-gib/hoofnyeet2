@@ -201,7 +201,7 @@ export class CastView {
    * past the sim's, so attackers move on every display frame, also on one
    * that steps no tick. `dt` is the time the frame stepped, which loose helmets run on.
    */
-  update(s: FuryState, time: number, dt: number, span: number) {
+  update(s: FuryState, time: number, dt: number, span: number, room = 0) {
     // Death freezes the field. Impacts already in flight must still release their victims.
     this.impactTime =
       s.phase === 'dead'
@@ -224,7 +224,7 @@ export class CastView {
     for (const e of s.enemies) {
       seen.add(e.uid);
       const first = e === left || e === right;
-      const member = this.pose(s, e, time, span, first);
+      const member = this.pose(s, e, time, span, first, room);
       if (burning && !FIREPROOF.includes(e.kind)) this.ignite(e, member);
       this.dress(s, e, member, span);
       if (first) this.soapbox.approach(layer, s, e, member, time, span);
@@ -244,6 +244,7 @@ export class CastView {
     time: number,
     span: number,
     first: boolean,
+    room: number,
   ) {
     const held = this.blows.held(e.uid) ? this.members.get(e.uid) : null;
     if (held) {
@@ -252,7 +253,7 @@ export class CastView {
     }
     const member = this.join(s, e);
     const previous = member.sprite.rotation;
-    const struck = member.place(s, e, time, span, first);
+    const struck = member.place(s, e, time, span, first, room);
     this.dive?.paddle(member, e, s.mods.reach);
     if (struck && Math.abs(member.x) < span && time - this.knocked > 0.18) {
       this.knocked = time;
@@ -268,7 +269,7 @@ export class CastView {
     const crush = this.treads.press(this.layer, s, e, m, span);
     if (e.hard) {
       helmeted.add(e.uid);
-      m.seat(e, this.layer, cap);
+      m.seat(e, this.layer, cap, span);
       tins.hold(e.uid, cap, e.shove ? shoveDone(e.shove, this.impactTime) : 1);
       tins.mark(s, e, crush);
     }
@@ -292,9 +293,8 @@ export class CastView {
   }
 
   private removeMissing() {
-    for (const uid of this.members.keys()) {
+    for (const uid of this.members.keys())
       if (!this.seen.has(uid) && !this.blows.busy(uid)) this.drop(uid);
-    }
   }
 
   private withdraw(uid: number, member: CastMember) {

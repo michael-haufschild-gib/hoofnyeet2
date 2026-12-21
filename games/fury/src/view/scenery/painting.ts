@@ -9,7 +9,7 @@ import { specialCost } from '../../sim/types/special';
 import type { ActorId } from '../../sim/content/roster';
 import type { Venue } from '../../sim/content/venues';
 import { CIRCUIT } from '../../sim/content/worlds';
-import type { FuryEvent, FuryState, Side } from '../../sim/types/types';
+import type { FuryEvent, FuryState, Phase, Side } from '../../sim/types/types';
 import type { FuryArt } from '../art';
 import type { Layout } from '../controls/layout';
 import { SunkenFlume } from '../flume/depth';
@@ -100,7 +100,13 @@ class Landscape {
     if (this.details) this.front.addChild(this.details.view);
   }
 
-  fit(scale: number, top: number, visible: number, lane: number) {
+  fit(
+    scale: number,
+    top: number,
+    visible: number,
+    lane: number,
+    focus: number,
+  ) {
     const { width, height } = this.image.texture;
     const unit = Math.abs(scale);
     this.image.scale.set(scale, unit);
@@ -113,10 +119,9 @@ class Landscape {
       this.details.fit(width, height, visible, lane / unit);
     if (this.details instanceof ReturnVenue)
       this.details.headland?.fit(this.front, visible);
-    if (
-      this.details instanceof DinnerMotion ||
-      this.details instanceof MidwayMotion
-    )
+    if (this.details instanceof DinnerMotion)
+      this.details.fitSky(top / (height * unit), visible, focus);
+    if (this.details instanceof MidwayMotion)
       this.details.fitSky(top / (height * unit));
     if (this.details instanceof Waterworks)
       this.details.fitSky(top / (height * unit), visible);
@@ -214,8 +219,9 @@ export class Painting {
     const scale = span / this.main.image.texture.width;
     this.centre = width / 2;
     this.margin = (width + span) / 2 + 0.02 * width;
-    this.main.fit(scale, top, width / span, lane);
-    this.mirror.fit(-scale, top, width / span, lane);
+    const focus = 0.5 - pan / span;
+    this.main.fit(scale, top, width / span, lane, focus);
+    this.mirror.fit(-scale, top, width / span, lane, focus);
     this.wind?.fit(width, span, top, lane);
     this.works?.fit(width, ground, lane);
     this.racket?.fit(width, ground, lane);
@@ -226,7 +232,7 @@ export class Painting {
     if (!events.length || this.mill) return;
     powerStrokes(this, s.time, events);
     for (const ev of events) {
-      if (ev.type === 'phase' && ev.phase === 'clear') this.serve();
+      if (ev.type === 'phase') this.serve(ev.phase);
       if (ev.type === 'kick' && ev.d > 0) this.connect(s, ev.side);
     }
   }
@@ -237,11 +243,11 @@ export class Painting {
     this.kick(side);
   }
 
-  private serve() {
+  private serve(phase: Phase) {
     const a = this.main.details;
     const b = this.mirror.details;
-    if (a instanceof DinnerMotion) a.serve(this.time);
-    if (b instanceof DinnerMotion) b.serve(this.time);
+    if (a instanceof DinnerMotion) a.serve(this.time, phase);
+    if (b instanceof DinnerMotion) b.serve(this.time, phase);
   }
 
   /** Even the first blow can advance the machine it breaks. */

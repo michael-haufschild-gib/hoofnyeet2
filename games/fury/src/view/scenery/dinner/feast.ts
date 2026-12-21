@@ -45,6 +45,8 @@ export class DinnerBell {
   private readonly cover: MeshSimple;
   private readonly cords;
   private serving = false;
+  private roadAfter: number | null = null;
+  private readonly table = { joint: 450, wide: 0, short: 0, ceiling: 0 };
 
   constructor(sheet: Texture, art: FuryArt) {
     const parts = new Atlas(sheet, BANQUET_PIECES);
@@ -101,6 +103,21 @@ export class DinnerBell {
     this.cover.rotation = bank + 0.21 * lift + force * (0.1 + 0.16 * side);
   }
 
+  /** Cut between the drifting sign and Buttercup's hats. Split scores narrow that gap. */
+  setTable(visible: number, focus: number, room: number) {
+    const { table, rig } = this;
+    table.wide = ease.smoothstep((visible - 0.74) / 0.14);
+    table.short = ease.linear((1 - rig.scale.x) / 0.12);
+    const x = 1536 * (focus - visible * (0.156 - 0.048 * table.wide));
+    table.joint = rig.pivot.x + (x - rig.x) / rig.scale.x;
+    table.ceiling = rig.pivot.y - room / rig.scale.y;
+  }
+
+  /** Count from the closing bell even if this print was off camera at departure. */
+  depart(delay: number) {
+    this.roadAfter ??= delay;
+  }
+
   /** Even the lowest tier keeps the full pantomime. @hot */
   frame(
     t: number,
@@ -134,7 +151,8 @@ export class DinnerBell {
       this.cover.rotation -= 0.09 * hoist;
     }
     this.hang();
-    const wince = served < 0 ? 0 : bounce(served - CARVING_TIME, 0.34);
+    const road = this.roadAfter === null ? -1 : served - this.roadAfter;
+    const wince = road < 0 ? 0 : bounce(road - CARVING_TIME, 0.34);
     this.roast.recoil(
       t,
       awake,
@@ -153,7 +171,7 @@ export class DinnerBell {
     );
     if (served >= 0 || this.serving) {
       this.serving = served >= 0;
-      this.roast.carve(served, ease.linear((1 - this.rig.scale.x) / 0.12));
+      this.roast.carve(served, road, this.table);
     }
   }
 }

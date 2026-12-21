@@ -1,7 +1,7 @@
 import { Container, type MeshSimple, type Sprite } from 'pixi.js';
 import { ease } from '../../../../../../packages/core/src/index';
 import type { FuryArt } from '../../art';
-import { SelfService } from './carve';
+import { SelfService, type CarvingFit } from './carve';
 import { dinnerJoint, type BanquetArt } from './pieces';
 import { banquetCutout } from './silhouettes';
 
@@ -144,11 +144,11 @@ export class SleepingRoast {
     this.face = new SideEye(this.body, parts);
   }
 
-  carve(age: number, short: number) {
-    // Scoot right across the platter, away from the sign and the left score labels.
+  carve(age: number, road: number, table: CarvingFit) {
+    // The breast must stay on the tray even if the print covers an ultrawide screen.
     const skid = ease.smoothstep((age - 0.07) / 0.41);
-    this.body.x += skid * (112 + 171 * short);
-    this.service.frame(age, this.near.leg, short);
+    this.body.x += skid * Math.min(355, table.joint - this.near.leg.x);
+    this.service.frame(age, road, this.near.leg, table);
   }
 
   /** Keep the weight on the plate. Only contact compresses the breast. */

@@ -1,6 +1,6 @@
 import type { Texture } from 'pixi.js';
 import { ease, type Tier } from '../../../../../../packages/core/src/index';
-import type { Side } from '../../../sim/types/types';
+import type { Phase, Side } from '../../../sim/types/types';
 import type { FuryArt } from '../../art';
 import { DinnerBell } from './feast';
 import { RoyalHeist } from './moon';
@@ -61,7 +61,7 @@ export class DinnerMotion {
   }
 
   /** Keep the grip and the rim in view when a landscape phone can only see the bottom of the sky. */
-  fitSky(top: number) {
+  fitSky(top: number, visible = 1, focus = 0.5) {
     const { x, ground, height } = this.fit;
     const room = ground + 1024 * top - 8;
     const rig = this.stage.rig;
@@ -69,6 +69,8 @@ export class DinnerMotion {
     rig.position.set(x, ground);
     const floor = this.stage instanceof RoyalHeist ? 0.35 : 0.51;
     rig.scale.set(Math.max(floor, Math.min(1, room / height)));
+    if (this.stage instanceof DinnerBell)
+      this.stage.setTable(visible, focus, room);
   }
 
   /** The first special or wounded boss permanently turns the tables. @hot */
@@ -76,10 +78,18 @@ export class DinnerMotion {
     if (this.struck === null) this.struck = seconds;
   }
 
-  /** Only the fight's closing bell, including an indirect finish between draws. */
-  serve(seconds: number) {
-    this.wreck(seconds);
-    this.served ??= seconds;
+  /** The knockout earns the lift. Let the verdict and any length of shopping finish before the cut. */
+  serve(seconds: number, phase: Phase) {
+    if (phase === 'clear') {
+      this.wreck(seconds);
+      this.served ??= seconds;
+    } else if (
+      phase === 'travel' &&
+      this.served !== null &&
+      this.stage instanceof DinnerBell
+    ) {
+      this.stage.depart(seconds - this.served);
+    }
   }
 
   /** Either foot can catch the same falling prop. Bring it back to the new contact first. */

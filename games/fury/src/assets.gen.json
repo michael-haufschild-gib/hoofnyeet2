@@ -1,0 +1,472 @@
+{
+  "images": {
+    "carnage/brain": {
+      "url": "/art/carnage/brain.webp",
+      "bytes": 15216,
+      "w": 256,
+      "h": 231
+    },
+    "carnage/camera": {
+      "url": "/art/carnage/camera.webp",
+      "bytes": 20582,
+      "w": 256,
+      "h": 228
+    },
+    "carnage/droplet": {
+      "url": "/art/carnage/droplet.webp",
+      "bytes": 1498,
+      "w": 43,
+      "h": 96
+    },
+    "carnage/heart": {
+      "url": "/art/carnage/heart.webp",
+      "bytes": 13496,
+      "w": 166,
+      "h": 256
+    },
+    "carnage/sausage": {
+      "url": "/art/carnage/sausage.webp",
+      "bytes": 8740,
+      "w": 192,
+      "h": 100
+    },
+    "carnage/skin": {
+      "url": "/art/carnage/skin.webp",
+      "bytes": 25888,
+      "w": 320,
+      "h": 250
+    },
+    "carnage/splat": {
+      "url": "/art/carnage/splat.webp",
+      "bytes": 4790,
+      "w": 192,
+      "h": 60
+    },
+    "carnage/tooth": {
+      "url": "/art/carnage/tooth.webp",
+      "bytes": 5688,
+      "w": 103,
+      "h": 128
+    },
+    "sprites/bone": {
+      "url": "/art/sprites/bone.webp",
+      "bytes": 2652,
+      "w": 96,
+      "h": 60
+    },
+    "sprites/crown": {
+      "url": "/art/sprites/crown.webp",
+      "bytes": 30150,
+      "w": 309,
+      "h": 308
+    },
+    "sprites/eye": {
+      "url": "/art/sprites/eye.webp",
+      "bytes": 4460,
+      "w": 93,
+      "h": 96
+    },
+    "sprites/ghost-head": {
+      "url": "/art/sprites/ghost-head.webp",
+      "bytes": 26428,
+      "w": 300,
+      "h": 320
+    },
+    "sprites/head": {
+      "url": "/art/sprites/head.webp",
+      "bytes": 48622,
+      "w": 387,
+      "h": 457
+    },
+    "sprites/jetpack": {
+      "url": "/art/sprites/jetpack.webp",
+      "bytes": 26424,
+      "w": 289,
+      "h": 320
+    },
+    "sprites/offended-head": {
+      "url": "/art/sprites/offended-head.webp",
+      "bytes": 25632,
+      "w": 320,
+      "h": 296
+    },
+    "sprites/straightLeg": {
+      "url": "/art/sprites/straightLeg.webp",
+      "bytes": 15732,
+      "w": 149,
+      "h": 366
+    },
+    "sprites/tail": {
+      "url": "/art/sprites/tail.webp",
+      "bytes": 33902,
+      "w": 283,
+      "h": 416
+    },
+    "sprites/teeth": {
+      "url": "/art/sprites/teeth.webp",
+      "bytes": 20954,
+      "w": 212,
+      "h": 256
+    },
+    "sprites/torso": {
+      "url": "/art/sprites/torso.webp",
+      "bytes": 22660,
+      "w": 370,
+      "h": 255
+    },
+    "sprites/wing-left": {
+      "url": "/art/sprites/wing-left.webp",
+      "bytes": 14118,
+      "w": 191,
+      "h": 320
+    }
+  },
+  "sounds": {
+    "barbershop": {
+      "url": "/audio/barbershop.mp3",
+      "bytes": 11590,
+      "samples": 48510,
+      "rate": 22050,
+      "channels": 1,
+      "delaySamples": 1105,
+      "paddingSamples": 497
+    },
+    "barn-burner": {
+      "url": "/audio/barn-burner.mp3",
+      "bytes": 672957,
+      "samples": 1852200,
+      "rate": 44100,
+      "channels": 2,
+      "delaySamples": 1105,
+      "paddingSamples": 263
+    },
+    "blood-bag": {
+      "url": "/audio/blood-bag.mp3",
+      "bytes": 10388,
+      "samples": 35280,
+      "rate": 44100,
+      "channels": 1,
+      "delaySamples": 1105,
+      "paddingSamples": 479
+    },
+    "boing": {
+      "url": "/audio/boing.mp3",
+      "bytes": 10754,
+      "samples": 44100,
+      "rate": 44100,
+      "channels": 1,
+      "delaySamples": 1105,
+      "paddingSamples": 875
+    },
+    "bone-pop": {
+      "url": "/audio/bone-pop.mp3",
+      "bytes": 5477,
+      "samples": 13230,
+      "rate": 22050,
+      "channels": 1,
+      "delaySamples": 1105,
+      "paddingSamples": 65
+    },
+    "boneclatter": {
+      "url": "/audio/boneclatter.mp3",
+      "bytes": 14673,
+      "samples": 61740,
+      "rate": 44100,
+      "channels": 1,
+      "delaySamples": 1105,
+      "paddingSamples": 515
+    },
+    "coin": {
+      "url": "/audio/coin.mp3",
+      "bytes": 5477,
+      "samples": 13230,
+      "rate": 22050,
+      "channels": 1,
+      "delaySamples": 1105,
+      "paddingSamples": 65
+    },
+    "explosion": {
+      "url": "/audio/explosion.mp3",
+      "bytes": 15090,
+      "samples": 39690,
+      "rate": 22050,
+      "channels": 1,
+      "delaySamples": 1105,
+      "paddingSamples": 101
+    },
+    "gumboot": {
+      "url": "/audio/gumboot.mp3",
+      "bytes": 4640,
+      "samples": 10584,
+      "rate": 22050,
+      "channels": 1,
+      "delaySamples": 1105,
+      "paddingSamples": 407
+    },
+    "hay-bubble": {
+      "url": "/audio/hay-bubble.mp3",
+      "bytes": 4640,
+      "samples": 10584,
+      "rate": 22050,
+      "channels": 1,
+      "delaySamples": 1105,
+      "paddingSamples": 407
+    },
+    "honk": {
+      "url": "/audio/honk.mp3",
+      "bytes": 7567,
+      "samples": 18743,
+      "rate": 22050,
+      "channels": 1,
+      "delaySamples": 1105,
+      "paddingSamples": 312
+    },
+    "jump": {
+      "url": "/audio/jump.mp3",
+      "bytes": 6575,
+      "samples": 26460,
+      "rate": 44100,
+      "channels": 1,
+      "delaySamples": 1105,
+      "paddingSamples": 83
+    },
+    "kick": {
+      "url": "/audio/kick.mp3",
+      "bytes": 5895,
+      "samples": 14333,
+      "rate": 22050,
+      "channels": 1,
+      "delaySamples": 1105,
+      "paddingSamples": 114
+    },
+    "metalcrash": {
+      "url": "/audio/metalcrash.mp3",
+      "bytes": 17807,
+      "samples": 74970,
+      "rate": 44100,
+      "channels": 1,
+      "delaySamples": 1105,
+      "paddingSamples": 1109
+    },
+    "plush-swing": {
+      "url": "/audio/plush-swing.mp3",
+      "bytes": 4640,
+      "samples": 10584,
+      "rate": 22050,
+      "channels": 1,
+      "delaySamples": 1105,
+      "paddingSamples": 407
+    },
+    "rebound": {
+      "url": "/audio/rebound.mp3",
+      "bytes": 8142,
+      "samples": 33075,
+      "rate": 44100,
+      "channels": 1,
+      "delaySamples": 1105,
+      "paddingSamples": 380
+    },
+    "receipt-rip": {
+      "url": "/audio/receipt-rip.mp3",
+      "bytes": 21986,
+      "samples": 77231,
+      "rate": 44100,
+      "channels": 1,
+      "delaySamples": 1105,
+      "paddingSamples": 1152
+    },
+    "ring": {
+      "url": "/audio/ring.mp3",
+      "bytes": 9657,
+      "samples": 24255,
+      "rate": 22050,
+      "channels": 1,
+      "delaySamples": 1105,
+      "paddingSamples": 560
+    },
+    "saddle-up": {
+      "url": "/audio/saddle-up.mp3",
+      "bytes": 5894,
+      "samples": 14112,
+      "rate": 22050,
+      "channels": 1,
+      "delaySamples": 1105,
+      "paddingSamples": 335
+    },
+    "sheep": {
+      "url": "/audio/sheep.mp3",
+      "bytes": 13105,
+      "samples": 55125,
+      "rate": 44100,
+      "channels": 1,
+      "delaySamples": 1105,
+      "paddingSamples": 218
+    },
+    "splat": {
+      "url": "/audio/splat.mp3",
+      "bytes": 9709,
+      "samples": 39690,
+      "rate": 44100,
+      "channels": 1,
+      "delaySamples": 1105,
+      "paddingSamples": 677
+    },
+    "squish": {
+      "url": "/audio/squish.mp3",
+      "bytes": 9657,
+      "samples": 24696,
+      "rate": 22050,
+      "channels": 1,
+      "delaySamples": 1105,
+      "paddingSamples": 119
+    },
+    "stamp": {
+      "url": "/audio/stamp.mp3",
+      "bytes": 5895,
+      "samples": 14333,
+      "rate": 22050,
+      "channels": 1,
+      "delaySamples": 1105,
+      "paddingSamples": 114
+    },
+    "warning": {
+      "url": "/audio/warning.mp3",
+      "bytes": 12583,
+      "samples": 52920,
+      "rate": 44100,
+      "channels": 1,
+      "delaySamples": 1105,
+      "paddingSamples": 119
+    },
+    "woodbreak": {
+      "url": "/audio/woodbreak.mp3",
+      "bytes": 11799,
+      "samples": 48510,
+      "rate": 44100,
+      "channels": 1,
+      "delaySamples": 1105,
+      "paddingSamples": 1073
+    },
+    "wringer": {
+      "url": "/audio/wringer.mp3",
+      "bytes": 24808,
+      "samples": 88200,
+      "rate": 44100,
+      "channels": 1,
+      "delaySamples": 1105,
+      "paddingSamples": 551
+    }
+  },
+  "fonts": {
+    "bold": {
+      "url": "/fonts/nunito-bold.woff2",
+      "bytes": 48796,
+      "family": "Nunito",
+      "weight": "900"
+    },
+    "regular": {
+      "url": "/fonts/nunito-regular.woff2",
+      "bytes": 48444,
+      "family": "Nunito",
+      "weight": "400"
+    },
+    "semibold": {
+      "url": "/fonts/nunito-semibold.woff2",
+      "bytes": 47932,
+      "family": "Nunito",
+      "weight": "700"
+    }
+  },
+  "groups": {
+    "400": ["regular"],
+    "700": ["semibold"],
+    "900": ["bold"],
+    "contact": [
+      "plush-swing",
+      "kick",
+      "stamp",
+      "jump",
+      "honk",
+      "gumboot",
+      "splat",
+      "squish",
+      "blood-bag",
+      "boneclatter",
+      "sheep",
+      "coin",
+      "rebound",
+      "metalcrash",
+      "explosion",
+      "woodbreak",
+      "warning",
+      "ring",
+      "saddle-up",
+      "boing",
+      "receipt-rip",
+      "wringer",
+      "bone-pop",
+      "barbershop"
+    ],
+    "pony": [
+      "sprites/torso",
+      "sprites/head",
+      "sprites/tail",
+      "sprites/straightLeg",
+      "sprites/offended-head",
+      "sprites/ghost-head",
+      "sprites/wing-left",
+      "sprites/jetpack",
+      "sprites/crown",
+      "carnage/brain",
+      "carnage/heart",
+      "carnage/tooth",
+      "carnage/sausage",
+      "carnage/skin",
+      "sprites/bone",
+      "sprites/eye",
+      "sprites/teeth",
+      "carnage/droplet",
+      "carnage/splat",
+      "carnage/camera"
+    ],
+    "title": ["barn-burner", "hay-bubble"]
+  },
+  "sizes": {
+    "400": {
+      "gpu": 0,
+      "imageCopies": 0,
+      "audio": 0,
+      "encodedAudio": 0
+    },
+    "700": {
+      "gpu": 0,
+      "imageCopies": 0,
+      "audio": 0,
+      "encodedAudio": 0
+    },
+    "900": {
+      "gpu": 0,
+      "imageCopies": 0,
+      "audio": 0,
+      "encodedAudio": 0
+    },
+    "contact": {
+      "gpu": 0,
+      "imageCopies": 0,
+      "audio": 3681792,
+      "encodedAudio": 253808
+    },
+    "pony": {
+      "gpu": 4959820,
+      "imageCopies": 367632,
+      "audio": 0,
+      "encodedAudio": 0
+    },
+    "title": {
+      "gpu": 0,
+      "imageCopies": 0,
+      "audio": 14876928,
+      "encodedAudio": 677597
+    }
+  }
+}

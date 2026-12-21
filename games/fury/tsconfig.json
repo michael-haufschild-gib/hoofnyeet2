@@ -7,7 +7,7 @@
     "rootDir": ".",
     "outDir": "../../node_modules/.cache/kiln-tsc/fury"
   },
-  "include": ["src", "src/rigs/*.gen.json"],
+  "include": ["src", "src/assets.gen.json", "src/rigs/*.gen.json"],
   "exclude": ["src/sim"],
   "references": [
     {

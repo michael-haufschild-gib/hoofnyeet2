@@ -325,7 +325,7 @@ function lookupModule(versions: MediaVersions) {
 /**
  * Build only: every request for public media carries its version (see
  * mediaVersions). The table ships once, in `virtual:media-version`: the
- * global `__HOOF_COURSE_MEDIA__` that `furyMediaPath` reads for runtime
+ * global `__KILN_MEDIA__` that `mediaUrl` reads for runtime
  * fetches is injected as an import of it, and versionJsx wraps a computed DOM
  * `src` in its lookup. renderBuiltUrl versions Vite's public URLs in CSS and
  * HTML. The dev server serves plain paths.
@@ -344,7 +344,7 @@ export function versionMedia() {
         build: {
           rolldownOptions: {
             transform: {
-              inject: { __HOOF_COURSE_MEDIA__: [LOOKUP, 'versions'] },
+              inject: { __KILN_MEDIA__: [LOOKUP, 'versions'] },
             },
           },
         },

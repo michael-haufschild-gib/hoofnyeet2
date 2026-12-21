@@ -142,7 +142,7 @@ void test('the production build requests media only at its version: CSS and HTML
   assert.ok(urls.length > 0, 'no img src found in the built scripts');
 
   const unreplaced = chunks
-    .filter((chunk) => chunk.code.includes('__HOOF_COURSE_MEDIA__'))
+    .filter((chunk) => /__HOOF_COURSE_MEDIA__|__KILN_MEDIA__/.test(chunk.code))
     .map((chunk) => chunk.fileName);
   assert.deepEqual(unreplaced, [], 'furyMediaPath would fetch plain paths');
   assert.equal(tables.length, 1, 'the media table should ship exactly once');

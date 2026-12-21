@@ -1,53 +1,58 @@
 import {
-  defineCatalog,
+  mediaUrl,
+  type Catalog,
+  type CatalogEntry,
   type MediaPath,
 } from '../../../packages/assets/src/index';
-
-const REGISTERED = { gpu: 0, imageCopies: 0, audio: 0, encodedAudio: 0 };
-
-/** CSS normally loads Nunito. Only a failed face needs a group to register fresh bytes. */
-export const FURY_CATALOG = defineCatalog({
-  images: {},
-  sounds: {},
-  fonts: {
-    regular: {
-      url: furyMediaPath('/fonts/nunito-regular.woff2'),
-      family: 'Nunito',
-      weight: '400 500',
-      bytes: 48_444,
-    },
-    semibold: {
-      url: furyMediaPath('/fonts/nunito-semibold.woff2'),
-      family: 'Nunito',
-      weight: '600 800',
-      bytes: 47_932,
-    },
-    bold: {
-      url: furyMediaPath('/fonts/nunito-bold.woff2'),
-      family: 'Nunito',
-      weight: '900 1000',
-      bytes: 48_796,
-    },
-  },
-  groups: { '400': ['regular'], '700': ['semibold'], '900': ['bold'] },
-  sizes: { '400': REGISTERED, '700': REGISTERED, '900': REGISTERED },
-});
+import { catalog, type GroupId } from './assets.gen';
 
 /** True for a public path, which is how Fury names every picture and sound. */
 export function isMediaPath(path: string): path is MediaPath {
   return path.startsWith('/');
 }
 
-declare const __HOOF_COURSE_MEDIA__: Readonly<Record<string, string>>;
-
-/**
- * `path` at this build's version. The build injects its version table as
- * __HOOF_COURSE_MEDIA__ (tooling/vite/media-version.ts), which the loader's
- * own versioning (@kiln/assets#mediaUrl) does not read; under the dev
- * server and in node nothing is injected and the path stays as it is.
- */
+/** DOM art and the loader share the same revision key, including on failed font retries. */
 export function furyMediaPath(path: MediaPath): MediaPath {
-  if (typeof __HOOF_COURSE_MEDIA__ === 'undefined') return path;
-  const versioned = __HOOF_COURSE_MEDIA__[path];
-  return versioned !== undefined && isMediaPath(versioned) ? versioned : path;
+  const url = mediaUrl(path);
+  return isMediaPath(url) ? url : path;
 }
+
+// Match the weight ranges registered in the shell even on a partially offline launch.
+const RANGES = new Map([
+  ['400', '400 500'],
+  ['700', '600 800'],
+  ['900', '900 1000'],
+]);
+
+// Preview, textures, audio and context restores claim individual files by their
+// versioned path. Group reservations must own exactly those same loader slots.
+function openingCatalog(): Catalog<string, GroupId> {
+  const entries: Record<string, CatalogEntry> = {};
+  function paths(group: GroupId) {
+    return catalog.groups[group].map((id) => {
+      const entry = catalog.entries[id];
+      if (entry.kind === 'font') {
+        entries[id] = {
+          ...entry,
+          weight: RANGES.get(entry.weight) ?? entry.weight,
+        };
+        return id;
+      }
+      const url = mediaUrl(entry.url);
+      entries[url] = { ...entry, url };
+      return url;
+    });
+  }
+  const groups = {
+    pony: paths('pony'),
+    title: paths('title'),
+    contact: paths('contact'),
+    '400': paths('400'),
+    '700': paths('700'),
+    '900': paths('900'),
+  };
+  return { entries, groups, sizes: catalog.sizes };
+}
+
+/** Measured files common to every opening. Other pages still belong to their selected stop. */
+export const FURY_CATALOG = openingCatalog();

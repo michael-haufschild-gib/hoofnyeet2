@@ -1,3 +1,4 @@
+import { catalog, type ImageId } from '../assets.gen';
 import { isGadget, type PerkId } from '../sim/types/perk-ids';
 import { mutatorsAt } from '../sim/gear/mutators';
 import { recruitAt, withCrew } from '../sim/gear/crew';
@@ -23,25 +24,10 @@ export const GIBS = [
   'sprites/teeth',
 ] as const;
 
-/** Loose pictures every world needs: the pony, the gore and the props. */
-const COMMON = [
-  'sprites/torso',
-  'sprites/head',
-  'sprites/tail',
-  'sprites/straightLeg',
-  'sprites/offended-head',
-  'sprites/ghost-head',
-  'sprites/wing-left',
-  'sprites/jetpack',
-  'sprites/crown',
-  ...GIBS,
-  'carnage/droplet',
-  'carnage/splat',
-  'carnage/camera',
-] as const;
+const COMMON = catalog.groups.pony.map((id) => catalog.entries[id].url);
 
 /** Named pictures under /art, including the nuclear weapon's cloud. */
-export type CommonArt = (typeof COMMON)[number] | 'carnage/nuclear-cloud';
+export type CommonArt = ImageId | 'carnage/nuclear-cloud';
 
 /** Pages of the pony's expressions, in face index order. */
 export const MUGS = [
@@ -162,7 +148,7 @@ function openingPictures(s?: FuryState) {
 /** Shared by title speculation and run setup. Fixtures without a state include every rail. */
 export function commonPictures(s?: FuryState) {
   return [
-    ...COMMON.map((name) => '/art/' + name + '.webp'),
+    ...COMMON,
     ...MUGS,
     FAN_SHEET,
     ...(s ? [] : [TOUR_RAILS, ...tracksideFiles()]),

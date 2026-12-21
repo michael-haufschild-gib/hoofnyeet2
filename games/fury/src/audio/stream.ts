@@ -1,3 +1,4 @@
+import { catalog, type SoundId } from '../assets.gen';
 import { orbitalBooked } from '../content/specials';
 import { nextSpecial } from '../sim/combat/charge';
 import { pickSuper, SUPERS } from '../sim/combat/supers';
@@ -19,32 +20,9 @@ import type { FurySfx } from './sfx';
 type Clips = readonly FurySfx[];
 
 // The selected route's title preview starts with the first touch and impact.
-const CONTACT: Clips = [
-  'plush-swing',
-  'kick',
-  'stamp',
-  'jump',
-  'honk',
-  'gumboot',
-  'splat',
-  'squish',
-  'blood-bag',
-  'boneclatter',
-  'sheep',
-  'coin',
-  'rebound',
-  'metalcrash',
-  'explosion',
-  'woodbreak',
-  'warning',
-  'ring',
-  'saddle-up',
-  'boing',
-  'receipt-rip',
-  'wringer',
-  'bone-pop',
-  'barbershop',
-];
+const CONTACT = catalog.groups.contact.filter(
+  (id): id is SoundId => catalog.entries[id].kind === 'audio',
+) satisfies readonly AudioId[];
 
 const RAMPAGE: Clips = ['gore-ignite', 'fanfare', 'ribs-rise', 'crack-apart'];
 

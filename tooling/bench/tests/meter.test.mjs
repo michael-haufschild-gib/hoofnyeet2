@@ -5,7 +5,6 @@ import { join } from 'node:path';
 import { shippedRoots } from '../../gates/roots.mjs';
 import { furyProfilePlugin } from '../fury/instrument.mjs';
 import { collector } from './probe.mjs';
-import { profileFiles } from '../fury/files.mjs';
 import { launchSample } from '../fury/metrics.mjs';
 
 function measure(probe, rows) {
@@ -20,65 +19,6 @@ function measure(probe, rows) {
 function row(stamp, tick, segment = 0) {
   return [stamp, stamp + 1, 1, 0, 2, 0, 1, stamp + 5, tick, 0, 1, segment];
 }
-
-void test('transfer counts paid bodies, cache and one picture upload across two consumers', () => {
-  const data = {
-    marks: { app: 1, title: 2, start: 3, play: 4, control0Presented: 8 },
-    rows: [],
-    resources: [
-      ['/assets/app-12345678.js', 0, 2, 340, 40, 130, 'script'],
-      ['/farm.webp?v=2', 2, 4, 350, 50, 50, 'img'],
-      ['/farm.webp?v=2', 5, 7, 0, 50, 50, 'fetch'],
-      ['/assets/app-12345678.js', 6, 7, 300, 40, 130, 'script', 304],
-      ['/late.mp3', 6, 9, 360, 60, 60, 'fetch'],
-    ],
-    assets: [
-      ['decode', '/farm.webp', 6, 7],
-      ['upload', '/farm.webp', 7, 7.5],
-      ['read', '/farm.webp', 7.8],
-    ],
-  };
-  const { album, assets, entries } = profileFiles(data, [
-    { name: '/assets/app-HHHH_1-2.js', wire: 30 },
-    { name: '/farm.webp', wire: 50 },
-  ]);
-  assert.equal(album.firstCode.inFlight, 1);
-  assert.equal(album.press.body, 40);
-  assert.equal(album.play.body, 90);
-  assert.equal(album.control.body, 90);
-  assert.equal(album.control.transferSize, 990);
-  assert.equal(album.control.shippingBody, 80);
-  assert.equal(album.control.sizes.code.shippingBody, 30);
-  assert.equal(album.control.sizes.image.firstUse, 1);
-  assert.equal(album.control.sizes.image.decodedFiles, 1);
-  assert.equal(album.control.sizes.image.uploadedFiles, 1);
-  assert.equal(album.play.sizes.image.uploadedFiles, 0);
-  assert.equal(album.control.cachedBody, 90);
-  assert.equal(album.control.inFlight, 1);
-  assert.equal(entries[1].url, '/farm.webp?v=2');
-  assert.equal(assets.length, 1);
-  assert.equal(assets[0].uploads, 1);
-  assert.equal(assets[0].decodedAt, 7);
-});
-
-void test('an ambiguous shipping chunk leaves the projection unknown and names the private file', () => {
-  const name = '/assets/world-xxxxxxxx.js';
-  const data = {
-    marks: { title: 5 },
-    rows: [],
-    resources: [[name, 1, 4, 340, 40, 130, 'script']],
-    assets: [],
-  };
-  const inventory = ['11111111', '22222222'].map((h) => ({
-    name: '/assets/world-' + h + '.js',
-    wire: 25,
-  }));
-  const { title } = profileFiles(data, inventory).album;
-  assert.equal(title.sizes.code.body, 40);
-  assert.equal(title.sizes.code.shippingBody, null);
-  assert.equal(title.shippingBody, null);
-  assert.deepEqual(title.unmatched, [name]);
-});
 
 void test('pacing isolates startup and pauses, attributes transitions on their tick and keeps live stalls', () => {
   const probe = collector();

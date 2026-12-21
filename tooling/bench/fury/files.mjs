@@ -30,10 +30,17 @@ function totals() {
     transferSize: 0,
     cachedBody: 0,
     decodedBody: 0,
+    complete: 0,
+    unconfirmed: 0,
+    unconfirmedBody: 0,
   };
 }
 
 function add(t, entry) {
+  if (entry.unconfirmed) {
+    t.unconfirmed++;
+    if (!entry.cached) t.unconfirmedBody += entry.bytes;
+  } else t.complete++;
   t.transferSize += entry.transferSize;
   t.decodedBody += entry.decodedBody;
   if (entry.cached) t.cachedBody += entry.bytes;
@@ -56,7 +63,7 @@ function milestones(sizes, assets, at) {
   }
 }
 
-// Only responses with a completion time have observable payload sizes.
+// Even an aborted fetch can have a response end and paid bytes.
 // transferSize includes the browser's estimate for response headers.
 function snapshot(records, assets, at) {
   if (!Number.isFinite(at)) return null;
@@ -68,7 +75,6 @@ function snapshot(records, assets, at) {
     if (entry.start > at) continue;
     const type = (sizes[entry.kind] ??= {
       requests: 0,
-      complete: 0,
       firstUse: 0,
       decodedFiles: 0,
       uploadedFiles: 0,
@@ -79,7 +85,6 @@ function snapshot(records, assets, at) {
       inFlight++;
       continue;
     }
-    type.complete++;
     if (entry.shippingBody === null) unmatched.add(entry.name);
     add(type, entry);
     add(total, entry);
@@ -204,6 +209,14 @@ function schedule(data, entries, assets, project) {
   return [...rows.values()];
 }
 
+// Only a full response can stand in for the release file. Keep the
+// observed wire bytes of aborted requests, failures and partial reads.
+function shippedBody(cached, partial, bytes, release) {
+  if (cached) return 0;
+  if (partial) return bytes;
+  return release?.wire ?? null;
+}
+
 /** Network completion, first application use, decode completion and GL submission are independent facts. */
 export function profileFiles(data, inventory) {
   const assets = usesOf(data.assets);
@@ -211,10 +224,12 @@ export function profileFiles(data, inventory) {
   const entries = data.resources.map(
     ([url, start, end, transferSize, bytes, decodedBody, via, status]) => {
       const name = file(url);
+      // A missing responseStatus on older engines says nothing about failure.
+      const unconfirmed = status === 0 || status >= 400;
       // Revalidation can report the cached body's original size plus a
       // headers-only 300 byte transfer, even with a reported status of 200.
       const cached =
-        transferSize === 0 ||
+        (transferSize === 0 && !unconfirmed) ||
         status === 304 ||
         (transferSize === 300 && bytes > 0);
       return {
@@ -229,7 +244,13 @@ export function profileFiles(data, inventory) {
         via,
         status,
         cached,
-        shippingBody: cached ? 0 : (project(name)?.wire ?? null),
+        unconfirmed,
+        shippingBody: shippedBody(
+          cached,
+          unconfirmed || status === 206,
+          bytes,
+          project(name),
+        ),
       };
     },
   );

@@ -9,8 +9,8 @@ import type { Signal, Tier } from '../../../../packages/core/src/index';
 import { shoveDone } from '../sim/combat/paths';
 import { HatSpot, TinHats } from './gear/tinhats';
 import { Torches } from './gear/torches';
-import { CONTACT_TIME, winningDelay } from './pony/strike';
-import { COUNTER_FLIGHT } from './headliners/counter';
+import { winningDelay } from './pony/strike';
+import { CounterTargets } from './headliners/counter';
 import { Headliner, armouredRound } from './headliners/headliner';
 import { alignBowl, borrowedFace, fallen, type Remains } from './players/fall';
 import { Blows, type Collision } from './players/impact';
@@ -37,6 +37,7 @@ export class CastView {
   readonly soapbox = new Soapbox();
   private impactTime = 0;
   private readonly members = new Map<number, CastMember>();
+  readonly counters = new CounterTargets(this.members);
   private readonly seen = new Set<number>();
   private readonly lit = new Set<number>();
   private readonly helmeted = new Set<number>();
@@ -173,20 +174,12 @@ export class CastView {
     return this.impactTime;
   }
 
-  private recoil(actor: Headliner, time: number, uid?: number) {
-    if (uid === undefined) return actor.hit(time, 'hoof');
-    const round = this.members.get(uid);
-    if (round) round.recipient = actor;
-    const wait = round ? CONTACT_TIME + COUNTER_FLIGHT : 0;
-    actor.hit(time + wait, 'return');
-  }
-
   /** Keep the actor on the strike line until the toe springs back. */
   contact(pony: PonyView, s: FuryState, ev: Collision) {
     const member = this.members.get(ev.uid);
     if (!member) return;
     if (member.player instanceof Headliner && ev.type === 'hit')
-      this.recoil(member.player, s.time, ev.returned);
+      this.counters.recoil(member.player, s.time, ev.returned);
     if (ev.type === 'hit' && ev.kind === 'pinata') member.catchBank(s);
     if (ev.type === 'bowled' && s.stop >= 40 && !ev.bale)
       alignBowl(member, ev, this.blows.span);
@@ -297,13 +290,19 @@ export class CastView {
 
   private removeMissing() {
     for (const uid of this.members.keys())
-      if (!this.seen.has(uid) && !this.blows.busy(uid)) this.drop(uid);
+      if (
+        !this.seen.has(uid) &&
+        !this.blows.busy(uid) &&
+        !this.counters.waiting.has(uid)
+      )
+        this.drop(uid);
   }
 
   private withdraw(uid: number, member: CastMember) {
     this.unstack(uid);
     this.gangs.drop(uid);
     this.blows.forget(uid);
+    this.counters.waiting.delete(uid);
     this.members.delete(uid);
     member.sprite.removeFromParent();
     member.shadow.destroy();

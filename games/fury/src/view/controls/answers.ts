@@ -1,7 +1,48 @@
 import type { Side } from '../../sim/types/types';
-import type { hitLabelArea, Layout } from './layout';
+import type { BitmapText } from 'pixi.js';
+import { hitLabelArea, type HitLabelRoom, type Layout } from './layout';
 
 type Wing = ReturnType<typeof hitLabelArea>;
+
+/** A pooled award line sharing a wing with combat grades. */
+export class HitCredit {
+  readonly side: Side;
+  readonly coins: boolean;
+  readonly text: BitmapText;
+  /** Everything paid since the last print, including identical prizes. */
+  pending = 0;
+  total = 0;
+  prints = 0;
+  cool = 0;
+  life = 0;
+  peak = 0;
+  tall = 0;
+  bottom = 0;
+
+  constructor(side: Side, coins: boolean, text: BitmapText) {
+    this.side = side;
+    this.coins = coins;
+    this.text = text;
+  }
+
+  /** Keep coins and points on opposite sides of the join above the grade. */
+  fit(layout: Layout, room: HitLabelRoom) {
+    const { ui } = layout;
+    const box = hitLabelArea(layout, layout.cx + this.side, room);
+    const { payTop: top, payHeight: height } = box;
+    const { text, coins } = this;
+    text.scale.set(1);
+    const width = box.right - box.left;
+    const join = box.left + width * 0.59;
+    const space = width * (coins ? 0.41 : 0.59) - 2 * ui;
+    const max = Math.min(height / text.height, coins ? 0.48 : 0.59);
+    this.peak = Math.min(max, space / text.width);
+    this.tall = box.boss ? Math.min(max, this.peak * 1.3) : this.peak;
+    const dx = ui + text.width * this.peak * 0.5;
+    text.position.set(join + (coins ? dx : -dx), top + height * 0.5);
+    this.bottom = top + height + ui;
+  }
+}
 
 /** Ink already on a numbered line keeps that line until the reply ends. */
 export interface HitReply {

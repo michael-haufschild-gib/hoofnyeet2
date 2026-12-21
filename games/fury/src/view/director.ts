@@ -212,10 +212,42 @@ function onScatter(show: Show, s: FuryState, ev: Of<'scatter'>) {
   show.cast.scatter(ev, s.time);
 }
 
-function onCoins(show: Show, s: FuryState, ev: Of<'coins'>) {
+function onKill(
+  show: Show,
+  s: FuryState,
+  ev: Of<'kill'>,
+  volley?: readonly FuryEvent[],
+) {
+  if (
+    ev.cause === 'return' &&
+    ev.kind === 'thrower' &&
+    volley &&
+    show.cast.counters.reserve(volley, ev, show.cast.blows, () =>
+      stageKnockout(show, ev, s),
+    )
+  )
+    return;
+  stageKnockout(show, ev, s);
+}
+
+function onCoins(
+  show: Show,
+  s: FuryState,
+  ev: Of<'coins'>,
+  volley?: readonly FuryEvent[],
+) {
   if (s.phase === 'clear') {
     show.hud.purse.add(ev);
     return;
+  }
+  if (volley && show.cast.counters.waiting.size) {
+    const prior = volley[volley.indexOf(ev) - 1];
+    const target =
+      prior?.type === 'kill' && show.cast.counters.waiting.get(prior.uid);
+    if (target) {
+      target.payout = () => onCoins(show, s, ev);
+      return;
+    }
   }
   show.popups.award(ev);
   if (s.time - show.chimed < 0.07) return;
@@ -302,7 +334,7 @@ export function directCombat(
     case 'block':
       return onRebound(show, s, ev);
     case 'kill':
-      return stageKnockout(show, ev, s);
+      return onKill(show, s, ev, volley);
     case 'scatter':
       return onScatter(show, s, ev);
     case 'blast':
@@ -316,7 +348,7 @@ export function directCombat(
       }
       return;
     case 'coins':
-      return onCoins(show, s, ev);
+      return onCoins(show, s, ev, volley);
     case 'stage':
       return stageMachinery(show, s, ev);
     case 'jackpot':

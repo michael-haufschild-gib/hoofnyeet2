@@ -2,6 +2,10 @@ import assert from 'node:assert/strict';
 import type { FuryCue } from '../../src/audio/cues';
 import { Litter } from '../../src/view/arena/litter';
 import { CastView } from '../../src/view/cast';
+import type { Remains } from '../../src/view/players/fall';
+import { FightPurse } from '../../src/view/controls/purse';
+import type { Show } from '../../src/view/show';
+import { COUNTER_FLIGHT } from '../../src/view/headliners/counter';
 import { Acts } from '../../src/view/gear/acts';
 import { PonyView } from '../../src/view/pony-view';
 import type { ActorId } from '../../src/sim/content/roster';
@@ -132,4 +136,55 @@ export function sparringRing(t: TestContext, span: number) {
     cues,
     sounds,
   };
+}
+
+/** Observe exits and payouts on a real cast with no frame driver. */
+export function counterStage(t: TestContext) {
+  const stage = sparringRing(t, 290);
+  const { lane } = stage;
+  const flung: string[] = [];
+  const machinery = new Acts(lane);
+  const purse = new FightPurse();
+  const tickets: number[] = [];
+  const noop = () => {};
+  const show = {
+    ...stage,
+    machinery,
+    roll: () => 0.5,
+    stage: {
+      ...stage.stage,
+      closeUp: () => true,
+      closingAge: COUNTER_FLIGHT,
+      shake: noop,
+      scenery: {},
+    },
+    banner: { show: noop },
+    pads: { splash: noop },
+    hud: { purse },
+    kills: 0,
+    popups: { award: noop },
+    gore: {
+      corpse: (body: Remains) => {
+        flung.push(body.player?.view.label ?? 'sprite');
+        body.player?.view.destroy({ children: true });
+      },
+      spray: noop,
+      giblets: noop,
+      stain: noop,
+      offal: { book: () => null },
+    },
+    arena: {
+      tag: noop,
+      knockLater: noop,
+      crowd: { splash: noop },
+      props: { smash: () => [] },
+      radar: { clock: (side: number) => tickets.push(side) },
+    },
+    front: { carry: () => false, follow: noop },
+  } as unknown as Show;
+  t.after(() => {
+    machinery.clear();
+    purse.destroy({ children: true });
+  });
+  return { ...stage, show, flung, tickets, purse };
 }

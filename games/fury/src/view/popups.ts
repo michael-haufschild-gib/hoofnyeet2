@@ -1,5 +1,5 @@
 import { BitmapText, type Container, TextStyle } from 'pixi.js';
-import { fitReplies, type HitReply } from './controls/answers';
+import { HitCredit, fitReplies, type HitReply } from './controls/answers';
 import { FURY_LETTERS } from './controls/print';
 import type { FuryEvent, Side } from '../sim/types/types';
 import {
@@ -9,27 +9,6 @@ import {
 } from './controls/layout';
 
 type Award = Extract<FuryEvent, { type: 'kill' | 'coins' | 'scatter' }>;
-
-class Credit {
-  readonly side: Side;
-  readonly coins: boolean;
-  readonly text: BitmapText;
-  /** Everything paid since the last print, including identical prizes. */
-  pending = 0;
-  total = 0;
-  prints = 0;
-  cool = 0;
-  life = 0;
-  peak = 0;
-  tall = 0;
-  bottom = 0;
-
-  constructor(side: Side, coins: boolean, text: BitmapText) {
-    this.side = side;
-    this.coins = coins;
-    this.text = text;
-  }
-}
 
 interface Popup extends HitReply {
   text: BitmapText;
@@ -87,7 +66,7 @@ export class Popups {
   private readonly layer: Container;
   private readonly wing: (() => Side | 0) | undefined;
   private readonly active: Popup[] = [];
-  private readonly credits: Credit[] = [];
+  private readonly credits: HitCredit[] = [];
   private readonly lane: Popup[] = [];
   private readonly spare: BitmapText[] = [];
   private readonly style: TextStyle;
@@ -124,7 +103,7 @@ export class Popups {
     text.rotation = 0;
     text.visible = false;
     this.layer.addChild(text);
-    const slot = new Credit(side, coins, text);
+    const slot = new HitCredit(side, coins, text);
     this.credits.push(slot);
     return slot;
   }
@@ -144,25 +123,8 @@ export class Popups {
     c.life = 0.82;
   }
 
-  private fitCredit(c: Credit, layout: Layout) {
-    const { ui } = layout;
-    const box = hitLabelArea(layout, layout.cx + c.side, this.room);
-    const { payTop: top, payHeight: height } = box;
-    const { text, coins } = c;
-    text.scale.set(1);
-    const width = box.right - box.left;
-    const join = box.left + width * 0.59;
-    const space = width * (coins ? 0.41 : 0.59) - 2 * ui;
-    const max = Math.min(height / text.height, coins ? 0.48 : 0.59);
-    c.peak = Math.min(max, space / text.width);
-    c.tall = box.boss ? Math.min(max, c.peak * 1.3) : c.peak;
-    const dx = ui + text.width * c.peak * 0.5;
-    text.position.set(join + (coins ? dx : -dx), top + height * 0.5);
-    c.bottom = top + height + ui;
-  }
-
   /** A busy lane banks its final total for one print before the next pot starts. */
-  private settle(c: Credit, dt: number, layout: Layout, refit: boolean) {
+  private settle(c: HitCredit, dt: number, layout: Layout, refit: boolean) {
     if (c.life <= 0) return;
     c.life -= dt;
     c.cool -= dt;
@@ -174,8 +136,8 @@ export class Popups {
       c.prints = (c.prints + 1) % 4;
       c.cool = 0.33;
       text.text = '+' + c.total + (c.coins ? ' \u25CF' : '');
-      this.fitCredit(c, layout);
-    } else if (refit) this.fitCredit(c, layout);
+      c.fit(layout, this.room);
+    } else if (refit) c.fit(layout, this.room);
     const pop = 0.89 + Math.max(0, c.life - 0.62) * 0.55;
     text.scale.set(c.peak * pop, c.tall * pop);
     text.alpha = inside(c.life * 4, 0, 1);
@@ -360,12 +322,25 @@ export class Popups {
     return this.credits.some((c) => c.text.visible) ? 'wings' : 'boss';
   }
 
+  private visible(p: Popup, layout: Layout, crossingLeft: boolean) {
+    const side = p.x < layout.cx ? -1 : 1;
+    if (
+      crossingLeft &&
+      side === -1 &&
+      layout.sky.stack &&
+      p.text.y > layout.ground - 180 * layout.zoom
+    )
+      return false;
+    return side !== this.swallowed;
+  }
+
   /** Floats and fades every label, yielding the punchline on its first frame. */
   update(
     dt: number,
     layout: Layout,
     next: HitLabelRoom,
     swallowed: Side | 0 = 0,
+    crossingLeft = false,
   ) {
     const room = this.reserve(next);
     this.layer.visible = room !== 'hidden';
@@ -383,7 +358,7 @@ export class Popups {
     for (let i = 0; i < this.active.length; i += 1) {
       const p = this.active[i];
       if (!p) continue;
-      p.text.visible = (p.x < layout.cx ? -1 : 1) !== swallowed;
+      p.text.visible = this.visible(p, layout, crossingLeft);
       p.life -= dt;
       if (p.life <= 0) {
         this.retire(i);

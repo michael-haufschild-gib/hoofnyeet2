@@ -331,7 +331,8 @@ export class FurySession {
     const room = this.bill(s, beat);
     if (show.hud.update(s, layout, dt)) show.cues.play('both-barrels');
     if (!resting) show.pads.update(s, layout, show.cast, dt, taps);
-    show.popups.update(dt, layout, room, show.supers.swallowed);
+    const left = show.cast.counters.crossingLeft;
+    show.popups.update(dt, layout, room, show.supers.swallowed, left);
     show.lens.update(
       dt,
       layout,

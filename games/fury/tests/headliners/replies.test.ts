@@ -1,16 +1,12 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { startRampage } from '../../src/sim/combat/slay';
-import type { Remains } from '../../src/view/players/fall';
-import { FightPurse } from '../../src/view/controls/purse';
 import { directCombat } from '../../src/view/director';
 import { stageKnockout } from '../../src/view/players/knockout';
-import type { Show } from '../../src/view/show';
 import { COUNTER_FLIGHT, sendItBack } from '../../src/view/headliners/counter';
-import { Acts } from '../../src/view/gear/acts';
 import { stagePin } from '../../src/view/openers/first/cameo';
 import { marchingSheep, playButtons } from '../combat/entrants';
-import { sparringRing } from './rehearsal';
+import { counterStage, sparringRing } from './rehearsal';
 import { wound } from '../../src/sim/combat/blast';
 import { STEP } from '../../src/sim/tuning';
 import { bossBout, bossLaunch } from '../combat/late-cast';
@@ -79,55 +75,6 @@ void test('the shoe sends a real cake back to its moving owner on either side an
     assert.equal(released, 1);
   }
 });
-
-function counterStage(t: TestContext) {
-  const stage = sparringRing(t, 290);
-  const { lane } = stage;
-  const flung: string[] = [];
-  const machinery = new Acts(lane);
-  const purse = new FightPurse();
-  const tickets: number[] = [];
-  const noop = () => {};
-  const show = {
-    ...stage,
-    machinery,
-    roll: () => 0.5,
-    stage: {
-      ...stage.stage,
-      closeUp: () => true,
-      closingAge: COUNTER_FLIGHT,
-      shake: noop,
-      scenery: {},
-    },
-    pads: { splash: noop },
-    hud: { purse },
-    kills: 0,
-    popups: { award: noop },
-    gore: {
-      corpse: (body: Remains) => {
-        flung.push(body.player?.view.label ?? 'sprite');
-        body.player?.view.destroy({ children: true });
-      },
-      spray: noop,
-      giblets: noop,
-      stain: noop,
-      offal: { book: () => null },
-    },
-    arena: {
-      tag: noop,
-      knockLater: noop,
-      crowd: { splash: noop },
-      props: { smash: () => [] },
-      radar: { clock: (side: number) => tickets.push(side) },
-    },
-    front: { carry: () => false, follow: noop },
-  } as unknown as Show;
-  t.after(() => {
-    machinery.clear();
-    purse.destroy({ children: true });
-  });
-  return { ...stage, show, flung, tickets, purse };
-}
 
 function launchCopter(t: TestContext, seed: number) {
   const castmates = counterStage(t);

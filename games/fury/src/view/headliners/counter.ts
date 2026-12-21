@@ -1,14 +1,81 @@
 import { Container, Graphics, Point } from 'pixi.js';
 import { ease } from '../../../../../packages/core/src/index';
 import type { FuryCues } from '../../audio/player';
-import type { Side } from '../../sim/types/types';
+import type { FuryEvent, Side } from '../../sim/types/types';
 import { flungActor, type Remains } from '../players/fall';
+import type { CastMember } from '../players/member';
+import { CONTACT_TIME } from '../pony/strike';
 import type { Acts } from '../gear/acts';
 import type { Headliner } from './headliner';
 
 /** Travel from the end of shoe compression to the barrel's recoil. */
 export const COUNTER_FLIGHT = 0.15;
 const DUST = 0.17;
+
+type Knockout = Extract<FuryEvent, { type: 'kill' }>;
+type Catch = { shot: number; view: Container; land(): void; payout?(): void };
+
+function precedingRound(events: readonly FuryEvent[], target: Knockout) {
+  // Coins or dismounted riders may split the two kills. A wake can also
+  // kill by 'return', but only the original round has this thrower's ticket.
+  for (let i = events.indexOf(target) - 1; i >= 0; i--) {
+    const ev = events[i];
+    if (ev?.type === 'kill')
+      return ev.kind === 'shot' && ev.grade === 'perfect' ? ev.uid : undefined;
+  }
+  return undefined;
+}
+
+/** Keep the owner on its mark between a perfect counter and visible impact. */
+export class CounterTargets {
+  readonly waiting = new Map<number, Catch>();
+  private readonly members: ReadonlyMap<number, CastMember>;
+
+  constructor(members: ReadonlyMap<number, CastMember>) {
+    this.members = members;
+  }
+
+  /** The headliner's hit event already names its round and scores its wound. */
+  recoil(actor: Headliner, time: number, uid?: number) {
+    if (uid === undefined) return actor.hit(time, 'hoof');
+    const round = this.members.get(uid);
+    if (round) round.recipient = actor;
+    const wait = round ? CONTACT_TIME + COUNTER_FLIGHT : 0;
+    actor.hit(time + wait, 'return');
+  }
+
+  /** The stacked accident sign leaves grades directly across this return lane. */
+  get crossingLeft() {
+    if (!this.waiting.size) return false;
+    for (const target of this.waiting.values())
+      if (target.view.x < 0) return true;
+    return false;
+  }
+
+  /** Match ordinary throwers by ownership, never by actor or side. */
+  reserve(
+    events: readonly FuryEvent[],
+    ev: Knockout,
+    blows: { held(uid: number): boolean },
+    land: () => void,
+  ) {
+    const shot = precedingRound(events, ev);
+    if (shot === undefined || !blows.held(shot)) return false;
+    const member = this.members.get(ev.uid);
+    if (!member || this.members.get(shot)?.lob?.owner !== ev.uid) return false;
+    this.waiting.set(ev.uid, { shot, view: member.sprite, land });
+    return true;
+  }
+
+  /** Release only the paired projectile, even with two rounds from one hand. */
+  target(shot: number) {
+    if (!this.waiting.size) return;
+    const owner = this.members.get(shot)?.lob?.owner;
+    if (owner === undefined) return;
+    const target = this.waiting.get(owner);
+    return target?.shot === shot ? target : undefined;
+  }
+}
 
 type Ring = {
   extras: Acts;
@@ -56,17 +123,35 @@ function crumbs(color: number) {
   return hit;
 }
 
+function aimReturn(
+  layer: Container,
+  owner: Headliner | Catch,
+  aim: Point,
+  hit: Point,
+  out: number,
+) {
+  if (owner.view.destroyed) return;
+  if ('land' in owner) {
+    // The ordinary victim becomes debris at contact. Leave the burst where the two met.
+    if (out > 0) return;
+    aim.copyFrom(owner.view.pivot);
+  } else owner.aim(aim);
+  layer.toLocal(aim, owner.view, hit);
+}
+
 /** Follow the struck joint through a moving lunge, a side change or a final bow. */
 export function sendItBack(
   show: Ring,
   body: Remains,
-  owner: Headliner,
+  owner: Headliner | Catch,
   side: Side,
 ) {
   const layer = new Counter({ label: 'counter round' });
+  // An ordinary body carries its lane depth into the effects layer at launch.
+  // Leave the collapsing projectile on the face even after that layer sorts.
+  if ('land' in owner) layer.zIndex = owner.view.zIndex + 0.01;
   const stripe = layer.addChild(streak());
   const { receipt } = body;
-  const impact = owner.costume.impact;
   const shot = layer.addChild(receipt?.flight ?? flungActor(body));
   shot.label = 'riposte';
   const star = layer.addChild(crumbs(body.blood));
@@ -79,10 +164,7 @@ export function sendItBack(
     const age = k * (COUNTER_FLIGHT + DUST);
     const t = ease.linear(age / COUNTER_FLIGHT);
     const out = ease.linear((age - COUNTER_FLIGHT) / DUST);
-    if (!owner.view.destroyed) {
-      owner.aim(aim);
-      layer.toLocal(aim, owner.view, hit);
-    }
+    aimReturn(layer, owner, aim, hit, out);
     const dx = hit.x - x;
     const dy = hit.y - y;
     const lift = Math.min(172, Math.abs(dx) * 0.9 + 112);
@@ -103,7 +185,12 @@ export function sendItBack(
     star.alpha = 1 - ease.smoothstep(out);
   });
   show.extras.after(COUNTER_FLIGHT, () => {
+    if ('land' in owner) {
+      owner.land();
+      return owner.payout?.();
+    }
     if (!owner.view.destroyed) {
+      const impact = owner.costume.impact;
       owner.mounted?.counter(impact, receipt?.wax);
       show.press?.bite(owner, side, impact);
     }

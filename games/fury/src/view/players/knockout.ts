@@ -181,8 +181,10 @@ function deflect(show: Show, ev: Knockout, s: FuryState) {
 }
 
 function throwBack(show: Show, ev: Knockout) {
+  const target = show.cast.counters.target(ev.uid);
   const body = show.cast.take(ev.uid, true);
-  if (!body) return;
+  if (!body) return target?.land();
+  if (target) return sendItBack(show, body, target, ev.side);
   const { player, recipient } = body;
   if (!recipient) return launchBody(show, ev, body, 'fling', null);
   if (recipient.actor === 'turkey' && player)

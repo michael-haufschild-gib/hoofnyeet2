@@ -2,7 +2,8 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import sharp from 'sharp';
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { before } from 'node:test';
+import { bookRoadshow } from '../../src/view/players/booking';
 import { FakeBitmap } from '../../../../packages/testkit/src/index';
 import {
   bossAmmo,
@@ -27,6 +28,8 @@ import {
   venuePainting,
 } from '../../src/view/players/program';
 import { wardrobe } from '../../src/view/players/pages';
+
+before(() => bookRoadshow());
 
 const ROUTE = standardRoute();
 const FARM = realmArt('farm');

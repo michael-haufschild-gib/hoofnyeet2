@@ -13,6 +13,7 @@ import {
   tapsIn,
 } from '../fury-fixtures';
 
+const ROADSHOW = /\/assets\/roadshow-[\w-]+\.js(?:\?|$)/;
 const COMPANY = /\/assets\/company-[\w-]+\.js(?:\?|$)/;
 const SCENERY = /\/assets\/attractions-[\w-]+\.js(?:\?|$)/;
 const YARD = /\/assets\/stage-[\w-]+\.js(?:\?|$)/;
@@ -29,7 +30,7 @@ async function leaveFarm(page: Page) {
   const requests: string[] = [];
   page.on('request', (request) => {
     if (
-      [COMPANY, SCENERY, YARD, COURT].some((pattern) =>
+      [COMPANY, SCENERY, ROADSHOW, YARD, COURT].some((pattern) =>
         pattern.test(request.url()),
       )
     )
@@ -43,7 +44,7 @@ async function leaveFarm(page: Page) {
   await page.locator('button.fury-perk').first().click();
 }
 
-test('two lost actors on the first crossing wait for each other, keep one purchase and play through Candy offline', async ({
+test('three lost actors on the first crossing wait for each other, keep one purchase and play through Candy offline', async ({
   page,
   context,
 }) => {
@@ -61,7 +62,7 @@ test('two lost actors on the first crossing wait for each other, keep one purcha
   const actors: string[] = [];
   await page.route(COMPANY, async (route) => {
     actors.push('boss');
-    if (actors.length <= 2) {
+    if (actors.length <= 3) {
       await gate;
       return route.abort('failed');
     }
@@ -69,13 +70,17 @@ test('two lost actors on the first crossing wait for each other, keep one purcha
   });
   await page.route(SCENERY, (route) => {
     actors.push('scenery');
-    return actors.length <= 2 ? route.abort('failed') : route.continue();
+    return actors.length <= 3 ? route.abort('failed') : route.continue();
+  });
+  await page.route(ROADSHOW, (route) => {
+    actors.push('players');
+    return actors.length <= 3 ? route.abort('failed') : route.continue();
   });
   const retry = page.getByRole('button', { name: 'Try again', exact: true });
   try {
     await leaveFarm(page);
     await page.waitForFunction(() => Reflect.get(window, 'roadFailure'));
-    await expect.poll(() => actors.length).toBe(2);
+    await expect.poll(() => actors.length).toBe(3);
     await expect(retry).toHaveCount(0);
     expect((await furyState(page)).phase).toBe('travel');
   } finally {
@@ -86,7 +91,14 @@ test('two lost actors on the first crossing wait for each other, keep one purcha
   expect(resume.stop).toBe(1);
   await page.keyboard.press('Enter');
   await runPlaying(page);
-  expect(actors.sort()).toEqual(['boss', 'boss', 'scenery', 'scenery']);
+  expect(actors.sort()).toEqual([
+    'boss',
+    'boss',
+    'players',
+    'players',
+    'scenery',
+    'scenery',
+  ]);
   expect(await banked(page)).toEqual(resume);
   const waiting = await furyState(page);
   const start = Math.round((waiting.since + PHASE_TIME.travel) / STEP);
@@ -114,6 +126,7 @@ test('two lost actors on the first crossing wait for each other, keep one purcha
 });
 
 for (const [stop, actor, name] of [
+  [0, ROADSHOW, 'touring puppets'],
   [14, YARD, 'garage'],
   [17, COURT, 'first POWER medal'],
 ] as const) {

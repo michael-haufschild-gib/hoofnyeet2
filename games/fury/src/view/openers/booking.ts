@@ -1,3 +1,4 @@
+import { bookRoadshow } from '../players/booking';
 import { bossAt, plusOneAt, type RealmId } from '../../sim/content/realms';
 
 type RoadCast = typeof import('./company').ROAD_CAST;
@@ -10,12 +11,16 @@ export async function bookBosses(route: readonly RealmId[], stop: number) {
     (bossAt(route, stop).actor === 'baler' && !plusOneAt(route, stop))
   )
     return;
-  await bookCompany();
+  await bookHeadliners();
+}
+
+async function bookHeadliners() {
+  if (!company) company = (await import('./company')).ROAD_CAST;
 }
 
 /** Studio previews may cast any actor without starting the corresponding level. */
 export async function bookCompany() {
-  if (!company) company = (await import('./company')).ROAD_CAST;
+  await Promise.all([bookHeadliners(), bookRoadshow()]);
 }
 
 /** Check the entire bill before a boss can take the stage. */

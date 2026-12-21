@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { before } from 'node:test';
+import { bookRoadshow } from '../../src/view/players/booking';
 import { createFury } from '../../src/sim/sim';
 import { FuryArt } from '../../src/view/art';
 import { CastView } from '../../src/view/cast';
@@ -12,6 +13,8 @@ import type { flameMesh } from '../../src/view/fx/flame-mesh';
 import { Plasma } from '../../src/view/fx/plasma';
 import { Torches } from '../../src/view/gear/torches';
 import { shaderCanvas } from '../support/shader-canvas';
+
+before(() => bookRoadshow());
 
 void test('destroying one plasma bolt frees its buffers and shader while another can draw with the shared program', (t) => {
   shaderCanvas(t);

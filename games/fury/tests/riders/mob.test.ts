@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import test, { type TestContext } from 'node:test';
+import test, { before, type TestContext } from 'node:test';
+import { bookRoadshow } from '../../src/view/players/booking';
 import { FakeBitmap } from '../../../../packages/testkit/src/index';
 import { knockBack, placeEnemy } from '../../src/sim/combat/paths';
 import type { ActorId } from '../../src/sim/content/roster';
@@ -14,6 +15,8 @@ import { PonyView } from '../../src/view/pony-view';
 import { MountedMob } from '../../src/view/riders/mob';
 import { marchingSheep } from '../combat/entrants';
 import { shaderCanvas } from '../support/shader-canvas';
+
+before(() => bookRoadshow());
 
 function ring(t: TestContext) {
   const art = new FuryArt();

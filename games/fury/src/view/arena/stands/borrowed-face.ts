@@ -5,7 +5,7 @@ import type { Side } from '../../../sim/types/types';
 import type { FuryArt } from '../../art';
 import { pictureOf } from '../../gear/acts';
 import type { Player } from '../../players/player';
-import { PERFORMERS } from '../../players/roles';
+import { performer } from '../../players/roles';
 
 // Most four-cell costumes put the moving head in cell 1. A number of
 // the faces are two or three moving pieces, or ride a second pair of legs.
@@ -73,7 +73,7 @@ const FEATURES: Partial<Record<ActorId, readonly string[]>> = {
 function pieces(actor: ActorId) {
   const special = FEATURES[actor];
   if (special) return special;
-  const pin = PERFORMERS[actor]?.joints.find(
+  const pin = performer(actor)?.joints.find(
     ([, , frame]) =>
       frame === 1 || (typeof frame !== 'number' && frame[0] === 1),
   );

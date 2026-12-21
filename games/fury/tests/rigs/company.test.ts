@@ -1,7 +1,8 @@
 import { GUESTS } from '../../src/sim/gear/tourists';
 import { circuitLength } from '../../src/sim/content/worlds';
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { before } from 'node:test';
+import { bookRoadshow } from '../../src/view/players/booking';
 import sharp from 'sharp';
 import { skinAttachment } from '../../../../packages/rig/src/index';
 import { REALMS, standardRoute } from '../../src/sim/content/realms';
@@ -11,14 +12,16 @@ import { createFury } from '../../src/sim/sim';
 import { FuryArt } from '../../src/view/art';
 import { CAST_PAGES, PARTS } from '../../src/view/players/directory';
 import { Player } from '../../src/view/players/player';
-import { booking, PERFORMERS } from '../../src/view/players/roles';
+import { booking, performer } from '../../src/view/players/roles';
 import { marchingSheep } from '../combat/entrants';
+
+before(() => bookRoadshow());
 
 void test('every regular, thrown round, touring resident and carried partner has a moving part in the show', () => {
   const route = standardRoute();
   const absent = new Set<ActorId>();
   function expectActor(actor: ActorId) {
-    if (!PERFORMERS[actor] || !PARTS.has(actor)) absent.add(actor);
+    if (!performer(actor) || !PARTS.has(actor)) absent.add(actor);
   }
   for (const realm of REALMS) {
     for (const group of Object.values(realm.cast))
@@ -120,7 +123,7 @@ void test('each puppet bends on approach and presents solid ink to the hoof thro
       .toBuffer();
     for (const [row, actor] of actors.entries()) {
       assert.deepEqual(PARTS.get(actor), { page, offset: row * 4 });
-      assert.equal(PERFORMERS[actor]?.id, actor.toLowerCase());
+      assert.equal(performer(actor)?.id, actor.toLowerCase());
       checkRole(art, actor, row * 4, raw);
     }
   }

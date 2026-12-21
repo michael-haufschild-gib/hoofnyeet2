@@ -79,6 +79,7 @@ async function missArena(page: Page) {
 for (const [name, module] of [
   ['session', SESSION],
   ['scenery', /\/assets\/attractions-[\w-]+\.js(?:\?|$)/],
+  ['touring players', /\/assets\/roadshow-[\w-]+\.js(?:\?|$)/],
   ['boss', /\/assets\/company-[\w-]+\.js(?:\?|$)/],
   ['fight screen', /\/assets\/arena-[\w-]+\.(?:css|js)(?:\?|$)/],
 ] as const) {

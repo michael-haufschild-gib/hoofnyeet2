@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { booking } from '../../src/view/players/roles';
 import { prepareFight } from '../../src/loads';
 import { blankFury } from '../../src/sim/fresh';
 import { soundHall } from '../opening/sound-room';
@@ -27,6 +28,21 @@ void test('the windmill needs no touring set and a preloaded sky still books its
     /Unprepared scenery for venue 2/,
   );
   assert.throws(bookedBosses, /Unprepared boss cast/);
+  for (const actor of [
+    'sheep',
+    'palePig',
+    'hindMan',
+    'foreMan',
+    'wiener',
+    'panicWool',
+    'fireGoose',
+    'panicEgg',
+    'pelican',
+  ] as const) {
+    assert.equal(booking(actor).plan.id, actor.toLowerCase());
+  }
+  const pilot = booking('pelican');
+  assert.throws(() => booking('frosty'), /Unprepared puppet: frosty/);
   assert.equal(tourReady(0), true);
   assert.equal(tourReady(1), false);
   assert.throws(scrapVenue, /Unprepared demolition stage/);
@@ -44,6 +60,8 @@ void test('the windmill needs no touring set and a preloaded sky still books its
   await prepareFight(art, audio, second, 'travel');
   const cast = sceneryCast(2);
   const guests = bookedBosses();
+  assert.equal(booking('frosty').plan.id, 'frosty');
+  assert.equal(booking('pelican'), pilot);
   assert.equal(headlinerAct('jaws').period, guests.plans.jaws.period);
   assert.throws(scrapVenue, /Unprepared demolition stage/);
   assert.equal(cast?.waterReady(2, art), true);

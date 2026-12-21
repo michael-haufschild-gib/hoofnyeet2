@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import test, { type TestContext } from 'node:test';
+import test, { before, type TestContext } from 'node:test';
+import { bookRoadshow } from '../../src/view/players/booking';
 import { placeEnemy } from '../../src/sim/combat/paths';
 import { Litter } from '../../src/view/arena/litter';
 import { FAN_SHEET } from '../../src/view/arena/supporters';
@@ -11,6 +12,8 @@ import { costumePath } from '../../src/view/players/program';
 import { chargedWave, marchingSheep } from '../combat/entrants';
 import { letteringCanvas } from '../support/lettering';
 import { theatre } from '../support/theatre';
+
+before(() => bookRoadshow());
 
 function debate(t: TestContext) {
   letteringCanvas(t);

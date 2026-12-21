@@ -24,7 +24,7 @@ import {
   fightPictures,
   offerPictures,
 } from './view/pictures';
-import { bookSheets } from './view/players/booking';
+import { bookPlayers, bookSheets } from './view/players/booking';
 import { BANNER_PILOT, costumePath } from './view/players/program';
 
 /** A level borrows these resources from the page that prepared the fight. */
@@ -57,6 +57,7 @@ function bookPerformers(
   return openingModules(
     bookScenery(venueAt(s.route, s.stop).level),
     bookBosses(s.route, s.stop),
+    bookPlayers(s.route, s.stop),
     crossing ? bookDemolition(s.stop) : undefined,
     bookTour(pages),
     pages ? bookPractice('load') : undefined,

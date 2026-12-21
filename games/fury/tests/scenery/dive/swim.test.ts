@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { test, type TestContext } from 'node:test';
+import { before, test, type TestContext } from 'node:test';
+import { bookRoadshow } from '../../../src/view/players/booking';
 import { Litter } from '../../../src/view/arena/litter';
 import { FURY_CUES, type FuryCue } from '../../../src/audio/cues';
 import { openingSounds } from '../../../src/audio/stream';
@@ -20,6 +21,8 @@ import { marchingSheep, playButtons } from '../../combat/entrants';
 import { shoeTip } from '../../rigs/shoe-tip';
 import { shaderCanvas } from '../../support/shader-canvas';
 import { theatre, isPaintedSprite } from '../../support/theatre';
+
+before(() => bookRoadshow());
 
 type Kill = Extract<FuryEvent, { type: 'kill' }>;
 

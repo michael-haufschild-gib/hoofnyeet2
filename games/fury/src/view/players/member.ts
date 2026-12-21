@@ -30,7 +30,7 @@ import { alleyRise, alleyScale } from './alley';
 import { cloakAlpha, flightTurn, gaitPose, tintFor } from './motion';
 import { carryLob, Pitch, type Release } from './pitch';
 import { Player } from './player';
-import { PERFORMERS } from './roles';
+import { performer } from './roles';
 import { approachDepth, approachFloor, approachLane } from './runway';
 import { type FaceCover, wearMask } from '../ward/fittings';
 
@@ -46,7 +46,7 @@ function bossRound(actor: ActorId, art: FuryArt, smog: boolean) {
   if (smog) return new Player('smog', art);
   if (actor === 'turkey') return new Player('broccoli', art);
   const ammo = bossAmmo(actor);
-  return PERFORMERS[ammo] ? new Player(ammo, art) : art.actor(ammo);
+  return performer(ammo) ? new Player(ammo, art) : art.actor(ammo);
 }
 
 function roleFor(s: FuryState, actor: ActorId, undead: boolean) {
@@ -74,7 +74,7 @@ function picture(e: Enemy, art: FuryArt, s: FuryState, undead: boolean) {
   )
     return new Player('broccoli', art);
   if (shootsHoops(s.stop, actor)) return new Player('hogball', art);
-  if (PERFORMERS[actor]) return new Player(actor, art);
+  if (performer(actor)) return new Player(actor, art);
   return new Sprite({ texture: art.actor(actor), anchor: 0.5 });
 }
 

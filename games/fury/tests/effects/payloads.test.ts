@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import test, { type TestContext } from 'node:test';
+import test, { before, type TestContext } from 'node:test';
+import { bookRoadshow } from '../../src/view/players/booking';
 import { placeEnemy } from '../../src/sim/combat/paths';
 import { actorDef } from '../../src/sim/content/roster';
 import { venueAt } from '../../src/sim/content/venues';
@@ -18,6 +19,8 @@ import { marchingSheep } from '../combat/entrants';
 import { stageWave, venueTick } from '../combat/venue-run';
 import { shoeTip } from '../rigs/shoe-tip';
 import { shaderCanvas } from '../support/shader-canvas';
+
+before(() => bookRoadshow());
 
 const PORTERS = [13, 17, 21, 26, 28, 32];
 const SPRINGS = [15, 18, 24, 25, 30, 34];

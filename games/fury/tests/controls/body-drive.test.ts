@@ -1,4 +1,5 @@
-import test from 'node:test';
+import test, { before } from 'node:test';
+import { bookRoadshow } from '../../src/view/players/booking';
 import assert from 'node:assert/strict';
 import { theatre } from '../support/theatre';
 import { marchingSheep } from '../combat/entrants';
@@ -10,6 +11,8 @@ import {
   flyToGlass,
   type Remains,
 } from '../../src/view/players/fall';
+
+before(() => bookRoadshow());
 
 void test('a real sheep and two fresh victims travel together down the bent phone lane and retire without occupying the next bank', async (t) => {
   const { s, art, stage, row, play } = await fenceSeats(t, 5);

@@ -1,4 +1,5 @@
-import test, { type TestContext } from 'node:test';
+import test, { before, type TestContext } from 'node:test';
+import { bookRoadshow } from '../../src/view/players/booking';
 import assert from 'node:assert/strict';
 import { marchingSheep } from '../combat/entrants';
 import { fenceSeats, standsLayout } from './stand-fixture';
@@ -13,6 +14,8 @@ import type { Enemy } from '../../src/sim/types/types';
 import { HOME_CASTS, WAKE_CASTS } from '../../src/sim/content/companies';
 import { GUESTS } from '../../src/sim/gear/tourists';
 import { BorrowedFace } from '../../src/view/arena/stands/borrowed-face';
+
+before(() => bookRoadshow());
 
 async function stage(t: TestContext, hits = 0) {
   const setup = await fenceSeats(t, hits);

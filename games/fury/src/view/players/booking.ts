@@ -1,6 +1,15 @@
 import { Texture, type Container } from 'pixi.js';
 import { LOAD_POLICY } from '../../../../../packages/assets/src/index';
-import { realmAt, type RealmId } from '../../sim/content/realms';
+import {
+  realmAt,
+  bossAt,
+  plusOneAt,
+  type RealmId,
+} from '../../sim/content/realms';
+import { venueAt } from '../../sim/content/venues';
+import type { ActorId } from '../../sim/content/roster';
+import type { PlayerPlan } from '../../rigs/players/repertory';
+import { PARTS } from './directory';
 import { railStrip, tracksideCast, tracksideFiles } from '../arena/supporters';
 import { actorPath, leavingPictures, stopArt } from './program';
 
@@ -69,4 +78,34 @@ export function tripPictures(
       : leavingPictures(route, stop - 1);
   for (const path of neighbor) keep.add(path);
   return keep;
+}
+
+type RoadCast = Readonly<Partial<Record<ActorId, PlayerPlan>>>;
+let players: RoadCast | undefined;
+
+/** Only the first Farm with a solo Combine is covered by the resident company. */
+export async function bookPlayers(route: readonly RealmId[], stop: number) {
+  if (
+    players ||
+    (stop === 0 &&
+      venueAt(route, stop).level === 1 &&
+      bossAt(route, stop).actor === 'baler' &&
+      !plusOneAt(route, stop))
+  )
+    return;
+  await bookRoadshow();
+}
+
+/** The studio and custom bills can call any member of the travelling cast. */
+export async function bookRoadshow() {
+  if (!players)
+    players = (await import('../../rigs/players/roadshow')).ROAD_SHOW;
+}
+
+/** Only actors with no cutout sheet can appear as a still. */
+export function roadRole(actor: ActorId) {
+  if (!PARTS.has(actor)) return undefined;
+  const plan = players?.[actor];
+  if (!plan) throw new Error('Unprepared puppet: ' + actor);
+  return plan;
 }

@@ -237,6 +237,7 @@ export class Mixer {
   private readonly master: MixGain;
   private readonly output: MixGain;
   private outputAllowed: boolean;
+  private retiredUntilS = 0;
   private readonly chain: readonly MixNode[];
   private readonly buses: Readonly<Record<Bus, MixGain>>;
   private readonly ducking: MixGain;
@@ -358,17 +359,25 @@ export class Mixer {
   allowOutput(allowed: boolean, rendering: boolean): void {
     if (allowed === this.outputAllowed) return;
     this.outputAllowed = allowed;
-    if (rendering && this.routed.size > 0 && !this.drained)
+    if (
+      rendering &&
+      this.routed.size > 0 &&
+      !this.drained &&
+      this.context.currentTime >= this.retiredUntilS
+    )
       this.glide(this.output.gain, allowed ? 1 : 0);
     else this.resetOutput();
   }
 
   /**
-   * After an involuntary stop the compressor still holds a block of loud
-   * samples. Ramp downstream of it, leaving the paused master fade alone.
+   * Ramp a held recording up downstream of the limiter. When the whole
+   * frozen mix was discarded, keep its buffered samples silent until the
+   * first new input can reach this point in the chain.
    */
-  recoverOutput(): void {
+  recoverOutput(voices: 'held' | 'retired' = 'held'): void {
     if (this.routed.size === 0 || this.drained) return;
+    if (voices === 'retired')
+      this.retiredUntilS = this.context.currentTime + this.latencyS;
     this.resetOutput();
   }
 
@@ -377,7 +386,10 @@ export class Mixer {
     const gain = this.output.gain;
     gain.cancelScheduledValues(now);
     gain.setValueAtTime(0, now);
-    if (this.outputAllowed) gain.linearRampToValueAtTime(1, now + RELEASE_S);
+    if (!this.outputAllowed) return;
+    const at = Math.max(now, this.retiredUntilS);
+    if (at > now) gain.setValueAtTime(0, at);
+    gain.linearRampToValueAtTime(1, at + RELEASE_S);
   }
 
   /** A delayed suspend timer may leave a completely silent graph running. */

@@ -76,7 +76,7 @@ export class AudioEngine<
    */
   readonly latency: Promise<Result<number, string>>;
   private readonly playback: Playback<Sound> | null;
-  private retiredWhileBlocked = false;
+  private wake: 'ready' | 'armed' | 'advanced' = 'ready';
 
   /** The engine over the context `o.createContext` makes; without one every call is silent. */
   constructor(o: EngineOptions<C, Group>) {
@@ -118,13 +118,21 @@ export class AudioEngine<
     // Arm the rise while the render clock is still frozen.
     this.device.on((state) => {
       if (state === 'closed') unwatch?.();
-      if (state === 'running') this.retiredWhileBlocked = false;
+      if (state === 'running') this.wake = 'ready';
       if (
         state === 'interrupted' ||
         (state === 'suspended' && context.state !== 'running')
       )
-        mixer.recoverOutput();
+        this.armWake();
     });
+  }
+
+  // currentTime can advance before resume() resolves. Rearming on the
+  // first silent tick would cut an output ramp already being rendered.
+  private armWake(): void {
+    if (this.wake !== 'ready') return;
+    this.wake = 'armed';
+    this.playback?.mixer.recoverOutput();
   }
 
   /** Plays an event cue's voice (planCue), once per key; a tap's answer, planned for a time already heard, starts now. */
@@ -193,9 +201,9 @@ export class AudioEngine<
     if (live) return live.ahead(plans);
     // A real pause has no ticks. Once play moves without its renderer,
     // frozen attacks cannot play back on a later activation.
-    if (this.retiredWhileBlocked || !this.blocked()) return;
-    this.retiredWhileBlocked = true;
-    this.playback?.mixer.recoverOutput();
+    if (this.wake === 'advanced' || !this.blocked()) return;
+    this.armWake();
+    this.wake = 'advanced';
     this.playback?.applier.stop('advance');
   }
 
@@ -235,7 +243,9 @@ export class AudioEngine<
 
   /** Stops every voice and the track (Again, quitting) and forgets every key. */
   stop(): void {
-    this.playback?.applier.stop(this.stopMode());
+    const mode = this.stopMode();
+    if (mode === 'silent') this.playback?.mixer.recoverOutput('retired');
+    this.playback?.applier.stop(mode);
   }
 
   private stopMode() {

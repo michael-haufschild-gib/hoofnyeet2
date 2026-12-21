@@ -170,6 +170,43 @@ void test('a blocked pause wake and deferred gesture cannot lift denied output o
   assert.deepEqual([output.gain.value, music.gain.value], [1, 0]);
 });
 
+void test('a renderer two blocks ahead of its resume receipt retires old hits without restarting the interrupted song’s output ramp', async (t) => {
+  const { context, audio, output, page } = await song(t, signal(true));
+  audio.ahead([voice('obsolete', 0.09)]);
+  context.interrupt('suspended');
+  await context.settle();
+  await audio.device.suspend();
+  const frozen = context.currentTime;
+  const rise = [
+    ['set', 0, 20000],
+    ['linear', 1, 25000],
+  ];
+  assert.deepEqual(changes(output), rise);
+  context.gesture(() => void audio.device.resume());
+  // Chromium advances currentTime before state and the resume promise.
+  const advanced = frozen + 256 / context.sampleRate;
+  const render = t.mock.getter(context, 'currentTime', () => advanced);
+  assert.equal(context.state, 'suspended');
+  assert.equal(audio.device.resumePending, true);
+  audio.ahead([]);
+  audio.ahead([]);
+  assert.deepEqual(
+    context.started.map((s) => s.stopAt),
+    [null, advanced],
+  );
+  assert.deepEqual(changes(output), rise);
+  render.mock.restore();
+  await context.settle();
+  assert.equal(audio.device.state, 'running');
+  page.frame(1100);
+  context.interrupt();
+  await context.settle();
+  assert.deepEqual(changes(output).slice(2), [
+    ['set', 0, 100000],
+    ['linear', 1, 105000],
+  ]);
+});
+
 void test('a release frozen partway through a pause cannot escape at wake while the output remains denied', async (t) => {
   const permission = signal(true);
   const { page, audio, context, output } = await song(t, permission);

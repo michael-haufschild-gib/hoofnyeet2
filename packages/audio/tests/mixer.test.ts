@@ -224,3 +224,38 @@ void test('a menu wake during the limiter tail holds the master until retiring v
   page.frame(1140);
   assert.equal(mixer.drained, false);
 });
+
+for (const frames of [296, 416]) {
+  void test(`retiring a frozen mix keeps its last ${frames} frames silent through a permission change before the 5 ms rise`, async () => {
+    const { mixer, context, page, buffers, applier } = await mixing();
+    mixer.latencyS = frames / context.sampleRate;
+    buffers.set('kick', new FakeAudioBuffer(1, 48000, 48000));
+    assert.equal(applier.play(voice('hit', 0)), 'started');
+    page.frame(1100);
+    context.interrupt('suspended');
+    const frozen = context.currentTime;
+    const master = nextGain(fake(mixer.input('sfx')));
+    const limiter = master.outputs[0]?.outputs[0];
+    if (!limiter) assert.fail('missing limiter');
+    const output = nextGain(limiter);
+    const events = () =>
+      output.gain.events.map(({ type, value, time }) => [
+        type,
+        value,
+        Math.round((time - frozen) * context.sampleRate),
+      ]);
+    mixer.recoverOutput();
+    applier.stop('silent');
+    mixer.recoverOutput('retired');
+    const rise = [
+      ['set', 0, 0],
+      ['set', 0, frames],
+      ['linear', 1, frames + 240],
+    ];
+    assert.deepEqual(events(), rise);
+    mixer.allowOutput(false, false);
+    assert.deepEqual(events(), [['set', 0, 0]]);
+    mixer.allowOutput(true, true);
+    assert.deepEqual(events(), rise);
+  });
+}

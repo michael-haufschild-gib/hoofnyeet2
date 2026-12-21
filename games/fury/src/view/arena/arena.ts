@@ -1,6 +1,7 @@
 import type { Container, Texture } from 'pixi.js';
 import { WorldAtmosphere } from '../fx/world-atmosphere';
 import type { RealmId } from '../../sim/content/realms';
+import type { Venue } from '../../sim/content/venues';
 import type { FuryArt } from '../art';
 import type { Layout } from '../stage';
 import { Crowd } from './crowd';
@@ -133,9 +134,11 @@ export class Arena {
     this.sky.prepare(this.host.renderer, id);
   }
 
-  /** Plants the leaving board `x` world units from the pony. */
-  depart(name: string, was: number, x: number) {
-    this.milepost.raise(name, was, x + this.scroll);
+  /** Only the first banquet sends a leg sprinting down the table on departure. */
+  depart(venue: Venue, was: number) {
+    // A turn can open the wing beyond the judges after the post is planted.
+    const road = venue.level === 8 ? 'duck' : 'stand';
+    this.milepost.raise(venue.title, was, 400 + this.scroll, road);
   }
 
   /** Has forensics tag the spot where somebody died, if they are free. */

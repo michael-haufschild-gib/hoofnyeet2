@@ -44,14 +44,13 @@ function tally(show: Show, s: FuryState) {
  * pony sets off the track rolls away underneath, board and all.
  */
 function leave(show: Show, s: FuryState) {
-  const { arena, stage } = show;
+  const { arena } = show;
   const done =
     s.phase === 'pick' ||
     (s.phase === 'clear' && s.time - s.since >= KNOCKOUT_TIME);
   if (done && !arena.milepost.up) {
-    const name = venueAt(s.route, s.stop).title;
     const was = s.tally.kills - s.checkpoint.tally.kills;
-    arena.depart(name, was, Math.min(230, stage.layout.span - 96));
+    arena.depart(venueAt(s.route, s.stop), was);
   }
   const flown = s.phase === 'travel' ? s.time - s.since : 0;
   arena.speed = Math.min(CRUISE, flown * THRUST);

@@ -1,9 +1,16 @@
 import { test, type Page } from '@playwright/test';
+import type { RenderHost } from '../../../../../packages/render/src/index';
+import type { FuryArt } from '../../../src/view/art';
+import { checkStaged, mediaRequests } from '../fury-probes';
 import { decodeSave } from '../../../../../packages/core/src/index';
 import { FURY_SAVE } from '../../../src/save/save';
 import { PHASE_TIME, STEP } from '../../../src/sim/tuning';
 import { recordFury, perfectBot } from '../../support/fury-bot';
 import {
+  continueFifth,
+  FIFTH_LEVEL,
+  prepare,
+  startRun,
   continueToTray,
   expect,
   furyState,
@@ -169,3 +176,117 @@ for (const [stop, actor, name] of [
     expect(new Set(attempts).size).toBe(3);
   });
 }
+
+// Reclaim the exact source Pixi can collect while the player studies the result.
+// Keep a second page live to distinguish a restoration from a second preparation.
+async function collectShoe(page: Page) {
+  const requests = mediaRequests(page);
+  const proof = await page.evaluateHandle(() => {
+    const art: FuryArt = Reflect.get(Object(window.__kiln), 'art');
+    const shoe = art.get('/arcade/cast/sacred-shoe.webp').source;
+    const coat = art.get('/arcade/cast/bonebroth.webp').source;
+    const original = shoe.resource;
+    const transfers = { shoe: 0, coat: 0 };
+    const initial = [shoe, coat].map((source) =>
+      Boolean(Reflect.get(source, 'residentBytes')),
+    );
+    const env = Reflect.get(Object(window.__kiln?.run), 'd');
+    const host: RenderHost = Reflect.get(env, 'render');
+    const { gl } = host.renderer;
+    const upload = gl.texImage2D.bind(gl);
+    Reflect.set(gl, 'texImage2D', (...args: unknown[]) => {
+      if (args.at(-1) === original) transfers.shoe++;
+      if (args.at(-1) === coat.resource) transfers.coat++;
+      Reflect.apply(upload, gl, args);
+    });
+    shoe.unload();
+    return () => ({ initial, transfers, same: shoe.resource === original });
+  });
+  return async () => {
+    const report = await proof.evaluate((read) => read());
+    await proof.dispose();
+    expect(report.initial).toEqual([true, true]);
+    expect(report.same).toBe(true);
+    expect(
+      [...requests].filter((path) => /sacred-shoe|bonebroth/.test(path)),
+    ).toEqual([]);
+    expect(report.transfers).toEqual({ shoe: 1, coat: 0 });
+  };
+}
+
+const desktop = test.extend({
+  viewport: { width: 1366, height: 768 },
+  hasTouch: false,
+  deviceScaleFactor: 1,
+});
+
+async function pickAndTravel(page: Page, endTick: number) {
+  await page.locator('button.fury-perk').first().click();
+  await runPlaying(page);
+  await seekTick(page, endTick + 12);
+  expect((await furyState(page)).phase).toBe('travel');
+}
+
+desktop(
+  'a desktop checkpoint stages equipped beans and frogs before the first discharge',
+  async ({ page }) => {
+    await prepare(page.context(), {
+      save: {
+        tutorialDone: true,
+        run: { ...FIFTH_LEVEL, perks: ['beans', 'frog'] },
+      },
+      boot: { hold: true },
+    });
+    await page.goto('/');
+    await startRun(page, 'Keep kicking');
+    expect((await furyState(page)).perks).toEqual(['beans', 'frog']);
+    await checkStaged(page, [
+      '/art/sprites/bean-propulsion-cloud.webp',
+      '/arcade/weather.webp',
+    ]);
+  },
+);
+
+desktop(
+  'the desktop crossing into level 15 stages the wheel and Buttercup reactions before the first draw',
+  async ({ page }) => {
+    const run = await continueToTray(page, 13);
+    await pickAndTravel(page, run.end);
+    await checkStaged(page, [
+      '/arcade/scenery/coffin-wheel.webp',
+      '/arcade/bandwagon.webp',
+      '/arcade/faces.webp',
+      '/arcade/reactions.webp',
+      '/art/sprites/wing-left.webp',
+      '/art/sprites/skeletal-hind-leg.webp',
+      '/art/sprites/crown.webp',
+      '/art/costumes/sausage-crown.webp',
+    ]);
+  },
+);
+
+desktop(
+  'Again after desktop texture collection stages the retained trophy once under the retry countdown offline',
+  async ({ page, context }) => {
+    await continueFifth(page);
+    await seekTick(page, 4500);
+    expect((await furyState(page)).phase).toBe('dead');
+    await context.setOffline(true);
+    const check = await collectShoe(page);
+    await page.getByRole('button', { name: /^Again/ }).click();
+    await runPlaying(page);
+    await seekTick(page, 2);
+    expect((await furyState(page)).stop).toBe(4);
+    await check();
+  },
+);
+
+desktop(
+  'a desktop perk pick after collection binds the trophy before leaving the farm without sending the same coat twice',
+  async ({ page }) => {
+    const run = await continueToTray(page, 0);
+    const check = await collectShoe(page);
+    await pickAndTravel(page, run.end);
+    await check();
+  },
+);

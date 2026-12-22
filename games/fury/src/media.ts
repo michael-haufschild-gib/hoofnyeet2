@@ -17,6 +17,15 @@ export function furyMediaPath(path: MediaPath): MediaPath {
   return isMediaPath(url) ? url : path;
 }
 
+/** Validate a loose art path before resolving the same revision as the DOM. */
+export function pictureUrl(path: string) {
+  if (!isMediaPath(path))
+    throw new Error(
+      `[AGENT FIX]: FuryArt.load(${path}) needs a public path from /, as /art/sprites/hay.webp.`,
+    );
+  return furyMediaPath(path);
+}
+
 // Match the weight ranges registered in the shell even on a partially offline launch.
 const RANGES = new Map([
   ['400', '400 500'],

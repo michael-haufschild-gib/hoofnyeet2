@@ -5,7 +5,7 @@ import {
   arenaPictures,
   prepareStuntPictures,
 } from './footwork/pictures';
-import { FURY_CATALOG, furyMediaPath, isMediaPath } from '../media';
+import { FURY_CATALOG, pictureUrl } from '../media';
 import type { PerkId } from '../sim/types/perk-ids';
 import { outfitPages } from '../content/outfit';
 import { Texture } from 'pixi.js';
@@ -65,14 +65,6 @@ function unavailable(failure: LoadFailure | undefined) {
   return new Error('Illustration unavailable. Try again.', { cause: failure });
 }
 
-function pictureUrl(path: string) {
-  if (!isMediaPath(path))
-    throw new Error(
-      `[AGENT FIX]: FuryArt.load(${path}) needs a public path from /, as /art/sprites/hay.webp.`,
-    );
-  return furyMediaPath(path);
-}
-
 /**
  * Textures for the brawl. Pictures load once and are then handed out
  * synchronously; anything not loaded yet draws as nothing rather than failing.
@@ -112,8 +104,16 @@ export class FuryArt {
       return;
     }
     this.track = desktopPictures(render);
-    for (const [path, texture] of this.loaded)
+    this.stageDesktop();
+  }
+
+  /** A pause, defeat or shop can outlast collection. Only renew pages still in the next fight. */
+  stageDesktop(next?: ReadonlySet<string>) {
+    if (!this.track || this.crops) return;
+    for (const [path, texture] of this.loaded) {
+      if (next && !next.has(path) && !this.claims.get(path)?.shared) continue;
       this.track(texture, pictureUrl(path), this.files);
+    }
   }
 
   /** Stop when the renderer declines an offer. The intro can retry that sheet. */
@@ -238,6 +238,7 @@ export class FuryArt {
     // A cold prop needs the crossing cast but must claim the title's files synchronously.
     const cast = group === 'demolition' ? 'travel' : group;
     const paths = stopArt(route, stop, cast, actors, seed, tutorial);
+    if (group === 'travel') this.stageDesktop(paths);
     const missing = [...paths].filter((path) => !this.loaded.has(path));
     if (missing.length === 0) return costume;
     const crops = actors && actorCrops(route, stop, actors);

@@ -266,6 +266,7 @@ export class FuryScene implements Presenter<Drawn> {
       this.kit.session.dispose();
       // Restart can interrupt a crossfade before it retires the outgoing cast.
       if (!s.demolition) this.kit.art.keepTrip(s.route, s.stop);
+      this.kit.art.stageDesktop();
     }
     this.stepped = 0;
     this.refresh();

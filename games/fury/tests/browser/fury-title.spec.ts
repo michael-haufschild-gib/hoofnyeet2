@@ -8,6 +8,7 @@ import {
   seekTick,
 } from './fury-fixtures';
 import { applied } from './fury-probes';
+import { mountStandardPad, sampleDrillPad } from './arena/controller';
 
 test('a fresh desktop game teaches every move before play and consumes no presses from the controls dialog', async ({
   page,
@@ -307,4 +308,39 @@ test('reduced motion opens the title on a still cel and the player can roll and 
   expect(await zoom()).toBe(at);
   expect(await stars()).toEqual(held);
   await expect(page.getByRole('region', { name: 'Arena' })).toHaveCount(0);
+});
+
+test('the title rests between complete bills and the first D-pad step wakes the film and focuses Start', async ({
+  page,
+  context,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await prepare(context, {});
+  await mountStandardPad(page);
+  await page.clock.install();
+  await page.goto('/');
+  const start = page.getByRole('button', { name: 'Start kicking' });
+  const camera = page.locator('.fury-film svg > g[transform]');
+  await expect(start).toBeVisible();
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  await sampleDrillPad(page);
+  // Step at the projector's hitch cap through all three tickets.
+  for (let i = 0; i < 116; i++) await page.clock.fastForward(200);
+  const home = 'translate(480 320) scale(1) translate(-480 -320)';
+  await expect(camera).toHaveAttribute('transform', home);
+  // The longest home framing in a running ticket lasts less than 2.1 seconds.
+  for (let i = 0; i < 3; i++) {
+    await page.clock.runFor(700);
+    await expect(camera).toHaveAttribute('transform', home);
+  }
+  await expect(
+    page.getByRole('button', { name: 'Pause cartoon' }),
+  ).toBeVisible();
+  await sampleDrillPad(page, 13);
+  await expect(start).toBeFocused();
+  await sampleDrillPad(page);
+  await expect(camera).not.toHaveAttribute('transform', home);
+  await sampleDrillPad(page, 0);
+  const first = page.getByRole('button', { name: 'From start', exact: true });
+  await expect(first).toBeFocused();
 });

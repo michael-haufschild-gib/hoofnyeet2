@@ -1,8 +1,14 @@
-import test from 'node:test';
+import test, { type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { attachAt, reflectCel } from '../../src/ui/matinee/pose';
 import { titleBilling } from '../../src/ui/matinee/billing';
-import { REEL, titleTake } from '../../src/ui/matinee/take';
+import {
+  FakeFrames,
+  FakeInput,
+  FakeLifecycle,
+} from '../../../../packages/testkit/src/index';
+import { TitleReel } from '../../src/ui/matinee/projector';
+import { REEL, titleTake, type CartoonCel } from '../../src/ui/matinee/take';
 
 void test('the hungry lamb clamps down immediately and the first kick sends its fleece onto Buttercup within two seconds', () => {
   const bite = titleTake(0.5);
@@ -197,4 +203,133 @@ void test('the stolen curls catch on the planted forehoof and rebound past the s
     assert.ok(last.x - 85 > 960 && last.y - 85 > 640);
     assert.equal(exposure(ticket, 158).moustache, null);
   }
+});
+
+function screening(t: TestContext) {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const frames = new FakeFrames();
+  const input = new FakeInput();
+  const life = new FakeLifecycle();
+  const screen = new EventTarget();
+  const reel = new TitleReel();
+  const seen: CartoonCel[] = [];
+  const play = () =>
+    reel.play(frames, (cel) => seen.push(cel), screen, input, life);
+  const stop = play();
+  t.after(stop);
+  function project(ms: number, hz = 60) {
+    const start = frames.now();
+    for (let i = 1; i <= (ms * hz) / 1000 && frames.listening; i++)
+      frames.frame(start + (i * 1000) / hz);
+  }
+  function wait(ms: number) {
+    frames.frame(frames.now() + ms);
+    t.mock.timers.tick(ms);
+  }
+  return { frames, life, input, screen, seen, play, stop, project, wait };
+}
+
+void test('the full hungry, barber and king bill rests on the next entrance, blinks and rolls one intact encore', (t) => {
+  const { frames, seen, project, wait } = screening(t);
+  project(22_510, 120);
+  assert.equal(seen.length, 540);
+  for (let i = 1; i <= 540; i++)
+    assert.deepEqual(seen[i - 1], titleTake(i / 24));
+  assert.equal(frames.listening, 0);
+  const home = titleTake(22.5);
+  wait(1600);
+  wait(42);
+  assert.equal(seen.at(-1)?.pony.lid, 1);
+  wait(83);
+  wait(42);
+  assert.equal(seen.at(-1)?.pony.glance, 1);
+  assert.deepEqual(seen.at(-1)?.camera, home.camera);
+  assert.deepEqual(seen.at(-1)?.lamb, home.lamb);
+  for (let ms = 1767; ms < 22_499; ms += 25) wait(Math.min(25, 22_499 - ms));
+  assert.equal(seen.length, 540 + 18);
+  assert.deepEqual(seen.at(-1), home);
+  assert.equal(frames.listening, 0);
+  wait(1);
+  assert.equal(frames.listening, 1);
+  const start = seen.length;
+  project(7520);
+  assert.equal(frames.listening, 0);
+  assert.equal(seen.length - start, 180);
+  for (let i = 1; i <= 180; i++)
+    assert.deepEqual(seen[start + i - 1], titleTake((540 + i) / 24));
+});
+
+void test('a late frame lands on the exact title boundary and focus, clicks and direct gestures wake it without consuming the action', (t) => {
+  const { frames, seen, input, screen, project } = screening(t);
+  let clicks = 0;
+  screen.addEventListener('click', (event) => {
+    assert.equal(event.defaultPrevented, false);
+    clicks++;
+  });
+  for (const wake of [
+    () => screen.dispatchEvent(new Event('focusin')),
+    () => screen.dispatchEvent(new Event('click', { cancelable: true })),
+    () => input.gesture('pointerdown'),
+    () => input.gesture('touchend'),
+    () => input.gesture('keydown'),
+  ]) {
+    project(22_400);
+    assert.equal(frames.listening, 1);
+    frames.frame(frames.now() + 200);
+    assert.equal(frames.listening, 0);
+    assert.equal(seen.at(-1)?.t, 0);
+    wake();
+    assert.equal(frames.listening, 1);
+  }
+  assert.equal(clicks, 1);
+  project(22_400);
+  input.gesture('keydown');
+  frames.frame(frames.now() + 200);
+  assert.equal(frames.listening, 1);
+  assert.ok((seen.at(-1)?.t ?? 0) > 0);
+});
+
+void test('a hidden title loses its wake, resets elapsed time on restore and ignores activity after cleanup', (t) => {
+  const { frames, life, input, screen, seen, project, wait, stop, play } =
+    screening(t);
+  project(22_520);
+  life.emit('pagehide');
+  wait(35_000);
+  input.gesture('keydown');
+  assert.equal(frames.listening, 0);
+  assert.equal(seen.length, 540);
+  life.emit('restored');
+  wait(50);
+  assert.deepEqual(seen.at(-1), titleTake(541 / 24));
+  life.emit('hidden');
+  wait(40_000);
+  life.emit('visible');
+  wait(50);
+  assert.deepEqual(seen.at(-1), titleTake(542 / 24));
+  stop();
+  input.gesture('pointerdown');
+  screen.dispatchEvent(new Event('focusin'));
+  life.emit('focus');
+  wait(60_000);
+  assert.equal(frames.listening, 0);
+  assert.equal(seen.length, 542);
+  t.after(play());
+  wait(50);
+  assert.deepEqual(seen.at(-1), titleTake(543 / 24));
+});
+
+void test('a held title advances across the third ticket on supplied frames alone and leaves no timer when dismissed', (t) => {
+  const { frames, seen, project, wait, stop } = screening(t);
+  frames.holding = true;
+  project(22_560);
+  assert.equal(frames.listening, 1);
+  assert.deepEqual(seen.at(-1), titleTake(541 / 24));
+  frames.holding = false;
+  project(7500);
+  assert.equal(frames.listening, 0);
+  assert.deepEqual(seen.at(-1), titleTake(720 / 24));
+  stop();
+  wait(30_000);
+  assert.equal(frames.listening, 0);
+  assert.equal(seen.length, 720);
 });

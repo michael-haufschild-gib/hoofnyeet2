@@ -537,6 +537,11 @@
           "value": 107,
           "wp": "Fury G893 · Give the late headliners room to fight back",
           "reason": "From level 101 reduce only the extra cover for varied POWER moves during a boss fight to a quarter. Keep the entire show, the guaranteed second, the wave bonus and ordinary SPECIAL intact."
+        },
+        {
+          "value": 108,
+          "wp": "Fury G941 · Give a planted hoof time for the third kick",
+          "reason": "From level 49 allow one recovery and buffer after opening a reinforced helmet. Keep earlier rebounds under earned cover, the short reply after a missed opposite swing or a turn, and incoming attacks from the other side."
         }
       ],
       "viewRules": [

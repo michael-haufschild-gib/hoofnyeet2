@@ -9,7 +9,6 @@ import {
 import type { FuryCues } from './audio/player';
 import type { CoatPainter } from './view/pony/coats';
 import { FuryLoads, type FurySupplies } from './loads';
-import { realmAt } from './sim/content/realms';
 import { acceptsTap } from './sim/combat/kick';
 import { rampage } from './sim/combat/slay';
 import type { FuryEvent, FuryState, Side } from './sim/types/types';
@@ -102,6 +101,8 @@ export class FurySession {
     this.show.banner.keyboard = kit.keyboard;
     this.show.pony.motion = kit.motion ?? 'full';
     this.show.cast.motion = this.show.pony.motion;
+    this.show.arena.crowd.motion = this.show.pony.motion;
+    this.show.arena.flyby.motion = this.show.pony.motion;
     this.show.gore.prepare(kit.physics);
     this.specials = new SpecialShow(this.stage, kit.art);
     this.footwork = new LiveFootwork(this.stage, kit.art, kit.audio);
@@ -191,7 +192,7 @@ export class FurySession {
     this.stage.scenery.show(venue, instant);
     this.harvest?.dispose();
     this.harvest = null;
-    show.arena.setRealm(realmAt(s.route, s.stop).id, venue.level);
+    show.arena.setRealm(venue, s.seed, s.stop);
     this.ward?.dispose();
     this.ward =
       venue.level === 16 ? new FeverWard(show.art, show.arena.sign) : null;

@@ -16,7 +16,7 @@ import { Omens } from './omens';
 import { Props } from './props';
 import { Radar } from './radar';
 import { Plague } from './rain';
-import { SafetySign } from './sign';
+import { SafetySign, safetyStop } from './sign';
 
 /** What a fan looks like after standing in the gore rain. */
 const RAINED_ON = 0xc81e2e;
@@ -120,20 +120,20 @@ export class Arena {
   }
 
   /** Rebuilds the arena for a world. Its pictures must already be loaded. */
-  setRealm(id: RealmId, level = 0) {
+  setRealm({ id, level }: Venue, seed: number, stop: number) {
     this.realm = id;
     this.scroll = 0;
     this.speed = 0;
     this.doom.venue = level;
     this.ground.setRealm(id, level);
-    this.crowd.setRealm(id);
+    this.crowd.setRealm(id, seed, stop);
     this.props.setRealm(id);
     this.litter.clear();
     this.evidence.clear();
-    this.flyby.clear();
+    this.flyby.book(id, level, seed, stop);
     this.plague.clear();
     this.rain.clear();
-    this.sign.reset();
+    this.sign.reset(safetyStop(seed, stop));
     this.milepost.clear();
     this.prepareSky(id);
   }

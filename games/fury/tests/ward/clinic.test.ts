@@ -19,7 +19,9 @@ async function clinic(t: TestContext) {
   await art.prepareStop(standardRoute(), 15);
   const stage = new Litter().view;
   const sign = new SafetySign();
+  sign.reset(false);
   const ward = new FeverWard(art, sign);
+  assert.equal(sign.view.visible, true);
   const pony = new PonyView(art);
   stage.addChild(pony.view, sign.view);
   const s = createFury({ seed: 11 });
@@ -85,7 +87,10 @@ void test('three kicks including a simultaneous pair land three severed feet and
   punt(1);
   draw(455);
   assert.equal(count(), 1);
+  sign.reset(false);
+  assert.equal(sign.view.visible, true);
   ward.dispose();
+  assert.equal(sign.view.visible, false);
   assert.equal(sign.view.getChildByLabel('covid ward'), null);
   assert.equal(sign.view.children.filter((part) => part.visible).length, 6);
 });

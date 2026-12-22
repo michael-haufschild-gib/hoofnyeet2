@@ -1,9 +1,27 @@
 import { Container, Graphics, Text } from 'pixi.js';
+import { nextRandom, stream } from '../../../../../packages/core/src/index';
 import { DISPLAY_FONT } from '../popups';
 import { ringLettering } from '../controls/print';
 import type { Layout } from '../stage';
 
 const INK = 0x1c0a14;
+
+function inspection(seed: number, stop: number) {
+  return nextRandom(stream(seed, 'safety-board', stop));
+}
+
+/** The lowest ticket in a seven-stop neighbourhood wins. A retry or a direct start needs no history. */
+export function safetyStop(seed: number, stop: number) {
+  const ticket = inspection(seed, stop);
+  for (let d = 1; d <= 3; d++) {
+    if (
+      inspection(seed, stop - d) <= ticket ||
+      inspection(seed, stop + d) < ticket
+    )
+      return false;
+  }
+  return true;
+}
 
 /** One centred line of lettering for a board behind the track. */
 export function boardLine(size: number, color: number, y: number) {
@@ -34,6 +52,7 @@ export class SafetySign {
   private readonly best = boardLine(13, INK, -199);
   private shown = -1;
   private record = 0;
+  private scheduled = true;
   private kills = -1;
   /** When somebody last died here, by the simulation's clock. */
   private last = 0;
@@ -69,13 +88,16 @@ export class SafetySign {
 
   /** Local regulations can replace the counter without moving the post. */
   notice(local: Container | null) {
+    this.view.visible = this.scheduled || !!local;
     for (const tile of this.view.children)
       if (tile !== this.post) tile.visible = !local;
     if (local) this.view.addChild(local);
   }
 
   /** Wipes the board for a new site. */
-  reset() {
+  reset(scheduled = true) {
+    this.scheduled = scheduled;
+    this.view.visible = scheduled || !this.count.visible;
     this.record = 0;
     this.shown = -1;
     this.kills = -1;
@@ -83,13 +105,14 @@ export class SafetySign {
 
   /** Tells the board how many have died so far in the run. */
   report(kills: number, time: number) {
-    if (kills === this.kills) return;
+    if (!this.scheduled || kills === this.kills) return;
     this.kills = kills;
     this.last = time;
   }
 
   /** Keep the post planted in the turf even when the HUD pushes the sign down. */
   update(time: number, scroll: number, layout: Layout) {
+    if (!this.view.visible) return;
     const { signTop, signScale } = layout.sky;
     const x = layout.board.left + 93 * signScale - scroll * layout.zoom;
     const ceiling = layout.roof > 0;

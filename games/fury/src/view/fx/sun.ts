@@ -18,10 +18,13 @@ const FRAGMENT = `
     float t = uSun.x;
     float r = length(p);
     float a = atan(p.y, p.x);
-    // Flames lick outwards from a boiling disc.
+    float ray = sin(a * 11.0 + t * 1.7);
+    // The noise field has no matching endpoints at ±π. Let the ray cross
+    // the join on its own while the surrounding flames keep boiling.
     float lick = fbm(vec2(a * 2.6 + sin(t) * 0.4, r * 3.4 - t * 2.6));
-    float corona = falloff(0.4, 0.98, r + (0.5 - lick) * 0.55);
-    float rays = pow(max(0.0, sin(a * 11.0 + t * 1.7)), 6.0) * falloff(0.45, 1.0, r);
+    float plume = mix(lick, 0.5 + 0.14 * ray, smoothstep(2.94, 3.14, abs(a)));
+    float corona = falloff(0.4, 0.98, r + (0.5 - plume) * 0.55);
+    float rays = pow(max(0.0, ray), 6.0) * falloff(0.45, 1.0, r);
     float disc = falloff(0.47, 0.5, r);
     // Beyond the soft rim the surface has zero weight. The flames still own alpha.
     float boil = 0.0;

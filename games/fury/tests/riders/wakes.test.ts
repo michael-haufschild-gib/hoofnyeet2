@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
+import { purge } from '../../src/sim/combat/blast';
 import { resolveTap } from '../../src/sim/combat/kick';
 import { drivePosition, stepMissiles } from '../../src/sim/combat/missiles';
 import { placeEnemy } from '../../src/sim/combat/paths';
 import { DRIVE_SPEED, STEP } from '../../src/sim/tuning';
+import type { FuryState, Side } from '../../src/sim/types/types';
 import { Litter } from '../../src/view/arena/litter';
 import { FuryArt } from '../../src/view/art';
 import { TIN_HAT } from '../../src/view/cast';
@@ -28,6 +30,104 @@ function ring(t: TestContext) {
   });
   return { layer, wakes };
 }
+
+function returnRun(t: TestContext, side: Side) {
+  const { layer, wakes } = ring(t);
+  const { s } = rollingStrike(49, side === 1 ? -1 : 1);
+  s.mods.rubber = true;
+  for (const d of [83, 85, 90, 142]) fixedThrower(s, side, d);
+  roll(s, wakes, 36);
+  wakes.update(s, s.time, 290);
+  return { s, wakes, iron: layer.getChildAt(0) };
+}
+
+function roll(s: FuryState, wakes: DriveWakes, ticks: number) {
+  const hits: number[] = [];
+  for (let i = 0; i < ticks; i++) {
+    s.events.length = 0;
+    s.time = ++s.step * STEP;
+    stepMissiles(s);
+    wakes.read(s, s.events);
+    for (const event of s.events)
+      if (event.type === 'bowled') hits.push(event.x);
+  }
+  return hits;
+}
+
+void test('the Rubber Bones shoe is full size across the lane before the first two throwers fold', (t) => {
+  for (const side of [-1, 1] as const) {
+    const { s, wakes, iron } = returnRun(t, side);
+    assert.equal(Math.sign(iron.x), -side);
+    assert.deepEqual(roll(s, wakes, 2), []);
+    for (const span of [290, 510]) {
+      wakes.update(s, s.time, span);
+      assert.equal(iron.x, side * 72.5);
+      assert.equal(iron.getChildAt(2).scale.x, 1);
+      const line = iron.getChildByLabel('Rubber snap');
+      if (!line || !line.visible) assert.fail('No skid across the ring');
+      const depth = laneDepth(span, 372);
+      const length = 300 * line.scale.x;
+      const x = iron.x - side * length * Math.cos(line.rotation);
+      const y = iron.y - length * Math.sin(line.rotation);
+      assert.ok(Math.abs(x + side * (372 - depth)) < 0.01);
+      assert.ok(Math.abs(y + 46 + laneRise(depth)) < 0.01);
+    }
+    assert.deepEqual(roll(s, wakes, 1), [side * 83, side * 85]);
+    wakes.update(s, s.time, 290);
+    assert.equal(iron.x, side * 85);
+    assert.equal(iron.scale.x, side);
+  }
+});
+
+void test('a missed approach draw still plants the returning iron on victim four through compression then clears it', (t) => {
+  for (const side of [-1, 1] as const) {
+    const { s, wakes, iron } = returnRun(t, side);
+    assert.deepEqual(
+      roll(s, wakes, 8),
+      [83, 85, 90, 142].map((d) => d * side),
+    );
+    assert.equal(s.missiles.length, 0);
+    wakes.update(s, s.time, 290);
+    assert.equal(iron.visible, true);
+    assert.equal(iron.x, side * 142);
+    assert.equal(iron.scale.x, side);
+    assert.equal(iron.getChildAt(2).scale.x, 1);
+    assert.equal(iron.getChildByLabel('Rubber snap')?.visible, true);
+    roll(s, wakes, 4);
+    wakes.update(s, s.time, 490);
+    assert.equal(iron.x, side * 142);
+    assert.equal(iron.visible, true);
+    roll(s, wakes, 3);
+    wakes.update(s, s.time, 490);
+    assert.equal(iron.visible, false);
+  }
+});
+
+void test('a purged rebound cannot reuse its first three hits to show a fourth', (t) => {
+  const { s, wakes, iron } = returnRun(t, 1);
+  assert.deepEqual(roll(s, wakes, 4), [83, 85, 90]);
+  wakes.update(s, s.time, 290);
+  assert.equal(iron.x, 97.5);
+  s.events.length = 0;
+  purge(s, 'perk');
+  wakes.read(s, s.events);
+  wakes.update(s, s.time, 290);
+  assert.equal(iron.visible, false);
+});
+
+void test('a spent drive that crosses an empty lane has no resting shoe, even at the wing', (t) => {
+  const { layer, wakes } = ring(t);
+  const { s } = rollingStrike(49, 1);
+  s.mods.rubber = true;
+  assert.deepEqual(roll(s, wakes, 72), []);
+  wakes.update(s, s.time, 290);
+  const iron = layer.getChildAt(0);
+  assert.equal(iron.getChildByLabel('Rubber snap')?.visible, false);
+  assert.equal(iron.visible, true);
+  assert.deepEqual(roll(s, wakes, 1), []);
+  wakes.update(s, s.time, 290);
+  assert.equal(iron.visible, false);
+});
 
 void test('a staggered helmet lifts and settles, then the second flying hat outlives the first by its actual launch delay', (t) => {
   const art = new FuryArt();

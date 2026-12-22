@@ -229,6 +229,7 @@ export class FurySession {
     if (s.duel) this.show.press.open(this.show, s);
     this.footwork.read(this.show.cast, s, events);
     this.stampede.read(this.show, s, events);
+    this.wakes.read(s, events);
     this.show.halftime.read(s, events);
     this.show.front.read(s, events);
     if (events.length) this.harvest?.read(this.show, s, events);

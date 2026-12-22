@@ -173,7 +173,8 @@ async function recover(frame, kind) {
 
 async function enterPortal(frame, kind) {
   if (kind === 'hold') await firstFrame(frame);
-  else if (kind !== 'restore' && kind !== 'fresh') await recover(frame, kind);
+  else if (['failed', 'future', 'stalled'].includes(kind))
+    await recover(frame, kind);
   await frame.waitForFunction(() => window.probe.events.includes('ready'));
 }
 
@@ -265,7 +266,8 @@ for (const engine of [chromium, firefox, webkit]) {
     await checkPolicy(browser);
     await exercise(browser, files, 'fresh');
     const career = await exercise(browser, files, 'hold');
-    await exercise(browser, files, 'restore', career);
+    const paused = await exercise(browser, files, 'evict', career);
+    await exercise(browser, files, 'restore', paused);
     for (const kind of ['failed', 'future', 'stalled'])
       await exercise(browser, files, kind);
   } finally {

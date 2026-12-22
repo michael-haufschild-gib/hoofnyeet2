@@ -15,12 +15,15 @@ type Snapshot = {
   writer: ProfileWriter;
 };
 
+/** The campaign envelope the portal can write. Verified against a real game save at build time. */
+export const PLAYABLES_CAMPAIGN_VERSION = 20;
+
 const progress = 'hoof-and-yeet:fury';
 const legacy = progress + ':v1';
 const keyboard = progress + ':keyboard';
 // Only the game interprets a record's contents or migrates it.
 const versions = new Map([
-  [progress, 20],
+  [progress, PLAYABLES_CAMPAIGN_VERSION],
   [legacy, 0],
   ['kiln:boot', 1],
   [keyboard, 2],
@@ -121,7 +124,7 @@ function unsaved(status: 'unavailable' | 'protected'): Snapshot {
 
 // A reload on the same SDK object fences off old callbacks. A dispatched
 // save must settle first, but an obsolete read need not hold up Retry.
-type Owner = { tail: Promise<void> };
+type Owner = { tail: Promise<void> | null };
 const owners = new WeakMap<Game, Owner>();
 type Status = Awaited<ReturnType<ProfileWriter['commit']>>['status'];
 
@@ -202,12 +205,22 @@ class CloudWriter implements ProfileWriter {
     return { revision, status };
   }
 
-  commit({ key, text, revision }: ProfileChange) {
-    const result = this.owner.tail.then(() =>
-      this.acknowledge({ key, text, revision }),
-    );
-    this.owner.tail = result.then(() => undefined);
-    return result;
+  // Claim the queue before calling the SDK. Its pause callback can be
+  // the final task on this page, so an idle writer must start inline.
+  async commit({ key, text, revision }: ProfileChange) {
+    const previous = this.owner.tail;
+    let release: (() => void) | undefined;
+    const tail = new Promise<void>((finish) => {
+      release = finish;
+    });
+    this.owner.tail = tail;
+    try {
+      if (previous) await previous;
+      return await this.acknowledge({ key, text, revision });
+    } finally {
+      if (this.owner.tail === tail) this.owner.tail = null;
+      release?.();
+    }
   }
 }
 
@@ -216,9 +229,10 @@ class CloudWriter implements ProfileWriter {
  * or explicitly unsaved play. That snapshot can never write back to YouTube.
  */
 export async function readPlayablesCloud(game: Game): Promise<Snapshot> {
-  const owner = { tail: owners.get(game)?.tail ?? Promise.resolve() };
+  const owner: Owner = { tail: owners.get(game)?.tail ?? null };
   owners.set(game, owner);
   await owner.tail;
+  owner.tail = null;
   if (owner !== owners.get(game)) return unsaved('unavailable');
   let payload: string;
   try {

@@ -196,6 +196,17 @@ function showGame(events) {
   );
 }
 
+// An eviction may end the page when the pause callback returns.
+async function saveData(state, payload) {
+  if (state.suspended || document.body.inert) {
+    if (!state.finalWrite || new TextEncoder().encode(payload).length > 65536)
+      state.forbidden.push('write under pause');
+    state.finalWrite = false;
+  }
+  state.saved = payload;
+  state.events.push('write');
+}
+
 function cloud(state, kind, wait) {
   const { forbidden, events } = state;
   let fail = kind === 'failed';
@@ -224,11 +235,7 @@ function cloud(state, kind, wait) {
       }
       return state.saved;
     },
-    async saveData(payload) {
-      if (document.body.inert) forbidden.push('write under pause');
-      state.saved = payload;
-      events.push('write');
-    },
+    saveData: (payload) => saveData(state, payload),
   };
 }
 
@@ -240,6 +247,7 @@ function setup(kind, previous, matches) {
     forbidden: [],
     draws: 0,
     suspended: false,
+    finalWrite: false,
     interrupt: kind === 'failed',
     download: { open: 0, interrupted: 0 },
   };
@@ -285,8 +293,13 @@ function setup(kind, previous, matches) {
       return state.draws;
     },
     pause: () => {
+      state.finalWrite = !state.suspended && events.includes('ready');
       state.suspended = true;
-      hooks.get('pause')();
+      try {
+        hooks.get('pause')();
+      } finally {
+        state.finalWrite = false;
+      }
     },
     resume: () => {
       state.suspended = false;
@@ -322,6 +335,7 @@ export function testPortal(kind, previous, matches) {
     storage,
     showFrame,
     showGame,
+    saveData,
     cloud,
     setup,
   ];

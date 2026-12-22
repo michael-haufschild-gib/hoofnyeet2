@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ProfileMirror } from '@kiln/platform';
-import { readPlayablesCloud } from '../src/playables/cloud.ts';
+import {
+  PLAYABLES_CAMPAIGN_VERSION as current,
+  readPlayablesCloud,
+} from '../src/playables/cloud.ts';
 
 const campaign = 'hoof-and-yeet:fury';
 const legacy = campaign + ':v1';
@@ -17,7 +20,7 @@ function record(key, revision, version, data) {
   return { key, revision, text: JSON.stringify({ version, data }) };
 }
 
-const progress = record(campaign, 1, 20, { best: 500 });
+const progress = record(campaign, 1, current, { best: 500 });
 const started = record(boot, 2, 1, { clean: false, token: null, crashes: 0 });
 const binding = record(keys, 3, 2, { mouse: { L: 0, R: 2, S: 1, P: 'wheel' } });
 const packet = (records) => JSON.stringify({ version: 1, records });
@@ -100,8 +103,8 @@ void test('unknown, truncated, duplicate, protected and future cloud data surviv
     first({ ...progress, text: '{' }),
     first({ ...progress, text: null }),
     first({ ...progress, blocked: true }),
-    first(record(campaign, 0, 21, {})),
-    first(record(campaign, 0, 20, [])),
+    first(record(campaign, 0, current + 1, {})),
+    first(record(campaign, 0, current, [])),
     packet([progress, empty[1], record(boot, 2, 2, {}), binding]),
     packet([progress, empty[1], started, record(keys, 3, 3, {})]),
   ]) {
@@ -146,7 +149,7 @@ void test('a delayed save keeps the mirror writing and coalesced key revisions s
   const game = service();
   const { entered, finish } = holdSave(game);
   const profile = mirror(await readPlayablesCloud(game));
-  const latest = record(campaign, 3, 20, { best: 950 });
+  const latest = record(campaign, 3, current, { best: 950 });
   assert.equal(profile.set(campaign, progress.text), 'ok');
   await entered.promise;
   const waiting = profile.drain();
@@ -254,11 +257,11 @@ void test('cloud writes reject conflicting, stale and illegal records and acknow
     { ...progress, text: null },
     { ...progress, key: legacy },
     { ...started, text: null },
-    record(campaign, 4, 19, {}),
-    record(campaign, 4, 21, {}),
+    record(campaign, 4, current - 1, {}),
+    record(campaign, 4, current + 1, {}),
     record(keys, 4, 1, {}),
     record(boot, 4, 2, {}),
-    { ...progress, text: '{"version":20,"data":{"value":"\uD800"}}' },
+    { ...progress, text: `{"version":${current},"data":{"value":"\uD800"}}` },
   ])
     assert.equal((await writer.commit(job)).status, 'blocked');
   assert.equal((await writer.commit(binding)).status, 'ok');
@@ -268,7 +271,7 @@ void test('cloud writes reject conflicting, stale and illegal records and acknow
 void test('the complete wire envelope must stay below three MiB in UTF-16 and UTF-8', async () => {
   const game = service();
   const { writer } = await readPlayablesCloud(game);
-  const padded = (value) => record(campaign, 1, 20, { value });
+  const padded = (value) => record(campaign, 1, current, { value });
   const wire = (row) => packet([row, ...empty.slice(1)]);
   const limit = 3 * 1024 * 1024;
   const room = limit / 2 - wire(padded('')).length;

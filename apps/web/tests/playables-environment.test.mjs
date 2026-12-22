@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { setImmediate as idle } from 'node:timers/promises';
+import { ProfileMirror } from '@kiln/platform';
+import {
+  PLAYABLES_CAMPAIGN_VERSION as current,
+  readPlayablesCloud,
+} from '../src/playables/cloud.ts';
 import { connectPlayables } from '../src/playables/environment.ts';
 
 function portal(paused = false) {
@@ -99,6 +104,79 @@ void test('cloud completion during an interruption cannot advance the title or s
   await assert.rejects(Promise.race([read, idle()]), /Player closed/);
   await assert.rejects(next, /Player closed/);
   assert.deepEqual(p.calls, ['frame', 'read']);
+});
+
+async function profileAtPause(t) {
+  const p = portal();
+  const app = connectPlayables(p.sdk);
+  t.after(app.close);
+  const key = 'hoof-and-yeet:fury';
+  const keys = key + ':keyboard';
+  p.sdk.game.loadData = async () => '';
+  const { writer, records } = await readPlayablesCloud(app.cloud);
+  const profile = new ProfileMirror(writer, records, {
+    writable: [key, keys, 'kiln:boot'],
+    readOnly: [key + ':v1'],
+  });
+  const text = JSON.stringify({
+    version: current,
+    data: { elapsed: 430 },
+  });
+  app.lifecycle.on((phase) => {
+    if (phase === 'hidden') profile.set(key, text);
+  });
+  return { app, p, key, text, profile };
+}
+
+void test('the YouTube pause callback offers elapsed time to the SDK before an exit without resume', async (t) => {
+  const { p, key, text, profile, app } = await profileAtPause(t);
+  p.pause();
+  assert.equal(p.calls.length, 2);
+  assert.deepEqual(
+    JSON.parse(p.calls[1]).records.find((row) => row.key === key),
+    { key, text, revision: 1 },
+  );
+  assert.equal(profile.status(), 'writing');
+  app.close();
+  assert.equal(await profile.drain(), false);
+  assert.equal(p.calls.length, 2);
+});
+
+void test('an interrupted checkpoint acknowledges only on resume and serializes the next setting behind it', async (t) => {
+  const { p, profile } = await profileAtPause(t);
+  p.pause();
+  profile.set(
+    'kiln:boot',
+    JSON.stringify({ version: 1, data: { clean: true } }),
+  );
+  await idle();
+  assert.deepEqual([p.calls.length, profile.status()], [2, 'writing']);
+  p.resume();
+  assert.equal(await profile.drain(), true);
+  assert.equal(p.calls.length, 3);
+  assert.deepEqual(
+    JSON.parse(p.calls[2]).records.map((row) => row.revision),
+    [1, 0, 2, 0],
+  );
+});
+
+void test('the YouTube pause callback holds a payload over 64 KiB in UTF-8 until resume', async (t) => {
+  const p = portal();
+  const app = connectPlayables(p.sdk);
+  t.after(app.close);
+  const text = 'ä'.repeat(32769);
+  const accepted = Promise.withResolvers();
+  await app.cloud.loadData();
+  app.lifecycle.on((event) => {
+    if (event === 'hidden') accepted.resolve(app.cloud.saveData(text));
+  });
+  p.pause();
+  await idle();
+  assert.deepEqual(p.calls, ['frame', 'read']);
+  p.resume();
+  await accepted.promise;
+  assert.equal(p.calls.length, 3);
+  assert.equal(p.calls[2].length, text.length);
 });
 
 void test('the SDK gate keeps audio silent until permitted and rechecks a missed mute on resume without changing preferences', () => {

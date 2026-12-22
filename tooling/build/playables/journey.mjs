@@ -197,14 +197,72 @@ async function campaign(frame) {
   });
 }
 
-async function restored(frame) {
+function timingOf(payload) {
+  const row = JSON.parse(payload).records.find(
+    (item) => item.key === 'hoof-and-yeet:fury',
+  );
+  const { run } = JSON.parse(row.text).data;
+  assert.equal(run.stop, 15);
+  return {
+    revision: row.revision,
+    run: run.clock.runTicks,
+    level: run.clock.levelTicks,
+  };
+}
+
+async function pauseCheckpoint(frame, page) {
+  const draws = await frame.evaluate(() => window.probe.draws);
+  await page.keyboard.press('KeyD');
+  await frame.waitForFunction((n) => window.probe.draws > n + 180, draws);
+  const pause = await frame.evaluate(() => {
+    const p = window.probe;
+    const before = p.saved;
+    const writes = p.events.length;
+    p.pause();
+    return {
+      before,
+      saved: p.saved,
+      changes: p.events.slice(writes),
+      draws: p.draws,
+    };
+  });
+  assert.deepEqual(pause.changes, ['write']);
+  assert.ok(Buffer.byteLength(pause.saved) <= 65536);
+  const from = timingOf(pause.before);
+  const to = timingOf(pause.saved);
+  assert.ok(to.revision > from.revision);
+  assert.ok(to.run > from.run && to.level > from.level);
+  assert.equal(to.run - from.run, to.level - from.level);
+  const held = await frame.evaluate(async () => {
+    await new Promise((done) =>
+      requestAnimationFrame(() => requestAnimationFrame(done)),
+    );
+    return {
+      held: document.body.inert,
+      draws: window.probe.draws,
+      saved: window.probe.saved,
+    };
+  });
+  assert.deepEqual(held, {
+    held: true,
+    draws: pause.draws,
+    saved: pause.saved,
+  });
+}
+
+async function restored(frame, page, kind) {
   const entry = frame.getByRole('button', { name: /Keep kicking.*level 16/i });
   await expect(entry).toBeVisible({ timeout });
   await expect(button(frame, 'Sound off')).toBeVisible();
   await entry.tap();
   await expect(button(frame, 'Pause')).toBeVisible({ timeout });
+  await pauseCheckpoint(frame, page);
+  if (kind === 'evict') return;
+  await frame.evaluate(() => window.probe.resume());
+  const back = button(frame, 'Back to the violence');
+  await back.tap();
   await button(frame, 'Pause').tap();
-  await expect(button(frame, 'Back to the violence')).toBeVisible();
+  await expect(back).toBeVisible();
 }
 
 /** Exercise only player controls inside the served, production ZIP. */
@@ -215,6 +273,7 @@ export async function playPortal(kind, page, frame) {
     await interruptMenu(page, frame);
     await fight(frame, page);
     await campaign(frame);
-  } else if (kind === 'restore') await restored(frame);
+  } else if (kind === 'restore' || kind === 'evict')
+    await restored(frame, page, kind);
   else if (kind === 'failed') await watchTouch(frame, page);
 }

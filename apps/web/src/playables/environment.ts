@@ -36,8 +36,11 @@ function whenVisible(
     if (closed()) throw new Error('Player closed');
     return new Promise<void>((wake) => waiting.add(wake));
   }
-  return async function active<T>(request: () => T | Promise<T>): Promise<T> {
-    while (blocked()) await resume();
+  return async function active<T>(
+    request: () => T | Promise<T>,
+    finalSave = false,
+  ): Promise<T> {
+    if (!finalSave) while (blocked()) await resume();
     try {
       return await request();
     } finally {
@@ -171,7 +174,20 @@ export function connectPlayables(sdk: PlayablesSdk) {
     scope.onDispose(stage.close);
     scope.onDispose(() => audio.receive(false));
     scope.onDispose(lifecycle.on(audio.sync));
-    scope.onDispose(system.onPause(() => stage.show('hidden')));
+    // YouTube may evict the player as soon as onPause returns. Only
+    // the host's synchronous checkpoint gets that last save window.
+    let saving = false;
+    scope.onDispose(
+      system.onPause(() => {
+        if (lifecycle.visibility === 'hidden' || scope.disposed) return;
+        saving = true;
+        try {
+          stage.show('hidden');
+        } finally {
+          saving = false;
+        }
+      }),
+    );
     scope.onDispose(
       system.onResume(() => {
         audio.read();
@@ -184,12 +200,18 @@ export function connectPlayables(sdk: PlayablesSdk) {
     report.mount();
     return {
       lifecycle,
-      active,
+      active: <T>(request: () => T | Promise<T>) => active(request),
       sound: audio.sound,
       interactive: report.interactive,
       cloud: {
         loadData: () => active(() => loadProfile(game, lifecycle, scope)),
-        saveData: (text: string) => active(() => game.saveData(text)),
+        saveData: (text: string) =>
+          active(
+            () => game.saveData(text),
+            saving &&
+              !scope.disposed &&
+              new TextEncoder().encode(text).byteLength <= 64 * 1024,
+          ),
       },
       close: () => scope.dispose(),
     };

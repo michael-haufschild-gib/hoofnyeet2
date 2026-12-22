@@ -80,6 +80,7 @@ class PixiHost<Id extends string, G extends string> implements RenderHost<
     this.trackPicture = this.bank.trackPicture;
     this.life = new Lifeline({
       now: o.now,
+      lifecycle: o.lifecycle,
       restore: (alive) => this.restoreAll(alive),
       recreate: (alive) => this.recreate(alive),
       emit: (event) => this.emit(event),
@@ -362,10 +363,7 @@ class PixiHost<Id extends string, G extends string> implements RenderHost<
     );
     if (next === 'unsupported')
       throw new Error('the new canvas got no WebGL2 context');
-    if (!alive()) {
-      retire(next);
-      return;
-    }
+    if (!alive()) return retire(next);
     this.gpu = next;
     this.container.appendChild(next.canvas);
     this.attach(next.canvas);

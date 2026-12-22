@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { type TestContext } from 'node:test';
 import { Sprite, Texture, TexturePool } from 'pixi.js';
+import { FakeLifecycle } from '../../testkit/src/index.ts';
 import { definePass } from '../src/index.ts';
 import { pooledBytes } from '../src/meter.ts';
 import {
@@ -216,4 +217,122 @@ void test('a phone losing context inside an upload closes its picture and starts
     [first.media.bitmaps.length, next.media.bitmaps.length],
     [3, 2],
   );
+});
+
+async function openTitle(t: TestContext, lifecycle: FakeLifecycle) {
+  const rig = await openHost({ lifecycle, cpuCopy: 'encoded' });
+  t.after(() => rig.host.dispose());
+  await rig.host.uploads.group('title', { loader: true });
+  return rig;
+}
+
+void test('a phone lost and restored while hidden rebuilds once on the first visible task', async (t) => {
+  const lifecycle = new FakeLifecycle();
+  lifecycle.emit('pagehide');
+  const rig = await openTitle(t, lifecycle);
+  const { host, pictures, events } = rig;
+  mockTimers(t);
+  const gl = rig.gl();
+  gl.lose();
+  rig.at(4);
+  await advance(t, 4000);
+  assert.deepEqual([events, host.failure], [['lost'], null]);
+  gl.restore();
+  rig.at(8);
+  await advance(t, 4000);
+  assert.deepEqual([host.state, pictures.redecoded], ['lost', []]);
+  lifecycle.emit('visible');
+  await flush();
+  assert.equal(host.state, 'lost');
+  await advance(t);
+  assert.deepEqual(events, ['lost', 'restored']);
+  assert.deepEqual(pictures.redecoded, ['faces']);
+  assert.equal(host.canvas, gl.canvas);
+});
+
+void test('a hidden page and a second loss preserve the 1750 ms left on a visible deadline', async (t) => {
+  const lifecycle = new FakeLifecycle();
+  const rig = await openHost({ lifecycle });
+  const { host, events } = rig;
+  t.after(() => host.dispose());
+  mockTimers(t);
+  const gl = rig.gl();
+  gl.lose();
+  await advance(t, 1250);
+  rig.at(1.25);
+  gl.restore();
+  lifecycle.emit('hidden');
+  await advance(t, 6000);
+  rig.at(7.25);
+  lifecycle.emit('pagehide');
+  assert.deepEqual([host.state, events], ['lost', ['lost']]);
+  gl.lose();
+  lifecycle.emit('restored');
+  lifecycle.emit('focus');
+  await advance(t, 1749);
+  assert.equal(host.state, 'lost');
+  rig.at(9);
+  await advance(t, 1);
+  assert.deepEqual(events, ['lost', 'recreated']);
+  assert.match(host.failure ?? '', /within 3 s/);
+});
+
+void test('an upload rejected in the background waits for a fresh canvas and costs no visible failure', async (t) => {
+  const lifecycle = new FakeLifecycle();
+  const rig = await openTitle(t, lifecycle);
+  const { host, pictures, events } = rig;
+  pictures.hold = true;
+  mockTimers(t);
+  const gl = rig.gl();
+  await outage(t, rig);
+  assert.equal(host.state, 'restoring');
+  rig.at(0.001);
+  lifecycle.emit('hidden');
+  gl.afterUpload = () => {
+    throw new Error('upload refused while hidden');
+  };
+  pictures.release();
+  await flush();
+  assert.equal(host.canvas, gl.canvas);
+  rig.at(4.001);
+  await advance(t, 4000);
+  assert.deepEqual([events, host.failure], [['lost'], null]);
+  lifecycle.emit('visible');
+  await advance(t);
+  assert.deepEqual(events, ['lost', 'recreated']);
+  assert.equal(host.failure, null);
+  assert.notEqual(host.canvas, gl.canvas);
+  for (const state of ['ready', 'failed']) {
+    rig.gl().lose();
+    await advance(t, 3000);
+    assert.equal(host.state, state);
+  }
+});
+
+void test('disposing with a deferred restore removes the lifecycle observer and cancels the draw', async (t) => {
+  const lifecycle = new FakeLifecycle();
+  const on = lifecycle.on.bind(lifecycle);
+  let watchers = 0;
+  lifecycle.on = (fn) => {
+    watchers += 1;
+    const stop = on(fn);
+    return () => {
+      watchers -= 1;
+      stop();
+    };
+  };
+  const rig = await openHost({ lifecycle });
+  const { host, events } = rig;
+  t.after(() => host.dispose());
+  mockTimers(t);
+  rig.gl().lose();
+  lifecycle.emit('hidden');
+  rig.gl().restore();
+  assert.equal(watchers, 1);
+  lifecycle.emit('visible');
+  host.dispose();
+  assert.equal(watchers, 0);
+  lifecycle.emit('restored');
+  await advance(t, 6000);
+  assert.deepEqual([events, host.state], [['lost'], 'disposed']);
 });

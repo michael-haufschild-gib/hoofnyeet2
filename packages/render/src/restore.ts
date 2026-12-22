@@ -5,11 +5,13 @@
  * failed after RESTORE_POLICY.failures failures in RESTORE_POLICY.windowS.
  */
 
+import type { LifecyclePort } from '@kiln/core';
+
 /** The limits of a restore, in seconds and counts. */
 export const RESTORE_POLICY = Object.freeze({
   /**
-   * Seconds from a loss until the host must draw again: a restore or
-   * recreate still unfinished then counts as a failure, which recreates.
+   * Visible seconds to draw again after loss or when recreating.
+   * A restore or recreate still unfinished then counts as a failure.
    */
   deadlineS: 3,
   /**
@@ -71,6 +73,8 @@ export type GpuState =
 
 /** What the host does at each step of a recovery. */
 export interface LifeSteps {
+  /** While hidden, keep the time remaining and defer new GPU work. */
+  readonly lifecycle?: LifecyclePort;
   /** The host's clock, seconds. */
   now(): number;
   /**
@@ -105,6 +109,11 @@ export class Lifeline {
   private current: GpuState = 'ready';
   private generation = 0;
   private timer: ReturnType<typeof setTimeout> | null = null;
+  private remainingMs = RESTORE_POLICY.deadlineS * 1000;
+  private startedMs = 0;
+  private unwatch?: () => void;
+  private queued: 'restore' | 'recreate' | null = null;
+  private task: ReturnType<typeof setTimeout> | null = null;
   private failures: number[] = [];
   private waiters: Waiter[] = [];
   private why: string | null = null;
@@ -139,16 +148,18 @@ export class Lifeline {
     if (this.current === 'failed' || this.current === 'disposed') return;
     const wasReady = this.current === 'ready';
     this.current = 'lost';
+    this.cancelTask();
+    this.queued = null;
     this.generation += 1;
     this.arm();
     if (wasReady) this.steps.emit('lost');
   }
 
-  /** The canvas fired webglcontextrestored; the restore starts one macrotask later. */
+  /** Start one macrotask after webglcontextrestored or after visibility returns. */
   restored(): void {
     if (this.current !== 'lost') return;
-    const generation = this.generation;
-    setTimeout(() => this.begin(generation), 0);
+    this.queued = 'restore';
+    this.arm();
   }
 
   /** Stops every timer and rejects every waiter. */
@@ -159,11 +170,12 @@ export class Lifeline {
     this.flush(this.ended());
   }
 
-  private begin(generation: number): void {
-    if (generation !== this.generation || this.current !== 'lost') return;
-    this.current = 'restoring';
-    this.steps.restore(this.alive(generation)).then(
-      () => this.settle(generation, 'restored'),
+  private begin(action: 'restore' | 'recreate'): void {
+    const generation = this.generation;
+    this.current = action === 'restore' ? 'restoring' : 'recreating';
+    const event = action === 'restore' ? 'restored' : 'recreated';
+    this.steps[action](this.alive(generation)).then(
+      () => this.settle(generation, event),
       (cause: unknown) => this.recover(generation, cause),
     );
   }
@@ -179,6 +191,13 @@ export class Lifeline {
   private recover(generation: number, cause: unknown): void {
     if (generation !== this.generation) return;
     this.generation += 1;
+    if (this.steps.lifecycle?.visibility === 'hidden') {
+      // An in-flight rebuild may have replaced only part of the GPU state.
+      // Try a fresh canvas on return with the same visible time remaining.
+      this.current = 'recreating';
+      this.queued = 'recreate';
+      return;
+    }
     this.disarm();
     this.why = describe(cause);
     const now = this.steps.now();
@@ -192,22 +211,40 @@ export class Lifeline {
       this.steps.emit('failed');
       return;
     }
-    this.current = 'recreating';
-    const next = this.generation;
     this.arm();
-    this.steps.recreate(this.alive(next)).then(
-      () => this.settle(next, 'recreated'),
-      (error: unknown) => this.recover(next, error),
-    );
+    this.begin('recreate');
   }
 
   private alive(generation: number): () => boolean {
     return () => generation === this.generation;
   }
 
-  /** Starts the deadline of the recovery under way, unless one runs. */
+  /** Repeated losses and lifecycle notifications share one visible deadline. */
   private arm(): void {
-    if (this.timer !== null) return;
+    const { lifecycle } = this.steps;
+    this.unwatch ??= lifecycle?.on(() => this.arm());
+    if (lifecycle?.visibility === 'hidden') {
+      if (this.timer !== null) {
+        const elapsed = this.steps.now() * 1000 - this.startedMs;
+        this.remainingMs = Math.max(0, this.remainingMs - elapsed);
+      }
+      this.stopTimers();
+      return;
+    }
+    if (this.timer === null) this.deadline();
+    const action = this.queued;
+    if (action === null || this.task !== null) return;
+    const generation = this.generation;
+    this.task = setTimeout(() => {
+      if (generation !== this.generation) return;
+      this.task = null;
+      this.queued = null;
+      this.begin(action);
+    }, 0);
+  }
+
+  private deadline(): void {
+    this.startedMs = this.steps.now() * 1000;
     this.timer = setTimeout(() => {
       this.timer = null;
       this.recover(
@@ -216,13 +253,26 @@ export class Lifeline {
           `the GPU did not draw again within ${RESTORE_POLICY.deadlineS} s of the loss`,
         ),
       );
-    }, RESTORE_POLICY.deadlineS * 1000);
+    }, this.remainingMs);
+  }
+
+  private cancelTask(): void {
+    if (this.task !== null) clearTimeout(this.task);
+    this.task = null;
+  }
+
+  private stopTimers(): void {
+    this.cancelTask();
+    if (this.timer !== null) clearTimeout(this.timer);
+    this.timer = null;
   }
 
   private disarm(): void {
-    if (this.timer === null) return;
-    clearTimeout(this.timer);
-    this.timer = null;
+    this.stopTimers();
+    this.queued = null;
+    this.unwatch?.();
+    this.unwatch = undefined;
+    this.remainingMs = RESTORE_POLICY.deadlineS * 1000;
   }
 
   /** Resolves every waiter, or rejects them all with `error`. */

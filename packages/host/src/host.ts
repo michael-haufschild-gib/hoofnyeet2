@@ -304,6 +304,7 @@ export function prepareHost(
           thermal: p.thermal,
           powerSaving: p.powerSaving,
           now: () => p.frames.now() / 1000,
+          lifecycle: p.lifecycle,
           cpuCopy: p.deviceClass === 'mobile' ? 'encoded' : 'bitmap',
           catalog: o.catalog,
           pictures: loader,

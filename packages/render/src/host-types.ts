@@ -6,6 +6,7 @@
 import type { AssetLoader, Catalog, MediaPath } from '@kiln/assets';
 import type {
   BudgetPlan,
+  LifecyclePort,
   MemoryBudget,
   Signal,
   ThermalState,
@@ -39,6 +40,8 @@ export interface RenderHostOptions<Id extends string, G extends string> {
    * times, and (times 1000) the ms govern() and loaded() are given.
    */
   readonly now: () => number;
+  /** Pause recovery deadlines while the platform is hidden. Omit for an always visible renderer. */
+  readonly lifecycle?: LifecyclePort;
   /** 'bitmap' on desktop, 'encoded' on phones. */
   readonly cpuCopy: CpuCopy;
   /** The game's catalog: picture sizes and load groups. */

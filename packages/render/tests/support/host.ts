@@ -10,6 +10,7 @@ import {
   type BudgetCaps,
   createBudget,
   DEVICE_BUDGETS,
+  type LifecyclePort,
   type MemoryBudget,
   type ThermalState,
   type Signal,
@@ -51,6 +52,7 @@ export interface Rig {
 export interface RigOptions {
   readonly page?: Page;
   readonly cpuCopy?: CpuCopy;
+  readonly lifecycle?: LifecyclePort;
   readonly thermal?: Signal<ThermalState>;
   readonly powerSaving?: Signal<boolean>;
   readonly tier?: Tier;
@@ -70,6 +72,7 @@ export async function openHost(o: RigOptions = {}): Promise<Rig> {
     tier: o.tier ?? 0,
     thermal: o.thermal,
     powerSaving: o.powerSaving,
+    lifecycle: o.lifecycle,
     now: () => clock,
     cpuCopy: o.cpuCopy ?? 'bitmap',
     catalog,

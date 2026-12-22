@@ -75,9 +75,12 @@ void test('memory tracks compressed slots and live render owners without stale f
   p.hold('gpu', 55, 'render:level');
   const audio = { entry: { kind: 'audio' } };
   p.charge(audio, { bytes: new Uint8Array(30) });
+  p.hold('encodedAudio', 30, 'assets:recordings');
   const song = { ...audio, bytes: new Uint8Array(41) };
   p.charge(audio, song);
+  p.hold('encodedAudio', 41, 'assets:recordings');
   p.charge(song);
+  p.hold('encodedAudio', -41, 'assets:recordings');
   p.frame(1, 1, 1, 1, 1, 1, 1, 1, false, 1, 1, true, true);
   targets = 10;
   p.release({ gpu: 55 }, 'render:level');

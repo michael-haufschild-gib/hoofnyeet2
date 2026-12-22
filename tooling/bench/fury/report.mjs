@@ -91,7 +91,7 @@ function inspect(sample, options) {
     !Number.isFinite(sample.ms.onsetEstimate)
   )
     out.reasons.push('music schedule');
-  for (const line of ['audio', 'gpu', 'imageCopies']) {
+  for (const line of ['audio', 'encodedAudio', 'gpu', 'imageCopies']) {
     const claim = sample.memory[line];
     limit(out, line + 'Peak', claim?.peak, claim?.cap);
   }

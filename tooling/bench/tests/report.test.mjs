@@ -43,7 +43,12 @@ function sample(i) {
     },
     input: { live: { nextFrameMs: { n: 0, p95: null } } },
     clock: { errorMs: { n: 540, p95: 2 } },
-    memory: { audio: line(), gpu: line(), imageCopies: line() },
+    memory: {
+      audio: line(),
+      encodedAudio: line(),
+      gpu: line(),
+      imageCopies: line(),
+    },
   };
 }
 function results(rows, params = {}) {
@@ -73,6 +78,19 @@ void test('one memory overrun fails even if every p95 timing stays within budget
   const rows = Array.from({ length: 30 }, (_, i) => sample(i + 1));
   rows[3].memory.gpu.peak = 501;
   assert.deepEqual(results(rows).above, ['gpuPeak']);
+});
+
+void test('a single compressed recording overrun fails the group and a missing peak leaves evidence incomplete', () => {
+  const rows = Array.from({ length: 30 }, (_, i) => sample(i + 1));
+  const trial = rows[4];
+  trial.memory.encodedAudio.peak = 500;
+  assert.deepEqual(results(rows).above, []);
+  trial.memory.encodedAudio.peak++;
+  const over = results(rows);
+  assert.deepEqual(over.above, ['encodedAudioPeak']);
+  assert.equal(over.checks.encodedAudioPeak.over, 1);
+  delete trial.memory.encodedAudio;
+  assert.equal(results(rows).missing, 1);
 });
 
 void test('launch checks projected release bodies and cannot pass an unmatched paid file', () => {

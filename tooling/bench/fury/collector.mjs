@@ -93,7 +93,9 @@ function measure() {
 }
 
 function hold(line, delta, group) {
-  if (!delta || (line === 'imageCopies' && group !== undefined)) return;
+  // Image and MP3 slots already report their exact contents through charge().
+  const inSlots = line === 'imageCopies' || line === 'encodedAudio';
+  if (!delta || (inSlots && group !== undefined)) return;
   if (line !== 'gpu') return meter(line, peak[line].bytes + delta);
   if (group.startsWith('render:') && group !== 'render:files') return;
   // Another owner can be in the middle of disposal. Walk the tree only

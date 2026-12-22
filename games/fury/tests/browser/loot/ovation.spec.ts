@@ -42,6 +42,12 @@ function listen(page: Page) {
     const audio: Studio = Reflect.get(devices, 'audio');
     const { mixer, applier } = audio.playback;
     const { output, buses } = mixer;
+    // Attaching the analysers can pull a previously idle graph for the first time.
+    const cold = [buses.sfx.gain.value, buses.ui.gain.value];
+    if (cold.some((level) => level !== 0))
+      throw new Error(
+        'Initial effects gains (SFX, UI) ' + JSON.stringify(cold),
+      );
     const context = output.context;
     const listener = context.createAnalyser();
     const muted = context.createAnalyser();
@@ -87,9 +93,11 @@ function listen(page: Page) {
     }
     function read(phase: string) {
       muted.getFloatTimeDomainData(samples);
-      const open = buses.sfx.gain.value || buses.ui.gain.value;
-      if (open || samples.some((sample) => sample !== 0))
-        throw new Error('Audible effects during ' + phase);
+      const sfx = buses.sfx.gain.value;
+      const ui = buses.ui.gain.value;
+      const sample = samples.find((v) => v !== 0);
+      if (sfx !== 0 || ui !== 0 || sample !== undefined)
+        throw new Error(JSON.stringify({ phase, sfx, ui, sample }));
       for (const voice of applier.voices.values())
         if (voice.life === 'live') watch(voice, phase);
       const now = context.currentTime;

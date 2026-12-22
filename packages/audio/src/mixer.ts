@@ -408,8 +408,10 @@ export class Mixer {
     const gain = this.buses[bus].gain;
     const now = this.context.currentTime;
     const wait = level ? Math.max(0, quietAtS - now - this.releaseLeadS) : 0;
-    if ((now > 0 || wait > 0) && this.routed.has(bus))
-      this.glide(gain, level, wait);
+    // An unused bus may not be pulled yet. Scheduled automation alone leaves
+    // its old gain readable until the first render, including by holdGain.
+    if (!this.routed.has(bus)) gain.value = level;
+    else if (now > 0 || wait > 0) this.glide(gain, level, wait);
     else gain.setValueAtTime(level, now);
     if (to === 'muted') this.muted.add(bus);
     else this.muted.delete(bus);

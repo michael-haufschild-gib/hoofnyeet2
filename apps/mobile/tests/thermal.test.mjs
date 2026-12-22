@@ -29,7 +29,8 @@ function probe() {
       calls.push('stop');
     },
   };
-  const read = (sequence, state) => emit({ sequence, state });
+  const read = (sequence, state, saving = false) =>
+    emit({ sequence, state, saving });
   return {
     heat,
     calls,
@@ -58,6 +59,27 @@ void test('late thermal snapshot cannot replace a newer event or duplicate foreg
   assert.equal(heat.state.get(), 'nominal');
   assert.deepEqual(changes, ['serious', 'moderate', 'fair', 'nominal']);
   await heat.close();
+});
+
+void test('a stale opening reply keeps the current power mode and heat reading independent', async () => {
+  const { heat, bridge, snapshot, read } = probe();
+  const opening = heat.open(bridge);
+  read(2, 'nominal', true);
+  snapshot.resolve({ sequence: 1, state: 'critical', saving: false });
+  await opening;
+  assert.equal(heat.state.get(), 'nominal');
+  assert.equal(heat.powerSaving.get(), true);
+  read(3, 'critical', true);
+  read(3, 'fair', false);
+  assert.equal(heat.powerSaving.get(), true);
+  assert.equal(heat.state.get(), 'critical');
+  read(4, 'unknown', true);
+  assert.equal(heat.powerSaving.get(), true);
+  read(5, 'nominal', 'false');
+  assert.equal(heat.powerSaving.get(), false);
+  await heat.close();
+  read(6, 'nominal', true);
+  assert.equal(heat.powerSaving.get(), false);
 });
 
 void test('a hot launch publishes immediately and malformed thermal readings never invent a state', async () => {

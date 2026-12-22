@@ -83,9 +83,15 @@ void test('a restored context counts as a load: slow frames in the 3 s after it 
   host.dispose();
 });
 
-async function device(start: ThermalState, tier: Tier = 0) {
+async function device(start: ThermalState, tier: Tier = 0, saving = false) {
   const thermal = signal<ThermalState>(start);
-  const rig = await openHost({ thermal, tier, cpuCopy: 'encoded' });
+  const powerSaving = signal(saving);
+  const rig = await openHost({
+    thermal,
+    tier,
+    powerSaving,
+    cpuCopy: 'encoded',
+  });
   const { host } = rig;
   const moved: Tier[] = [];
   host.quality.subscribe((value) => moved.push(value));
@@ -102,8 +108,58 @@ async function device(start: ThermalState, tier: Tier = 0) {
     thermal.set(value);
     return host.govern(ms, false, 60);
   };
-  return { ...rig, moved, advance, read, thermal, clock: () => ms };
+  return {
+    ...rig,
+    moved,
+    advance,
+    read,
+    thermal,
+    powerSaving,
+    clock: () => ms,
+  };
 }
+
+void test('Battery Saver limits a cool phone on its first draw and lets critical heat take precedence', async (t) => {
+  const { host, powerSaving, moved, read, advance } = await device(
+    'nominal',
+    1,
+    true,
+  );
+  t.after(() => host.dispose());
+  assert.deepEqual(
+    [host.quality.get(), host.canvas.width, host.canvas.height],
+    [2, 1120, 630],
+  );
+  assert.equal(advance(36), 2);
+  assert.equal(read('critical'), 3);
+  assert.equal(read('nominal'), 3);
+  assert.equal(advance(31), 2);
+  assert.equal(advance(36), 2);
+  powerSaving.set(false);
+  assert.equal(advance(29), 2);
+  assert.equal(advance(4, false), 2);
+  assert.equal(advance(0.1), 1);
+  assert.deepEqual(moved, [3, 2, 1]);
+});
+
+void test('an installed phone can enter saver mode without a temperature sensor or a second render loop', async (t) => {
+  const powerSaving = signal(false);
+  const { host } = await openHost({ tier: 1, powerSaving, cpuCopy: 'encoded' });
+  t.after(() => host.dispose());
+  assert.equal(host.canvas.width, 1360);
+  powerSaving.set(true);
+  assert.equal(host.canvas.width, 1360);
+  assert.equal(host.govern(16, false, 60), 2);
+  assert.deepEqual(
+    [host.canvas.width, host.canvas.height, host.renderer.resolution],
+    [1120, 630, 1.4],
+  );
+  // Pixi divides the new integer backing dimensions by the requested density on resize.
+  assert.deepEqual(
+    [host.renderer.screen.width, host.renderer.screen.height],
+    [1120 / 1.4, 630 / 1.4],
+  );
+});
 
 void test('an installed player already reporting serious pressure starts with a smaller canvas at the same CSS size', async (t) => {
   const { host, moved, read, thermal, advance } = await device('serious', 1);

@@ -7,7 +7,7 @@ import {
   unavailableMotor,
   vibrationRestore,
 } from './haptics/android.mjs';
-import { thermalJourney } from './thermal/android.mjs';
+import { thermalJourney, saverJourney } from './thermal/android.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync as read } from 'node:fs';
 import { join } from 'node:path';
@@ -235,6 +235,7 @@ try {
     campaign: read('games/fury/tests/fixtures/fury-save-v19.json', 'utf8'),
   });
   await check(browser, thermalJourney);
+  await check(browser, saverJourney);
   await check(browser, unavailableMotor, { motor: 'missing' });
   await check(browser, unavailableMotor, { motor: false });
   await check(browser, unavailableMotor, { motor: 'failed' });

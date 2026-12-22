@@ -30,19 +30,33 @@ function hotTier(heat: ThermalState, span: number): Tier {
 }
 
 // Read a cached value on presentations only. Native callbacks never resize an active draw.
-class ThermalLimit {
-  private readonly device: Signal<ThermalState>;
+class PowerLimit {
+  private readonly device: Signal<ThermalState> | undefined;
+  private readonly powerSaving: Signal<boolean> | undefined;
+  private saving: boolean;
   private readonly budget: MemoryBudget;
   private state: ThermalState;
   private limit: Tier;
   private since = 0;
   private last: number | undefined;
 
-  constructor(device: Signal<ThermalState>, budget: MemoryBudget) {
+  constructor(
+    budget: MemoryBudget,
+    device?: Signal<ThermalState>,
+    powerSaving?: Signal<boolean>,
+  ) {
     this.device = device;
+    this.powerSaving = powerSaving;
     this.budget = budget;
-    this.state = device.get();
-    this.limit = hotTier(this.state, 0);
+    this.state = device?.get() ?? 'unknown';
+    this.saving = powerSaving?.get() ?? false;
+    this.limit = this.minimum(0);
+  }
+
+  // Reduce backing pixels while the OS requests savings. Keep the same logical screen and input cadence.
+  private minimum(span: number): Tier {
+    const requested = hotTier(this.state, span);
+    return this.saving && requested < 2 ? 2 : requested;
   }
 
   reset() {
@@ -51,15 +65,18 @@ class ThermalLimit {
 
   // Waiting through a pause, a load or a dropped connection is not evidence of cooling.
   private duration(ms: number) {
-    const state = this.device.get();
+    const state = this.device?.get() ?? 'unknown';
+    const saving = this.powerSaving?.get() ?? false;
     if (
       this.last === undefined ||
       ms < this.last ||
       ms - this.last > 250 ||
-      state !== this.state
+      state !== this.state ||
+      saving !== this.saving
     ) {
       this.since = ms;
       this.state = state;
+      this.saving = saving;
     }
     this.last = ms;
     return ms - this.since;
@@ -73,7 +90,6 @@ class ThermalLimit {
   }
 
   private cool(ms: number, calm: boolean, governor: Governor) {
-    if (!this.limit) return;
     // A phone capped at 30 Hz can look perfectly steady even under throttling.
     if (governor.hz > 0 && governor.hz < 59) this.since = ms;
     if (calm && ms - this.since >= COOL_MS && governor.headroom) this.ease(ms);
@@ -81,16 +97,13 @@ class ThermalLimit {
 
   /** @hot */
   frame(ms: number, calm: boolean, previous: Tier, governor: Governor): Tier {
-    const span = this.duration(ms);
+    const minimum = this.minimum(this.duration(ms));
+    if (minimum > this.limit) this.limit = minimum;
     // With no readings at launch there is nothing to undo. A lost signal
     // after pressure can only ease back as slowly as a confirmed recovery.
-    if (this.state === 'nominal' || this.state === 'unknown')
-      this.cool(ms, calm, governor);
-    else {
-      const requested = hotTier(this.state, span);
-      if (previous > this.limit) this.limit = previous;
-      if (requested > this.limit) this.limit = requested;
-    }
+    if (this.state === 'nominal' || this.state === 'unknown') {
+      if (this.limit > minimum) this.cool(ms, calm, governor);
+    } else if (previous > this.limit) this.limit = previous;
     return this.limit;
   }
 
@@ -104,17 +117,21 @@ export class Quality {
   private readonly governor: Governor;
   private readonly tier: SignalSource<Tier>;
   private floor: Tier = 0;
-  private readonly heat: ThermalLimit | undefined;
+  private readonly pressure: PowerLimit | undefined;
 
   /** Starts at `tier` (3 after a crash loop). */
   constructor(
     tier: Tier,
     budget: MemoryBudget,
     thermal?: Signal<ThermalState>,
+    powerSaving?: Signal<boolean>,
   ) {
     this.governor = createGovernor(tier);
-    this.heat = thermal ? new ThermalLimit(thermal, budget) : undefined;
-    this.tier = signal<Tier>(this.heat?.first(tier) ?? tier);
+    this.pressure =
+      thermal || powerSaving
+        ? new PowerLimit(budget, thermal, powerSaving)
+        : undefined;
+    this.tier = signal<Tier>(this.pressure?.first(tier) ?? tier);
   }
 
   /** Launch, resize and context recovery must all honor the same current limit. */
@@ -142,7 +159,7 @@ export class Quality {
   frame(ms: number, calm: boolean, presentationHz?: number | null): Tier {
     const governed = this.governor.frame(ms, calm, presentationHz);
     const limit =
-      this.heat?.frame(ms, calm, this.tier.get(), this.governor) ?? 0;
+      this.pressure?.frame(ms, calm, this.tier.get(), this.governor) ?? 0;
     const floor = limit > this.floor ? limit : this.floor;
     const next: Tier = governed > floor ? governed : floor;
     if (next !== this.tier.get()) this.tier.set(next);
@@ -152,7 +169,7 @@ export class Quality {
   /** Resume starts a fresh evidence window without extending a load hold. */
   loaded(ms: number, reason?: 'load' | 'resume'): void {
     this.governor.load(ms, reason);
-    this.heat?.reset();
+    this.pressure?.reset();
   }
 
   /** The budget ran over: one tier cheaper from now on. False when already at tier 3. */

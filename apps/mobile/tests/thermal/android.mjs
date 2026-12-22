@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 const surface = '.fury-canvas canvas';
 const button = (page, name) => page.getByRole('button', { name, exact: true });
 
-async function report(page, sequence, state) {
+async function report(page, sequence, state, saving = false) {
   const count = await page.evaluate((value) => window.phone.heat(value), {
     sequence,
     state,
+    saving,
   });
   assert.equal(count, 1, 'one thermal observer');
 }
@@ -44,15 +45,15 @@ async function replace(page) {
   await button(page, 'Back to the violence').waitFor();
 }
 
-export async function thermalJourney(page) {
+async function openFight(page, state, saving) {
   const play = button(page, 'Start kicking');
   await play.waitFor();
-  await report(page, 1, 'serious');
+  await report(page, 1, state, saving);
   await page.evaluate((selector) => {
     const observer = new MutationObserver(() => {
       const canvas = document.querySelector(selector);
-      // The host mounts its detached 1px canvas before the first viewport fit.
-      if (!canvas || canvas.width <= 1) return;
+      // The detached canvas is one logical pixel, up to two backing pixels on this phone.
+      if (!canvas || canvas.width <= Math.ceil(window.devicePixelRatio)) return;
       window.phone.firstWidth = canvas.width;
       observer.disconnect();
     });
@@ -67,6 +68,38 @@ export async function thermalJourney(page) {
   const running = button(page, 'Pause');
   await running.waitFor();
   assert.equal(await page.evaluate(() => window.phone.firstWidth), 546);
+  return running;
+}
+
+export async function saverJourney(page) {
+  const running = await openFight(page, 'nominal', true);
+  const canvas = page.locator(surface);
+  const logical = () =>
+    canvas.evaluate((node) => [node.clientWidth, node.clientHeight]);
+  assert.deepEqual(await logical(), [390, 844]);
+  await running.tap();
+  const back = button(page, 'Back to the violence');
+  await back.waitFor();
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.waitForFunction(
+    (selector) => document.querySelector(selector)?.clientWidth === 844,
+    surface,
+  );
+  assert.deepEqual(await logical(), [844, 390]);
+  await back.tap();
+  await running.waitFor();
+  await report(page, 2, 'critical', true);
+  await page.waitForFunction(
+    (selector) => document.querySelector(selector)?.width === 844,
+    surface,
+  );
+  assert.deepEqual(await logical(), [844, 390]);
+  await running.tap();
+  await back.waitFor();
+}
+
+export async function thermalJourney(page) {
+  const running = await openFight(page, 'serious', false);
   await replace(page);
   const canvas = page.locator(surface);
   assert.equal(await canvas.evaluate((node) => node.width), 546);

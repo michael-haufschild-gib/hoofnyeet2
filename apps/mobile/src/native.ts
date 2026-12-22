@@ -130,6 +130,7 @@ export async function openMobile() {
     if (os === 'android') listen(await listenBack(life, back));
     const device = {
       thermal: heat.state,
+      powerSaving: heat.powerSaving,
       life,
       sound,
       back,

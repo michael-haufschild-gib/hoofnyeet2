@@ -39,6 +39,8 @@ export interface Platform {
   readonly caps: CapsPort;
   /** Installed games can supply a cached OS advisory. No sensor access from the render loop. */
   readonly thermal?: Signal<ThermalState>;
+  /** Explicit OS energy-saving preference, independent of temperature. */
+  readonly powerSaving?: Signal<boolean>;
   /** The class the memory budget and the first tier go by (classifyDevice of caps). */
   readonly deviceClass: DeviceClass;
   /**

@@ -35,7 +35,7 @@
  *   resolution first (0.85×, 0.7×, then 1 CSS px), then passes (each
  *   pass's mode), then particles (TIER_PARTICLES, which each presenter
  *   applies with ParticleField.setTier); no tier hides a layer.
- *   A native thermal advisory can temporarily limit that tier. Cool
+ *   OS power saving or thermal pressure can temporarily cap detail. Cool
  *   frames ease the limit at calm boundaries, subject to memory caps.
  *
  * What presenters draw with:

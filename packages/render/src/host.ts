@@ -399,7 +399,7 @@ export async function createRenderHost<Id extends string, G extends string>(
     dpr: doc.defaultView?.devicePixelRatio ?? 1,
   };
   const unquiet = quietTicker();
-  const tiers = new Quality(o.tier, o.budget, o.thermal);
+  const tiers = new Quality(o.tier, o.budget, o.thermal, o.powerSaving);
   const gpu = await makeGpu(doc, tiers.surface(view, o.maxDpr)).catch(
     (error: unknown) => {
       unquiet();

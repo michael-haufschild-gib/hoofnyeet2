@@ -46,6 +46,7 @@ export function impulses(
 type Device = {
   readonly life: MobileLife;
   readonly thermal: Signal<ThermalState>;
+  readonly powerSaving: Signal<boolean>;
   readonly sound: MobileSound;
   readonly back: MobileBack;
   readonly impact: Impact | null;
@@ -78,6 +79,7 @@ export function onDevice(
     caps: { ...page.caps, vibration: device.impact ? 'supported' : 'none' },
     deviceClass: 'mobile',
     thermal: device.thermal,
+    powerSaving: device.powerSaving,
     haptics: device.impact
       ? impulses(page.frames, device.impact, () => active && showing())
       : { pulse: () => undefined },

@@ -52,6 +52,7 @@ export interface RigOptions {
   readonly page?: Page;
   readonly cpuCopy?: CpuCopy;
   readonly thermal?: Signal<ThermalState>;
+  readonly powerSaving?: Signal<boolean>;
   readonly tier?: Tier;
   readonly caps?: BudgetCaps;
   readonly debug?: boolean;
@@ -68,6 +69,7 @@ export async function openHost(o: RigOptions = {}): Promise<Rig> {
     budget,
     tier: o.tier ?? 0,
     thermal: o.thermal,
+    powerSaving: o.powerSaving,
     now: () => clock,
     cpuCopy: o.cpuCopy ?? 'bitmap',
     catalog,

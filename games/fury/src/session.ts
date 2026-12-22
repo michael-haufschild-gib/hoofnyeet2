@@ -101,8 +101,7 @@ export class FurySession {
     this.show.banner.keyboard = kit.keyboard;
     this.show.pony.motion = kit.motion ?? 'full';
     this.show.cast.motion = this.show.pony.motion;
-    this.show.arena.crowd.motion = this.show.pony.motion;
-    this.show.arena.flyby.motion = this.show.pony.motion;
+    this.show.arena.motion = this.show.pony.motion;
     this.show.gore.prepare(kit.physics);
     this.specials = new SpecialShow(this.stage, kit.art);
     this.footwork = new LiveFootwork(this.stage, kit.art, kit.audio);

@@ -9,10 +9,11 @@ import { DoomSun } from './doom';
 import { Evidence } from './evidence';
 import { Flyby } from './flyby';
 import { GoreRain, type RainHost } from './gore-rain';
-import { Ground, type GroundHost } from './ground';
+import { Ground } from './ground';
 import { Litter } from './litter';
 import { Milepost } from './milepost';
 import { Omens } from './omens';
+import type { SceneryHost } from './parallax';
 import { Props } from './props';
 import { Radar } from './radar';
 import { Plague } from './rain';
@@ -23,6 +24,9 @@ const RAINED_ON = 0xc81e2e;
 
 /** World units of spare track drawn past each edge, for shake and zoom. */
 const MARGIN = 260;
+
+// Keep the sky at full detail until power saving. Critical heat drops the weather draw.
+const WEATHER_DETAIL = [1, 1, 0.7, 0] as const;
 
 /** Layers the arena draws into, back to front. */
 export interface ArenaLayers {
@@ -58,7 +62,8 @@ export class Arena {
   private readonly ground: Ground;
   private readonly scene: Container;
   private readonly sky = new WorldAtmosphere();
-  private readonly host: GroundHost;
+  private readonly host: SceneryHost;
+  private reduced = false;
   /** The world the arena is dressed as. */
   realm: RealmId = 'farm';
   private readonly knocks: { at: number; x: number; dir: number }[] = [];
@@ -71,7 +76,7 @@ export class Arena {
   constructor(
     layers: ArenaLayers,
     art: FuryArt,
-    host: GroundHost & RainHost,
+    host: SceneryHost & RainHost,
     roll: () => number,
   ) {
     this.host = host;
@@ -117,6 +122,13 @@ export class Arena {
       this.evidence.view,
       this.rain.view,
     );
+  }
+
+  /** The stand, passing flights and sky share one device preference across the trip. */
+  set motion(value: Crowd['motion']) {
+    this.crowd.motion = value;
+    this.flyby.motion = value;
+    this.reduced = value === 'reduced';
   }
 
   /** Rebuilds the arena for a world. Its pictures must already be loaded. */
@@ -214,8 +226,8 @@ export class Arena {
       layout.width,
       layout.ground,
       this.scroll,
-      false,
-      1,
+      this.reduced,
+      WEATHER_DETAIL[this.host.quality.get()],
     );
   }
 

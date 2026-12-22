@@ -255,6 +255,7 @@ export class WorldAtmosphere {
     u.uWorld = SKY[world];
     u.uAspect = width / height;
     const clock = reduced ? 0 : time;
+    const drift = reduced ? 0 : cameraX / 4200;
     if (sky.field) {
       // Keep the single-pixel offsets stable even on long recordings.
       // All turns and traversals are integral over the 64 second loop.
@@ -262,11 +263,11 @@ export class WorldAtmosphere {
       sky.field[0] = Math.max(1, width);
       sky.field[1] = height;
       sky.field[2] = (clock % 64) / 64;
-      sky.field[3] = reduced ? 0 : cameraX / 4200;
+      sky.field[3] = drift;
     } else {
       u.uDetail = density;
       u.uTime = clock;
-      u.uDrift = cameraX / 4200;
+      u.uDrift = drift;
     }
   }
 

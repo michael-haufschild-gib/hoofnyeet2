@@ -1,10 +1,16 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
+import type { Tier } from '../../../../packages/core/src/index';
+import { standardRoute } from '../../src/sim/content/realms';
+import { Arena } from '../../src/view/arena/arena';
 import { DoomSun } from '../../src/view/arena/doom';
 import { SKY_INKS } from '../../src/view/arena/parallax';
 import { SkyStrip } from '../../src/view/fx/sky-strip';
+import type { WorldAtmosphere } from '../../src/view/fx/world-atmosphere';
 import { composePicture } from '../../src/view/scenery/composition';
-import { fitLayout } from '../../src/view/stage';
+import { fitLayout, type StageHost } from '../../src/view/stage';
+import { knockoutStage } from '../interval/knockout';
+import { letteringSurface } from '../support/lettering';
 import { shaderCanvas } from '../support/shader-canvas';
 import { midwayScene } from './workshop';
 
@@ -95,6 +101,94 @@ void test('a haze band keeps its top snapped down and bottom up, skips both fall
     buffers.map((b) => b.destroyed),
     [true, true, true],
   );
+});
+
+async function stageWeather(t: TestContext) {
+  letteringSurface(t);
+  const { stage, art, host } = await knockoutStage(t, true);
+  let current: Tier = 0;
+  t.mock.method(host.quality, 'get', () => current);
+  Object.assign(host.renderer, { generateTexture: () => ({ destroy() {} }) });
+  await art.prepareStop(standardRoute(), 0);
+  const arena = new Arena(stage, art, host as unknown as StageHost, () => 0.5);
+  arena.crowd.setRealm('farm');
+  const sky = stage.air.children.find(
+    (child): child is WorldAtmosphere['view'] =>
+      child.label === 'world-atmosphere' && 'shader' in child,
+  );
+  if (!sky) assert.fail('Missing arena weather');
+  const read = (key: string): unknown => {
+    const group: unknown = sky.shader?.resources.weather;
+    if (!group || typeof group !== 'object' || !('uniforms' in group))
+      assert.fail('Missing weather uniforms');
+    return Reflect.get(Object(group.uniforms), key);
+  };
+  const draw = (tier: Tier, time: number, layout = stage.layout) => {
+    current = tier;
+    arena.update(time, 1 / 60, layout, 0);
+  };
+  return { arena, sky, read, draw };
+}
+
+void test('arena weather trims detail at tier two and recovers the new sky after a hidden crossing', async (t) => {
+  const { arena, sky, read, draw } = await stageWeather(t);
+  try {
+    arena.scroll = 1050;
+    for (const tier of [0, 1, 2] as const) {
+      draw(tier, 16);
+      assert.equal(sky.visible, true);
+      assert.equal(sky.alpha, tier === 2 ? 0.65 : 1);
+      assert.equal(read('uDetail'), tier === 2 ? 0.7 : 1);
+      assert.equal(read('uTime'), 16);
+      assert.equal(read('uDrift'), 0.25);
+    }
+    const wide = skyLayout(568, 320);
+    draw(3, 20);
+    assert.equal(sky.visible, false);
+    arena.prepareSky('reef');
+    arena.realm = 'reef';
+    draw(3, 24, wide);
+    assert.equal(sky.visible, false);
+    draw(2, 32, wide);
+    assert.equal(sky.visible, true);
+    assert.equal(read('uWorld'), 6);
+    assert.equal(read('uDetail'), 0.7);
+    assert.deepEqual(
+      read('uField'),
+      new Float32Array([568, wide.ground, 0.5, 0.25]),
+    );
+    draw(0, 48);
+    assert.equal(sky.alpha, 1);
+    assert.equal(read('uDetail'), 1);
+  } finally {
+    arena.dispose();
+  }
+});
+
+void test('reduced arena weather holds both sky clocks and camera drift while the track keeps rolling', async (t) => {
+  const { arena, sky, read, draw } = await stageWeather(t);
+  try {
+    arena.motion = 'reduced';
+    arena.speed = 630;
+    for (const time of [8, 16]) {
+      draw(1, time);
+      assert.deepEqual([read('uTime'), read('uDrift')], [0, 0]);
+    }
+    assert.equal(arena.crowd.motion, 'reduced');
+    assert.equal(arena.flyby.motion, 'reduced');
+    arena.realm = 'flume';
+    for (const time of [24, 32]) {
+      draw(2, time);
+      const field = read('uField');
+      if (!(field instanceof Float32Array)) assert.fail('Missing flume sky');
+      assert.deepEqual([field[2], field[3]], [0, 0]);
+      assert.equal(sky.blendMode, 'add');
+      assert.equal(sky.alpha, 0.32);
+    }
+    assert.equal(arena.scroll, 42);
+  } finally {
+    arena.dispose();
+  }
 });
 
 function sunCue(t: TestContext, level: number, stop = level - 1) {

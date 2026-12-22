@@ -256,6 +256,42 @@ Forty simulated players tried six unseen courses from the farm. Each had twelve 
 
 To reproduce this panel, use the [play-by-feel commands](#where-the-first-wall-sits--rules-101) with `--levels=41 --participant=201 --participants=1 --seeds=24317 --hz=30`. Set index `i` to the participant number minus 201. Alternate 30 Hz for even indices and 60 Hz for odd ones. Use course index `(i + floor(i / 6)) % 6` from `[24317, 61561, 89431, 137323, 207563, 266359]`. Run supercasual indices 0–23, regular 0–11, enthusiast 0 and 3, and speedrunner 7 and 10. Only the last two styles use `--paced --pinch`.
 
+### Can I buy my way through a long run? · rules 102
+
+**Defensive perks saved retries.** Both returning-player simulations still got ten levels further by taking the first offer. The four practiced runs all cleared level 100. Even the best of those died along the way.
+
+The test ran **twenty simulated careers** with an independent input policy on the unchanged game. Each row tries two courses from level one, with the same hand and course playing both shopping rules. The run ends after winning level 100 or losing ten times on one level. The two numbers in each shop column are the highest levels cleared on each course. First wins count all first attempts, including levels where the player eventually stopped. A rest means both thumbs were up for at least a second during a fight.
+
+| Hands | First offer | Defense | First wins, both shops | Combat taps/s | Rest, first / defense |
+| --- | --- | --- | ---: | ---: | ---: |
+| Comfortable alternation | 42, 48 | 48, 50 | 123/192 | 4.25 | 0% / 0% |
+| Frantic alternation | 75, 60 | 81, 75 | 146/295 | 7.74 | 0% / 0% |
+| Random sides | 36, 39 | 36, 39 | 104/154 | 5.57 | 0% / 0% |
+| Returning, first six moves | 72, 88 | 62, 78 | 200/304 | 4.45 | 17.0% / 15.9% |
+| Practiced, all earned moves | 100, 100 | 100, 100 | 354/400 | 4.86 | 22.8% / 22.3% |
+
+Take the shorter run in each pair and compare only the levels both cleared. This gives **640 matched clears per shop**, with all retries on those levels included. Defense cut deaths in nine pairs out of ten. Fewer deaths can also mean arriving at the next fight with different hand fatigue and a different kit.
+
+| Same stretch | First offer | Defense |
+| --- | ---: | ---: |
+| First wins | 445 | 472 |
+| Deaths | 419 | 329 |
+| Combat presses | 183,896 | 174,196 |
+| Hits taken | 2,563 | 2,320 |
+| Timed protection | 55.0% | 54.7% |
+| Wave / boss seconds | 24,966 / 9,038 | 23,066 / 8,931 |
+| Seconds without a live enemy | 1,730 | 1,558 |
+
+**The worst reversal came at level 79 on the second course.** Both returning runs arrived with three hearts, opened with move six and hit the same first ten pads. The run taking the first offer cleared in 145 presses with two hits. The defensive run lost ten times, eight before the boss, spending 729 presses and taking 30 hits. The shrimp struck 129 ticks into the wave on seven retries. The shops had diverged at level 19. The two hands also arrived with different loads and their seventh presses landed two ticks apart. You can’t blame this on one card.
+
+Across **2,357 attempts**, 12 of the 20 careers cleared level 56 and six did it on their first try. Of 1,028 deaths, 715 came during waves and 313 during bosses. There were 1,012 retries. Across 54,351 wave seconds and 19,036 boss seconds the field was empty 5.22% of the time, though just 0.08% had neither a live enemy nor another due. Timed protection includes active moves, their guard and recovery after damage. It excludes single-use protection.
+
+**How the comparison worked**
+
+- Pair seed 37442017 with hand 7441 at 30 Hz and seed 37442083 with hand 7442 at 60 Hz. Keep offers, progress, demolition and retries in the real campaign. The second shop prefers `defib`, `helmet`, `lifering`, `ghostly`, `honk`, `udder`, `flush`, then `tailwind`. Fall back to slot one. This changed 65 of its 503 picks.
+- The first three patterns try SPECIAL every 16 kicks. The other two rotate earned moves and glance for gold and big effects between attempts. Nobody reads individual enemies. Each thumb waits at least 166 ms to repeat and 240 ms to change pads. Of 5,342 intended pairs, 248 missed the 33 ms window. Tap rates count both fingers and include rest.
+- Modeled effort carries through the whole session and eases during menus. A pick averaged 2.28 seconds and Again took 2.71 seconds before the countdown. These 43–119 minute simulations measure the policy. Have people try the returning route to find out whether they can recover their hands and change a losing opener.
+
 ## Ask people after the fight
 
 Start uncoached. Let people stop when they want. Ask what they came for before introducing a strategy. A short, satisfied visit is a valid outcome. Keep attempts with breaks, failures and abandoned routes in the notes.

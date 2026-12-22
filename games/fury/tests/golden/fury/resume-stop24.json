@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 106,
+    "rules": 107,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -58,13 +58,13 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 106,
-      "from": 105,
-      "reason": "Take one blow from the heaviest opponent reaching Buttercup on the same tick. Preserve the original protection, the two-blow minimum and one damage reaction regardless of approach order.",
+      "rules": 107,
+      "from": 106,
+      "reason": "From level 101 reduce only the extra cover for varied POWER moves during a boss fight to a quarter. Keep the entire show, the guaranteed second, the wave bonus and ordinary SPECIAL intact.",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 105,
+        "baselineRules": 106,
         "rows": 72,
         "outside": []
       }

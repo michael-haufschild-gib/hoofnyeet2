@@ -18,8 +18,11 @@ import {
   GUARD_TICKS,
 } from '../../src/sim/combat/special';
 import { modsFor } from '../../src/sim/gear/perks';
+import { specialCost } from '../../src/sim/types/special';
 import type { FuryEvent, FuryState } from '../../src/sim/types/types';
+import { coverGuide } from '../../src/ui/moves/cover';
 import { chargedWave, marchingSheep, playButtons } from '../combat/entrants';
+import { bossBout } from '../combat/late-cast';
 
 function testStage(level = 30) {
   const s = chargedWave();
@@ -157,6 +160,56 @@ void test('the late crowd grows from one to forty-four acts and a half-spaced re
   assert.equal(bonusCoverTicks(s, 'LRXRR.RX'), 60);
   s.tally.recent.push(...Array<FootCode>(22).fill('LLRR.LL'));
   assert.equal(bonusCoverTicks(s, 'LRXRR.RX'), 432);
+});
+
+void test('Moves quotes the shorter bonus from boss 101 while waves and boss 100 retain full cover', () => {
+  const wave = testStage(101);
+  const first = bossBout(100).s;
+  for (const s of [wave, bossBout(99).s, first]) {
+    s.meter.scored = ['LLRR.RR'];
+    const extra = s === first ? 0.5 : 2;
+    assert.equal(
+      coverGuide(s)?.rows[0]?.label,
+      'Fresh · +' + extra + 's cover',
+    );
+    assert.equal(bonusCoverTicks(s, 'LLRR.LL'), extra * 120);
+  }
+  const late = bossBout(196).s;
+  late.meter.scored = ['LLRR.RR'];
+  assert.equal(bonusCoverTicks(late, 'LRXLL.RX'), 108);
+  late.tally.recent = ['LRXLL.RX'];
+  assert.equal(bonusCoverTicks(late, 'LRXLL.RX'), 0);
+});
+
+void test('a paid boss opener keeps its full guard and the next kick before the extra half second expires', () => {
+  const { s } = bossBout(100);
+  s.meter.scored = ['LLRR.RR'];
+  const code = 'LLRR.LL';
+  leadToFinal(s, code);
+  marchingSheep(s, s.time - 0.3, -1);
+  assert.deepEqual(receipts(settledTap(s)), [48000]);
+  waitForSlot(s, s.step + commandShow(code).ticks);
+  assert.equal(s.meter.guard?.untilTick, s.step + 120);
+  assert.equal(afterglowTicks(s), 60);
+  const end = s.step + 180;
+  playButtons(s, 'R');
+  assert.equal(s.pony.aimedAt, s.time);
+  waitForSlot(s, end - 1);
+  assert.equal(afterglowTicks(s), 60);
+  playButtons(s);
+  assert.equal(s.meter.guard, undefined);
+});
+
+void test('a regular quake in boss 101 keeps its full second of guard with no POWER bonus', () => {
+  const { s } = bossBout(100);
+  s.tally.hits = specialCost(s.stop);
+  s.tally.drawnSpecial = 'quake';
+  marchingSheep(s, s.time - 0.3, -1);
+  playButtons(s, 'S');
+  assert.equal(s.meter.special?.id, 'quake');
+  waitForSlot(s, s.step + 84);
+  assert.equal(s.meter.guard?.untilTick, s.step + 120);
+  assert.equal(afterglowTicks(s), 0);
 });
 
 void test('a late first connection gets the promised guard through its last tick with no free repeat on a returned hit', () => {

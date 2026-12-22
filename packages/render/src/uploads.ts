@@ -122,21 +122,28 @@ export class Uploads<
     files,
     mode,
   ) => {
-    this.bank.trackPicture(texture, url, files);
+    const resident = this.bank.trackPicture(texture, url, files);
     const renderer =
       mode !== 'standby' && this.host.drawable() ? this.host.renderer() : null;
-    if (!this.beforeBitmap) {
-      if (renderer) {
-        this.host.measure();
-        stageBitmap(this.budget, renderer, texture.source);
-      }
-      return;
-    }
+    if (!this.beforeBitmap)
+      return this.stageDesktop(renderer, texture, Boolean(resident));
     if (renderer) this.measureOpening(renderer, mode === 'crossfade');
     const admission = mode === 'prop' ? 'standby' : (mode ?? 'opening');
     const retired = this.refill ? Math.max(0, this.refill - pooledBytes()) : 0;
     this.bank.prime(texture, renderer, admission, retired);
   };
+
+  private stageDesktop(
+    renderer: WebGLRenderer | null,
+    texture: Texture,
+    resident: boolean,
+  ) {
+    if (!renderer) return;
+    // Another booking renews a live page for one normal collection interval without rebinding it.
+    if (resident) return renderer.gc.addResource(texture.source, 'resource');
+    this.host.measure();
+    stageBitmap(this.budget, renderer, texture.source);
+  }
 
   private measureOpening(renderer: WebGLRenderer, crossfade: boolean) {
     const released = this.host.measure(crossfade ? renderer : undefined);

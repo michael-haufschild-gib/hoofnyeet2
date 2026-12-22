@@ -219,3 +219,35 @@ void test('a desktop opening leaves a spare sheet unbound when it would crowd ou
   assert.equal(budget.used('gpu'), 416 * 416 * 4);
   file.release();
 });
+
+void test('desktop restaging refreshes two current sheets for another fight without a texture bind or upload', async (t) => {
+  const rig = await openHost();
+  const { host, budget } = rig;
+  t.after(() => host.dispose());
+  const stage = host.uploads.stageOpening;
+  const left = await filePicture(rig, '/guest.webp', 384, 416, stage);
+  const right = await filePicture(rig, '/host.webp', 416, 416, stage);
+  const gl = glOf(host.canvas);
+  const sent = gl.uploads.length;
+  let binds = 0;
+  Reflect.set(gl, 'bindTexture', () => binds++);
+  const { gc } = host.renderer;
+  gc.now += 45_000;
+  stage(left.texture, '/guest.webp', left.files);
+  stage(right.texture, '/host.webp', right.files);
+  const source = left.texture.source;
+  assert.deepEqual(
+    [source._gcLastUsed, right.texture.source._gcLastUsed],
+    [gc.now, gc.now],
+  );
+  assert.equal(source.autoGarbageCollect, true);
+  assert.deepEqual([binds, gl.uploads.length - sent], [0, 0]);
+  source.unload();
+  assert.equal(budget.used('gpu'), 416 * 416 * 4);
+  stage(left.texture, '/guest.webp', left.files);
+  assert.equal(gl.uploads.length - sent, 1);
+  assert.equal(budget.used('gpu'), 800 * 416 * 4);
+  left.release();
+  right.release();
+  assert.deepEqual([budget.used('gpu'), budget.used('imageCopies')], [0, 0]);
+});

@@ -108,7 +108,6 @@ export class PictureBank<Id extends string, G extends string> {
   private readonly budget: MemoryBudget;
   private readonly loose = new Map<FileImage, LoosePicture>();
   private readonly bitmaps = new Map<FileImage, Texture>();
-  private readonly bound = new Set<FileImage>();
   private interrupted: Id | LoosePicture | undefined;
   private copies = 0;
   private gpu = 0;
@@ -126,7 +125,7 @@ export class PictureBank<Id extends string, G extends string> {
     this.copy = copy;
   }
 
-  /** Take care of a file's copy until the owner destroys its texture. */
+  /** Track until destruction. A repeat offer reports whether this picture is still on the GPU. */
   readonly trackPicture = (texture: Texture, url: MediaPath, files: Files) => {
     const source = texture.source;
     const bitmap = files.bitmap(url);
@@ -140,7 +139,8 @@ export class PictureBank<Id extends string, G extends string> {
       throw new Error(
         `[AGENT FIX]: trackPicture needs the bitmapTexture of the loaded file ${url} before its first draw.`,
       );
-    if (this.loose.has(source) || this.bitmaps.has(source)) return;
+    if (this.loose.has(source) || this.bitmaps.has(source))
+      return source.residentBytes > 0;
     const pixels = bitmap.width * bitmap.height * 4;
     this.copies += pixels;
     source.uploadMethodId = FIRST_UPLOAD.id;
@@ -157,27 +157,27 @@ export class PictureBank<Id extends string, G extends string> {
       source.autoGarbageCollect = false;
       bitmap.close();
       this.sent += pixels;
-      source.residentBytes = meter.pictureGpuBytes(source);
-      this.gpu += source.residentBytes;
       this.copies -= pixels;
-      this.meter();
+      this.charge(source);
     };
   };
+
+  private charge(source: FileImage) {
+    if (source.residentBytes) return;
+    source.residentBytes = meter.pictureGpuBytes(source);
+    this.gpu += source.residentBytes;
+    this.meter();
+  }
 
   /** Desktop keeps the bitmap open. Pixi can collect and bind its texture repeatedly. */
   private watch(texture: Texture, source: FileImage, pixels: number) {
     this.bitmaps.set(source, texture);
     this.meter();
-    source.uploaded = () => {
-      if (this.bound.has(source)) return;
-      this.bound.add(source);
-      source.residentBytes = meter.pictureGpuBytes(source);
-      this.gpu += source.residentBytes;
-      this.meter();
-    };
+    source.uploaded = () => this.charge(source);
     source.on('unload', () => {
-      if (!this.bound.delete(source)) return;
+      if (!source.residentBytes) return;
       this.gpu -= source.residentBytes;
+      source.residentBytes = 0;
       this.meter();
     });
     source.once('destroy', () => {
@@ -367,19 +367,20 @@ export class PictureBank<Id extends string, G extends string> {
    * between callers, so it may be the one the live restore uploads.
    */
   async restore(renderer: WebGLRenderer, alive: () => boolean): Promise<void> {
-    // A context reset frees Pixi's textures without emitting each source's unload.
-    if (this.copy === 'bitmap') {
-      this.bound.clear();
-      this.gpu = 0;
-      this.meter();
-      for (const { source } of this.pictures.values())
-        if (source && alive()) renderer.texture.initSource(source);
-      return;
-    }
+    if (this.copy === 'bitmap') return this.restoreBitmaps(renderer, alive);
     for (const id of this.restoreOrder()) {
       if (!alive()) return;
       await this.redecode(id, renderer, alive);
     }
+  }
+
+  private restoreBitmaps(renderer: WebGLRenderer, alive: () => boolean) {
+    // A reset frees GPU textures without an unload on each source.
+    for (const source of this.bitmaps.keys()) source.residentBytes = 0;
+    this.gpu = 0;
+    this.meter();
+    for (const { source } of this.pictures.values())
+      if (source && alive()) renderer.texture.initSource(source);
   }
 
   // A decode shared with a stale restore may still be pending or already open.

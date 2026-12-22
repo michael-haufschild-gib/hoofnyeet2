@@ -1,9 +1,11 @@
 import type { RenderHost } from '../../../../../packages/render/src/index';
 import type { MemoryBudget } from '../../../../../packages/core/src/index';
 import type { FuryArt } from '../../../src/view/art';
+import { KNOCKOUT_CUES } from '../../../src/content/finish';
+import { PONY_BITS } from '../../../src/view/pictures';
+import { LOOT_ART } from '../../../src/view/gear/loot';
 import { type Page, test as browser } from '@playwright/test';
-import { perfectBot, recordFury } from '../../support/fury-bot';
-import type { FuryOptions } from '../../../src/sim/fresh';
+import { perfectBot, recordFury, type Recording } from '../../support/fury-bot';
 import { createFury } from '../../../src/sim/sim';
 import {
   expect,
@@ -16,7 +18,7 @@ import {
   startRun,
 } from '../fury-fixtures';
 
-import { mediaRequests, fightShaders } from '../fury-probes';
+import { checkStaged, mediaRequests, fightShaders } from '../fury-probes';
 
 const test = browser.extend({
   viewport: { width: 1280, height: 800 },
@@ -90,23 +92,28 @@ test('level 64 releases the unused Carnival cast on departure, keeps its wheel t
   expect(errors).toEqual([]);
 });
 
-async function approachBlast(page: Page) {
+async function openStop(page: Page, stop: number, tries = 0) {
   const seed = 11;
-  const resume = { ...createFury({ seed }).checkpoint, stop: 66 };
-  const shot = recordFury(
-    { seed, resume },
-    perfectBot,
-    (s) =>
-      (s.meter.sweep.side === 0 && s.meter.sweep.until > s.time) ||
-      s.phase === 'pick',
-  );
-  expect(shot.state.phase).toBe('wave');
+  const resume = { ...createFury({ seed }).checkpoint, stop, tries };
   await prepare(page.context(), {
     save: { tutorialDone: true, runs: 3, run: resume },
     boot: { seed, hold: true },
   });
   await page.goto('/');
   await startRun(page, 'Keep kicking');
+  return { seed, resume };
+}
+
+async function approachBlast(page: Page) {
+  const options = await openStop(page, 66);
+  const shot = recordFury(
+    options,
+    perfectBot,
+    (s) =>
+      (s.meter.sweep.side === 0 && s.meter.sweep.until > s.time) ||
+      s.phase === 'pick',
+  );
+  expect(shot.state.phase).toBe('wave');
   const taps = tapsIn(shot);
   await seekTick(page, shot.end - 2, taps);
   const targets = await page.evaluateHandle(() => {
@@ -151,15 +158,10 @@ test('a level 67 tablet detonation reuses one full-screen surface and releases i
   await targets.dispose();
 });
 
-async function playOffline(page: Page, options: FuryOptions) {
+async function playOffline(page: Page, shot: Recording) {
   const files = mediaRequests(page);
   await page.context().setOffline(true);
-  const shot = recordFury(
-    options,
-    perfectBot,
-    (s) => s.step >= 4000 || s.phase === 'dead',
-  );
-  await seekTick(page, 4000, tapsIn(shot));
+  await seekTick(page, shot.end, tapsIn(shot));
   return files;
 }
 
@@ -184,93 +186,104 @@ desktop(
   },
 );
 
+async function desktopSheets(page: Page, stop: number, sheets: string[]) {
+  const options = await openStop(page, stop);
+  await checkStaged(page, sheets);
+  const probes = await page.evaluateHandle((chosen) => {
+    const art: FuryArt = Reflect.get(Object(window.__kiln), 'art');
+    const env = Reflect.get(Object(window.__kiln?.run), 'd');
+    const render: RenderHost = Reflect.get(env, 'render');
+    const budget: MemoryBudget = Reflect.get(env, 'budget');
+    const watched = new Map<unknown, string>();
+    for (const path of chosen) watched.set(art.get(path).source.resource, path);
+    const gl = render.renderer.gl;
+    const upload = gl.texImage2D.bind(gl);
+    const transferred: string[] = [];
+    Reflect.set(gl, 'texImage2D', (...args: unknown[]) => {
+      const path = watched.get(args.at(-1));
+      if (path) transferred.push(path);
+      Reflect.apply(upload, gl, args);
+    });
+    return () => ({
+      transferred,
+      gpu: budget.used('gpu'),
+      cap: budget.caps.gpu,
+    });
+  }, sheets);
+  // The perk tray reserves the following level. Count through the last award on this one.
+  const shot = recordFury(
+    options,
+    perfectBot,
+    (s) => s.phase === 'clear' && s.time - s.since >= KNOCKOUT_CUES.hat,
+  );
+  const files = await playOffline(page, shot);
+  expect((await furyState(page)).phase).toBe('clear');
+  const report = await probes.evaluate((read) => read());
+  await probes.dispose();
+  expect(report.cap).toBe(384 * 1024 * 1024);
+  expect(report.gpu).toBeLessThanOrEqual(report.cap);
+  expect(report.transferred).toEqual([]);
+  expect([...files]).toEqual([]);
+}
+
 desktop(
   'level 34 stages the desktop cast, first hits and special moves before the first kick with no repeat uploads',
-  async ({ page, context }) => {
-    const seed = 11;
-    const resume = { ...createFury({ seed }).checkpoint, stop: 33 };
-    await prepare(context, {
-      save: { tutorialDone: true, runs: 3, run: resume },
-      boot: { seed, hold: true },
-    });
-    await page.goto('/');
-    await startRun(page, 'Keep kicking');
-    const probes = await page.evaluateHandle(() => {
-      const art: FuryArt = Reflect.get(Object(window.__kiln), 'art');
-      const env = Reflect.get(Object(window.__kiln?.run), 'd');
-      const render: RenderHost = Reflect.get(env, 'render');
-      const budget: MemoryBudget = Reflect.get(env, 'budget');
-      const chosen = [
-        '/arcade/cast/big-top.webp',
-        '/arcade/cast/belters.webp',
-        '/arcade/cast/bravo.webp',
-        '/arcade/post/opera.webp',
-        '/art/carnage/brain.webp',
-        '/art/carnage/heart.webp',
-        '/art/carnage/sausage.webp',
-        '/art/carnage/skin.webp',
-        '/art/sprites/bone.webp',
-        '/art/sprites/teeth.webp',
-        '/art/carnage/tooth.webp',
-        '/art/sprites/eye.webp',
-        '/arcade/stunts.webp',
-        '/arcade/encores.webp',
-        '/arcade/kit-surgery.webp',
-        '/art/carnage/nuclear-cloud.webp',
-        ...[0, 1, 2, 3].map((i) => '/arcade/lodger-' + i + '.webp'),
-      ];
-      const watched = new Map<unknown, string>();
-      const cold: string[] = [];
-      for (const path of chosen) {
-        if (!art.ready(path)) {
-          cold.push('absent ' + path);
-          continue;
-        }
-        const source = art.get(path).source;
-        if (!Reflect.get(source, 'residentBytes')) cold.push(path);
-        watched.set(source.resource, path);
-      }
-      const gl = render.renderer.gl;
-      const upload = gl.texImage2D.bind(gl);
-      const transferred: string[] = [];
-      Reflect.set(gl, 'texImage2D', (...args: unknown[]) => {
-        const path = watched.get(args.at(-1));
-        if (path) transferred.push(path);
-        Reflect.apply(upload, gl, args);
-      });
-      return () => ({
-        cold,
-        transferred,
-        gpu: budget.used('gpu'),
-        cap: budget.caps.gpu,
-      });
-    });
-    const files = await playOffline(page, { seed, resume });
-    const report = await probes.evaluate((read) => read());
-    await probes.dispose();
-    expect(report.cap).toBe(384 * 1024 * 1024);
-    expect(report.gpu).toBeLessThanOrEqual(report.cap);
-    expect(report.cold).toEqual([]);
-    expect(report.transferred).toEqual([]);
-    expect([...files]).toEqual([]);
+  async ({ page }) => {
+    await desktopSheets(page, 33, [
+      '/arcade/cast/big-top.webp',
+      '/arcade/cast/belters.webp',
+      '/arcade/cast/bravo.webp',
+      '/arcade/post/opera.webp',
+      '/arcade/acts/forceps.webp',
+      '/arcade/acts/granny.webp',
+      '/art/carnage/brain.webp',
+      '/art/carnage/heart.webp',
+      '/art/carnage/sausage.webp',
+      '/art/carnage/skin.webp',
+      '/art/sprites/bone.webp',
+      '/art/sprites/teeth.webp',
+      '/art/carnage/tooth.webp',
+      '/art/sprites/eye.webp',
+      '/arcade/stunts.webp',
+      '/arcade/encores.webp',
+      '/arcade/kit-surgery.webp',
+      '/art/carnage/nuclear-cloud.webp',
+      ...[0, 1, 2, 3].map((i) => '/arcade/lodger-' + i + '.webp'),
+    ]);
+  },
+);
+
+desktop(
+  'level 37 stages its cast, two bosses and the prize fountain for offline play without a second upload',
+  async ({ page }) => {
+    await desktopSheets(page, 36, [
+      ...LOOT_ART,
+      '/art/sprites/grave.webp',
+      ...PONY_BITS.map((bit) => '/art/sprites/' + bit.name + '.webp'),
+      '/arcade/stomp-hearse.webp',
+      '/art/sprites/ghost-head.webp',
+      '/arcade/birdbrain.webp',
+      '/arcade/broadside.webp',
+      '/arcade/crew.webp',
+      '/arcade/acts/organ-cart.webp',
+      '/arcade/acts/cuckoo.webp',
+      '/arcade/kit-clock.webp',
+      '/arcade/acts/baler.webp',
+      '/arcade/gnashers.webp',
+      '/art/sprites/piano.webp',
+      '/art/sprites/ufo.webp',
+    ]);
   },
 );
 
 test('level 200 compiles the black hole, plasma, burning cast and nuclear tear before a single kick', async ({
   page,
-  context,
 }) => {
-  const seed = 11;
-  const resume = { ...createFury({ seed }).checkpoint, stop: 199, tries: 1 };
-  await prepare(context, {
-    save: { tutorialDone: true, runs: 3, run: resume },
-    boot: { seed, hold: true },
-  });
   const passes = await fightShaders(page);
-  await page.goto('/');
-  await startRun(page, 'Keep kicking');
+  const options = await openStop(page, 199, 1);
   const ready = await passes();
-  const files = await playOffline(page, { seed, resume });
+  const shot = recordFury(options, perfectBot, (s) => s.step >= 4000);
+  const files = await playOffline(page, shot);
   const state = await furyState(page);
   expect(state.meter.used).toBe(6);
   expect([...files]).toEqual([]);

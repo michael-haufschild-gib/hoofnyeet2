@@ -12,6 +12,7 @@ import type { RenderHost } from '../../../../packages/render/src/index';
 import { type FuryAction, furySim } from '../../src/sim/def';
 import type { FuryOptions } from '../../src/sim/fresh';
 import { STEP } from '../../src/sim/tuning';
+import type { FuryArt } from '../../src/view/art';
 import type { Layout } from '../../src/view/stage';
 import { perfectBot, recordFury } from '../support/fury-bot';
 import { callFury, expect, furyState, seekTick } from './fury-fixtures';
@@ -67,6 +68,18 @@ export async function simMoved(page: Page) {
     polling: 50,
   });
   return (await simTime(page)) - from;
+}
+
+/** Every expected sheet has to be both decoded and resident before advancing the held fight. */
+export async function checkStaged(page: Page, sheets: string[]) {
+  const pending = await page.evaluate((paths) => {
+    const art: FuryArt = Reflect.get(Object(window.__kiln), 'art');
+    return paths.filter(
+      (path) =>
+        !art.ready(path) || !Reflect.get(art.get(path).source, 'residentBytes'),
+    );
+  }, sheets);
+  expect(pending).toEqual([]);
 }
 
 /** Every media path the page requests, with its query. */

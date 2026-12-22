@@ -3,52 +3,31 @@ import type { UploadQueue } from '../../../../../packages/render/src/index';
 import { KNOCKOUT_CUES } from '../../content/finish';
 import { isGadget, type PerkId } from '../../sim/types/perk-ids';
 import type { FuryArt } from '../art';
-import { gearIcon, openingIcons, SHOE_SHEET } from '../pictures';
+import { BOSS_LOOT, gearIcon, openingIcons, SHOE_SHEET } from '../pictures';
 import { costumePath } from '../players/program';
 import { PERK_CRIES } from './procs';
-import { SOUVENIR_ART } from '../../sim/gear/tour';
 import { PERKS } from '../../sim/gear/perks';
 import type { Show } from '../show';
 import { pictureOf } from './acts';
 
-/** Gear no shop sells any more. A dead boss still coughs it up. */
-const ATTIC = ['balloon', 'hatch', 'loose', 'rat', 'sneeze', 'tram', 'wings'];
-
-/** Every icon in the gear cupboard. */
-const SHELF = [...PERKS.map((perk) => perk.id), ...ATTIC].map(
-  (id) => '/arcade/gear/' + id + '.webp',
-);
-
-/** Sheets of small junk: cell size, columns and how many cells are worth throwing. */
-const JUNK = [
-  { path: '/arcade/understudies.webp', size: 48, columns: 12, cells: 120 },
-  { path: '/arcade/arcade-icons.webp', size: 160, columns: 3, cells: 9 },
-  { path: '/arcade/kit-rally.webp', size: 192, columns: 3, cells: 6 },
-] as const;
-const SHEETS = [
-  ...JUNK,
-  { path: '/arcade/kit-surgery.webp', size: 256, columns: 3, cells: 6 },
-] as const;
-
-const LOOSE = [
-  '/art/carnage/turnstile.webp',
-  '/art/sprites/magnetic-horseshoe.webp',
-  '/art/sprites/wing-right.webp',
-  ...SOUVENIR_ART,
-];
+export { LOOT_ART } from '../pictures';
 
 // The trophy enters first. The fountain, then the two judges, follow.
 // The surgery sheet also mends wounds in combat and must already be bound.
 const VERDICT = [
   SHOE_SHEET,
-  ...JUNK.map((sheet) => sheet.path),
+  ...BOSS_LOOT.junk.map((sheet) => sheet.path),
   costumePath('tribunal'),
   costumePath('objection'),
 ];
 
 /** Only a machine or a proc can jump ahead of the nine newest distinct icons in combat. */
 export function verdictPictures(perks: readonly PerkId[]) {
-  const hidden = new Set([...VERDICT, ...SHELF.slice(-ATTIC.length), ...LOOSE]);
+  const hidden = new Set([
+    ...VERDICT,
+    ...BOSS_LOOT.retired,
+    ...BOSS_LOOT.loose,
+  ]);
   const front = new Set(openingIcons(perks));
   for (const { id } of PERKS) {
     const path = gearIcon(id);
@@ -76,14 +55,12 @@ export function offerVerdict(
     uploads.stageBackdrop(art.get(path), handoff ? 'handoff' : 'prop');
 }
 
-/** Pictures to fetch ahead of the first dead boss. */
-export const LOOT_ART = [...SHELF, ...SHEETS.map((s) => s.path), ...LOOSE];
-
 /** One piece of junk off the sheets, or now and then something bigger. */
 function junk(show: Show): Texture {
-  const pick = Math.floor(show.roll() * (SHEETS.length * 3 + LOOSE.length));
-  const sheet = SHEETS[Math.floor(pick / 3)];
-  if (!sheet) return show.art.get(LOOSE[pick - SHEETS.length * 3] ?? '');
+  const { sheets, loose } = BOSS_LOOT;
+  const pick = Math.floor(show.roll() * (sheets.length * 3 + loose.length));
+  const sheet = sheets[Math.floor(pick / 3)];
+  if (!sheet) return show.art.get(loose[pick - sheets.length * 3] ?? '');
   const cell = Math.floor(show.roll() * sheet.cells);
   const { size, columns } = sheet;
   const x = (cell % columns) * size;
@@ -161,9 +138,10 @@ function toss(show: Show, texture: Texture, shot: Toss) {
 export function lootFountain(show: Show, x: number, y: number) {
   // Let a handful break through even a full Riverdance. Keep the fighters in front.
   const fighters = show.stage.world.getChildIndex(show.stage.actors);
+  const { shelf } = BOSS_LOOT;
   for (let i = 0; i < 40; i += 1) {
-    const shelf = SHELF[Math.floor(show.roll() * SHELF.length)] ?? '';
-    const texture = i % 4 === 3 ? junk(show) : show.art.get(shelf);
+    const path = shelf[Math.floor(show.roll() * shelf.length)] ?? '';
+    const texture = i % 4 === 3 ? junk(show) : show.art.get(path);
     toss(show, texture, {
       from: 'boss',
       order: i < 32 ? i : fighters + i,

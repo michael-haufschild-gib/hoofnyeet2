@@ -1,9 +1,12 @@
 import type { RenderHost } from '../../../../packages/render/src/index';
 import { catalog, type ImageId } from '../assets.gen';
 import { isGadget, type PerkId } from '../sim/types/perk-ids';
+import { PERKS } from '../sim/gear/perks';
+import { SOUVENIR_ART } from '../sim/gear/tour';
 import { mutatorsAt } from '../sim/gear/mutators';
 import { recruitAt, withCrew } from '../sim/gear/crew';
 import { bossAt } from '../sim/content/realms';
+import { ACTORS } from '../sim/content/roster';
 import { isSolarBoss } from '../sim/content/bosses';
 import { SUPERS } from '../sim/combat/supers';
 import { nextSpecial } from '../sim/combat/charge';
@@ -11,7 +14,12 @@ import { HATS, hatsWorn } from '../sim/gear/rank';
 import { isEncore } from '../sim/types/special';
 import type { FuryState, SuperId } from '../sim/types/types';
 import { FAN_SHEET, TOUR_RAILS, tracksideFiles } from './arena/supporters';
-import { actorPath, costumePath, headlinerPath } from './players/program';
+import {
+  actorPath,
+  costumePath,
+  headlinerPath,
+  sheetPath,
+} from './players/program';
 
 /** Organs thrown by a kick and dropped by the rain. */
 export const GIBS = [
@@ -107,15 +115,76 @@ const AUTO: Partial<Record<SuperId, readonly string[]>> = {
   ufo: [actorPath('ufo'), '/art/sprites/jam.webp'],
 };
 
+/** Gear no shop sells any more. A dead boss still coughs it up. */
+const ATTIC = [
+  'balloon',
+  'hatch',
+  'loose',
+  'rat',
+  'sneeze',
+  'tram',
+  'wings',
+].map((id) => '/arcade/gear/' + id + '.webp');
+
+/** Every icon in the gear cupboard. */
+const SHELF = [...PERKS.map(({ id }) => gearIcon(id)), ...ATTIC];
+
+/** Sheets of small junk: cell size, columns and how many cells are worth throwing. */
+const JUNK = [
+  { path: '/arcade/understudies.webp', size: 48, columns: 12, cells: 120 },
+  { path: '/arcade/arcade-icons.webp', size: 160, columns: 3, cells: 9 },
+  { path: '/arcade/kit-rally.webp', size: 192, columns: 3, cells: 6 },
+] as const;
+const SHEETS = [
+  ...JUNK,
+  { path: SURGERY, size: 256, columns: 3, cells: 6 },
+] as const;
+
+const LOOSE = [
+  '/art/carnage/turnstile.webp',
+  '/art/sprites/magnetic-horseshoe.webp',
+  '/art/sprites/wing-right.webp',
+  ...SOUVENIR_ART,
+];
+
+/** The throw order and the loader share this inventory, including retired gear. */
+export const BOSS_LOOT = {
+  shelf: SHELF,
+  retired: ATTIC,
+  junk: JUNK,
+  sheets: SHEETS,
+  loose: LOOSE,
+};
+
+/** Pictures to fetch ahead of the first dead boss. */
+export const LOOT_ART = [...SHELF, ...SHEETS.map((s) => s.path), ...LOOSE];
+
+const REMAINS = [
+  GRAVE,
+  actorPath('ghost'),
+  actorPath('skeleton'),
+  actorPath('reaper'),
+  ...PONY_BITS.map((bit) => '/art/sprites/' + bit.name + '.webp'),
+];
+
 const IMPACT_PAGES = new Set([
-  ...GIBS.map((id) => catalog.entries[id].url),
-  ...(AUTO.nuke ?? []),
-  STUNT_ICONS,
+  ...LOOT_ART,
+  ...REMAINS,
+  ...COMMON,
+  ...MUGS,
+  ...EXTRAS,
+  ...HAT_FILES,
+  BANDWAGON,
+  GAS,
+  WEATHER,
+  ...Object.values(AUTO).flat(),
+  ...Object.values(ACTORS).map(({ art }) =>
+    'file' in art ? art.file : sheetPath(art.sheet),
+  ),
   ENCORE_ICONS,
-  SURGERY,
 ]);
 
-/** Let the loader bind the first rush, opening hit and SPECIAL artwork while the GPU has room. */
+/** Stage only booked cast, moving props and effects. Leave the paintings on their own budget. */
 export function desktopPictures(
   render: Pick<RenderHost, 'trackPicture' | 'uploads'>,
 ): RenderHost['trackPicture'] {
@@ -124,6 +193,9 @@ export function desktopPictures(
     if (
       path.startsWith('/arcade/cast/') ||
       path.startsWith('/arcade/post/') ||
+      path.startsWith('/arcade/acts/') ||
+      path.startsWith('/arcade/scenery/') ||
+      path.startsWith('/arcade/stomp-') ||
       IMPACT_PAGES.has(path)
     )
       render.uploads.stageOpening(texture, url, files);
@@ -134,11 +206,7 @@ export function desktopPictures(
 const APPROACH = [
   BANDWAGON,
   SURGERY,
-  GRAVE,
-  actorPath('ghost'),
-  actorPath('skeleton'),
-  actorPath('reaper'),
-  ...PONY_BITS.map((bit) => '/art/sprites/' + bit.name + '.webp'),
+  ...REMAINS,
   '/arcade/cast/curtain-call.webp',
   costumePath('tribunal'),
   costumePath('objection'),

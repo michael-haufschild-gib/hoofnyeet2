@@ -527,6 +527,11 @@
           "value": 105,
           "wp": "Fury G875 · Honor a return to a dented helmet in traffic",
           "reason": "Keep one recovery on the original approach when a second clang reopens the same helmet after a contested turn in levels 37–48. Preserve a focused kick, earlier encounters and all existing protection."
+        },
+        {
+          "value": 106,
+          "wp": "Fury G889 · Resolve simultaneous crowd damage once",
+          "reason": "Take one blow from the heaviest opponent reaching Buttercup on the same tick. Preserve the original protection, the two-blow minimum and one damage reaction regardless of approach order."
         }
       ],
       "viewRules": [

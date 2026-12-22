@@ -2,25 +2,28 @@ import assert from 'node:assert/strict';
 import { before, test, type TestContext } from 'node:test';
 import { bookRoadshow } from '../../../src/view/players/booking';
 import { Litter } from '../../../src/view/arena/litter';
-import { FURY_CUES, type FuryCue } from '../../../src/audio/cues';
-import { openingSounds } from '../../../src/audio/stream';
+import type { FuryCue } from '../../../src/audio/cues';
 import { placeEnemy } from '../../../src/sim/combat/paths';
-import { standardRoute } from '../../../src/sim/content/realms';
+import { realmArt, standardRoute } from '../../../src/sim/content/realms';
+import { venueAt } from '../../../src/sim/content/venues';
 import { createFury } from '../../../src/sim/sim';
 import { STEP } from '../../../src/sim/tuning';
 import type { FuryEvent } from '../../../src/sim/types/types';
+import { ambience } from '../../../src/view/ambience';
 import { CastView } from '../../../src/view/cast';
 import type { TicketHolder } from '../../../src/view/players/fall';
 import {
   sheetPath,
   stageParts,
-  stopArt,
+  venuePainting,
 } from '../../../src/view/players/program';
 import { PonyView } from '../../../src/view/pony-view';
+import type { Show } from '../../../src/view/show';
 import { marchingSheep, playButtons } from '../../combat/entrants';
 import { shoeTip } from '../../rigs/shoe-tip';
 import { shaderCanvas } from '../../support/shader-canvas';
 import { theatre, isPaintedSprite } from '../../support/theatre';
+import { hangPainting, mountPainting } from '../workshop';
 
 before(() => bookRoadshow());
 
@@ -56,24 +59,70 @@ async function lane(t: TestContext, tier: 0 | 3 = 3) {
     floor.destroy({ children: true, context: true });
     pony.shadow.destroy({ context: true });
   });
-  return { s, actors, cast, pony, sounds, show, submerge };
+  return { s, actors, cast, pony, sounds, show, submerge, art };
 }
 
-void test('the flume keeps the bubble cel, arm and recorded splash even on the second and third circuits', () => {
-  const s = createFury({ seed: 40 });
+void test('the visible rising flume sounds once on a cold retry and once after a later trip finishes fading', async (t) => {
+  const { art, s, cast, sounds, show, submerge } = await lane(t);
   s.route = standardRoute();
-  const arm = stageParts(18);
-  if (!arm) throw new Error('Missing arm');
-  for (const stop of [17, 41, 65]) {
-    const paths = stopArt(s.route, stop, 'opening');
-    assert.equal(paths.has(sheetPath('kit-bubbles')), true);
-    assert.equal(paths.has(arm), true);
-    assert.equal(openingSounds(s, stop).includes('water'), true);
+  await art.load(realmArt('reef'));
+  const expected: string[] = [];
+  for (const [stop, fade] of [
+    [17, 0],
+    [41, 0.6],
+  ] as const) {
+    const venue = venueAt(s.route, stop);
+    s.stop = stop;
+    s.phase = fade ? 'wave' : 'intro';
+    await art.load(venuePainting(venue));
+    const painting = await mountPainting(art, venue, fade);
+    const fit = hangPainting(t, painting);
+    submerge();
+    const stage = { scenery: { live: painting } };
+    const arena = { sign: { report() {} }, omens: { mark() {} } };
+    const field = { stage, arena, cast, bodies: -1 } as unknown as Show;
+    const pose = (at: number) => {
+      s.time = stop * 30 + at;
+      painting.place(0, at, 3);
+      ambience(field, s);
+      show();
+    };
+    pose(0);
+    pose(fade + 0.58);
+    assert.deepEqual(sounds, expected);
+    pose(fade + 0.61);
+    expected.push('flume-dive');
+    assert.deepEqual(sounds, expected);
+    fit(568, 320);
+    pose(fade + 0.61);
+    if (fade) {
+      const rocket = (after: number) => {
+        const at = fade + 0.61 + after;
+        const e = marchingSheep(s, stop * 30 + at + 0.14, 1);
+        pose(at);
+        const remains = cast.take(e.uid, true);
+        if (!remains) throw new Error('No swimmer');
+        const kill: Kill = {
+          type: 'kill',
+          ...e,
+          cause: 'drive',
+          grade: 'perfect',
+          chain: 2,
+          points: 100,
+        };
+        s.enemies.length = 0;
+        const jet = cast.dive?.eject(kill, remains, 'fling');
+        assert.equal(jet?.sprite.parent?.label, 'bubble rocket');
+      };
+      rocket(1.18);
+      assert.deepEqual(sounds, expected);
+      rocket(1.58);
+      expected.push('flume-breach');
+    }
+    pose(fade + 2.8);
+    assert.deepEqual(sounds, expected);
+    cast.clear();
   }
-  const cue = FURY_CUES.named['flume-breach'];
-  assert.equal(cue.sound, 'water');
-  assert.equal(cue.max, 1);
-  assert.ok((cue.gapMs ?? 0) >= 600);
 });
 
 void test('the nearest swimmers paddle in opposite directions and put their feet back at maximum assisted reach', async (t) => {

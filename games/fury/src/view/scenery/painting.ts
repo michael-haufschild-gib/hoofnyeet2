@@ -24,7 +24,7 @@ class Landscape {
   readonly front = new Container();
   readonly details;
   private cutoff = 1;
-  private readonly depths;
+  readonly depths;
 
   constructor(picture: Texture, art: FuryArt, scene: Venue) {
     this.image = new Sprite(picture);
@@ -109,6 +109,11 @@ export class Painting {
   /** The neighbour on the far side of the seam never supplies another wheel. */
   get mill() {
     return this.main.details instanceof Windmill ? this.main.details : null;
+  }
+
+  /** A short screen can see the mirror while the main strip is parked. */
+  get flumeFlooded() {
+    return this.main.depths?.flooded || this.mirror.depths?.flooded;
   }
 
   constructor(picture: Texture, art: FuryArt, venue: Venue, fade: number) {

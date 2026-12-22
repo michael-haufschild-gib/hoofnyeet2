@@ -67,6 +67,12 @@ function leave(show: Show, s: FuryState) {
  */
 export function ambience(show: Show, s: FuryState) {
   const { omens, sign } = show.arena;
+  if (
+    (s.phase === 'intro' || s.phase === 'wave') &&
+    show.cast.dive &&
+    show.stage.scenery.live?.flumeFlooded
+  )
+    show.cast.dive.flood(s.time);
   const alive = s.phase === 'wave' || s.phase === 'boss';
   omens.dying = alive && s.pony.maxHearts > 1 && s.pony.hearts <= 1;
   omens.mark(s.checkpoint.tries);

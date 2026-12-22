@@ -59,7 +59,7 @@ function soundsOf(): Set<string> {
   return sounds;
 }
 
-void test('all 234 rules of FURY_CUES including both guard lanes, tin parry and demolition results play a sound from the effects catalogue', () => {
+void test('all 235 rules of FURY_CUES including the rising flume and its rockets play a sound from the effects catalogue', () => {
   assert.equal(FURY_CUES.named['both-barrels'].sound, 'upgrade');
   assert.equal(FURY_CUES.named['kill-rupture'].sound, 'blood-bag');
   assert.equal(FURY_CUES.named['kill-bouquet'].sound, 'bouquet-chomp');
@@ -71,6 +71,7 @@ void test('all 234 rules of FURY_CUES including both guard lanes, tin parry and 
     assert.equal(FURY_CUES.named[cue].gapMs, 42);
   }
   assert.equal(FURY_CUES.named.parry.sound, 'tooth-plink');
+  assert.equal(FURY_CUES.named['flume-dive']?.sound, 'water');
   assert.equal(FURY_CUES.named['flume-breach'].sound, 'water');
   assert.equal(FURY_CUES.named['rib-snap'].sound, 'gore-ignite');
   assert.equal(FURY_CUES.named['scrap-wah'].sound, 'lose');
@@ -78,7 +79,7 @@ void test('all 234 rules of FURY_CUES including both guard lanes, tin parry and 
   const played = soundsOf();
   assert.equal(
     Object.keys(FURY_CUES.named).length + Object.keys(FURY_CUES.on).length,
-    234,
+    235,
   );
   assert.deepEqual(
     [...played].filter((sound) => !loaded.has(sound)),

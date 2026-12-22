@@ -48,7 +48,7 @@ export class FlumeDive {
   private readonly cues?: Pick<FuryCues, 'play'>;
   private readonly next = { [-1]: 0, 1: 0 };
   private air: FlumeAir | null = null;
-  private sounded = -1;
+  private nextSplash = 0;
   private taken = 0;
   private time = 0;
   private span = 0;
@@ -132,9 +132,16 @@ export class FlumeDive {
     if (this.active) this.air?.breathe(pony, this.time, this.quality.get());
   }
 
+  /** Both cues use the same recording. Let the first wave play its full 1.3 seconds. */
+  flood(time: number) {
+    if (this.nextSplash || !this.air) return;
+    this.nextSplash = time + 1.3;
+    this.cues?.play('flume-dive');
+  }
+
   private splash(ev: Knockout) {
-    if (!this.active || this.time - this.sounded < 0.7) return;
-    this.sounded = this.time;
+    if (!this.active || this.time < this.nextSplash) return;
+    this.nextSplash = this.time + 0.7;
     this.cues?.play('flume-breach', ev.side > 0 ? 0.89 : 0.16);
   }
 

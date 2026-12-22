@@ -75,6 +75,11 @@ export class SunkenFlume {
     this.view.addChild(flumeFossil(print));
   }
 
+  /** Wait for a visible surge above the bed, independent of the trip's fade. */
+  get flooded() {
+    return this.fill >= 0.25;
+  }
+
   fit(top: number, lane: number) {
     this.time = -1;
     // On a cinemascope crop leave room for every refracted row to turn.

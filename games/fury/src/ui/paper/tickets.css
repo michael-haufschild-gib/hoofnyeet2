@@ -49,7 +49,7 @@
   display: grid;
   place-items: center;
   position: relative;
-  border-bottom: 2px dashed #41132785;
+  border-bottom: 2px dashed var(--slit, #41132785);
   background-color: var(--stock);
   background-image: repeating-conic-gradient(
     from 10deg at 50% 54%,
@@ -67,17 +67,53 @@
   bottom: -0.56em;
   width: 0.7em;
   height: 1.1em;
-  background: var(--ink);
+  background: var(--slit, var(--ink));
+  box-shadow: var(--squirt, none);
+  border-radius: 0 2em 2em 0;
+  transform-origin: 0 50%;
+  pointer-events: none;
 }
 
 .fury-prize-art::before {
   left: -0.06em;
-  border-radius: 0 2em 2em 0;
 }
 
 .fury-prize-art::after {
-  right: -0.06em;
-  border-radius: 2em 0 0 2em;
+  left: calc(100% + 0.06em);
+  rotate: 180deg;
+}
+
+/* Unsteered Confirm takes the first perk even if a lesson comes first.
+   Let only its tear line bleed until a button really takes focus. */
+.fury-perks:focus:has(.fury-tray-hint) .fury-perk:first-child,
+[data-kiln-pad] .fury-perk:focus,
+.fury-perk:focus-visible,
+.fury-perk:enabled:active {
+  --slit: #b6133a;
+  --squirt:
+    0.4em 0 0 -0.16em #d41c44, 0.66em -0.14em 0 -0.21em #ed2b45,
+    1.07em 0.09em 0 -0.21em #b6133a;
+  --pinch: fury-ticket-squeeze;
+  background: linear-gradient(167deg, #fff5a3 53%, #ffdb61 53.5%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .fury-prize-art::before,
+  .fury-prize-art::after {
+    animation: var(--pinch, none) 0.34s ease-out;
+  }
+}
+
+@keyframes fury-ticket-squeeze {
+  from {
+    transform: scale(0.45, 0.85);
+  }
+  32% {
+    transform: scale(1.25, 0.81);
+  }
+  61% {
+    transform: scale(0.94, 1.04);
+  }
 }
 
 .fury-prize-art > :is(img, .fury-machine-icon) {
@@ -201,7 +237,7 @@
   .fury-prize-art {
     grid-row: span 2;
     border: 0;
-    border-right: 2px dashed #41132785;
+    border-right: 2px dashed var(--slit, #41132785);
     padding: 0;
     box-shadow:
       inset 0 3px #fffc,
@@ -210,17 +246,16 @@
 
   .fury-prize-art::before,
   .fury-prize-art::after {
-    right: -0.52em;
-    left: auto;
-    bottom: -0.08em;
-    width: 1em;
-    height: 0.61em;
-    border-radius: 1em 1em 0 0;
+    left: calc(100% + 1px);
+    bottom: -0.58em;
+    width: 0.61em;
+    height: 1em;
+    rotate: -90deg;
   }
 
   .fury-prize-art::before {
-    top: -0.08em;
-    border-radius: 0 0 1em 1em;
+    top: -0.58em;
+    rotate: 90deg;
   }
 
   .fury-prize-art > :is(img, .fury-machine-icon) {

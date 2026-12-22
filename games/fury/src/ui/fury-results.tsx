@@ -159,11 +159,12 @@ function Findings({
       </p>
       <FuryStats
         stats={[
-          free
+          free || fresh || save.best === 0
             ? { label: 'Kills', value: tally.kills }
             : { label: 'Best', value: save.best },
           { label: 'Combo', value: tally.bestCombo },
           { label: 'Perfect', value: accuracy + '%' },
+          { label: 'Retry score', value: state.checkpoint.tally.score },
           { label: 'Style', value: '\u2605' + tally.style },
           { label: 'Deaths', value: tally.deaths },
         ]}
@@ -216,7 +217,11 @@ function Retry({ state, onAgain }: Pick<ResultsProps, 'state' | 'onAgain'>) {
     >
       <TitleGlyph name="play" />
       <span>
-        Again<small>level {state.stop + 1}, perks and all</small>
+        Again
+        <small>
+          Level {state.stop + 1} ·{' '}
+          {state.checkpoint.perks.length ? 'perks kept' : 'full health'}
+        </small>
       </span>
     </MenuButton>
   );

@@ -108,6 +108,57 @@
   filter: drop-shadow(0 2px #fff2d0);
 }
 
+/* Buttercup kicks the rail at the R.I.P. flip. Stamp the slip on the same
+   kick, then let the loose ink catch up. Leave every figure readable. */
+@media (prefers-reduced-motion: no-preference) {
+  .fury-final {
+    transform-origin: 90% 65%;
+    animation: fury-carbon-copy 0.28s ease-out 0.98s;
+  }
+
+  .fury-hoofprint {
+    animation: fury-counterstamp 0.25s ease-out 0.98s backwards;
+  }
+
+  .fury-spatter {
+    transform-origin: 49% 44%;
+    animation: fury-ink-spit 0.26s ease-out 1.03s backwards;
+  }
+}
+
+@keyframes fury-carbon-copy {
+  25% {
+    transform: translateY(2px) rotate(-0.64deg);
+  }
+  63% {
+    transform: rotate(0.32deg);
+  }
+}
+
+@keyframes fury-counterstamp {
+  from {
+    transform: rotate(-29deg) scale(0);
+  }
+  27% {
+    transform: rotate(-14deg) scale(1.16, 0.92);
+  }
+  58% {
+    transform: rotate(-19deg) scale(0.96, 1.07);
+  }
+}
+
+@keyframes fury-ink-spit {
+  from {
+    transform: scale(0);
+  }
+  38% {
+    transform: scale(0.91, 0.78);
+  }
+  72% {
+    transform: scale(1, 0.89);
+  }
+}
+
 .fury-score {
   line-height: 1;
   text-shadow: 0 0.05em #f4b650;
@@ -133,6 +184,8 @@
 }
 
 .fury-final .fury-records {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) repeat(2, minmax(0, 1fr));
   width: 100%;
   gap: 0.74em 0.6em;
   padding: 0.74em 0.4em;
@@ -143,12 +196,12 @@
   line-height: 1;
 }
 
-.fury-final .fury-records > div {
-  flex: 1 1 22%;
+.fury-final .fury-records > div:nth-child(4) :is(dt, dd) {
+  color: #83f5d4;
 }
 
-.fury-final .fury-records > div:first-child {
-  flex-basis: 42%;
+.fury-final .fury-records > div:nth-child(3n + 1) dd {
+  font-size: min(1.3em, 6.8cqw);
 }
 
 .fury-final .fury-records dt {

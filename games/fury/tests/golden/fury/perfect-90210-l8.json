@@ -2,35 +2,19 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 104,
+    "rules": 105,
     "hz": 120,
     "options": { "seed": 90210 },
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 104,
-      "from": 103,
-      "reason": "Give the headliners close attacks, a rolling wheel, a crew, breakable support and borrowed limbs. Vary exchanges between partners and later visits. Keep each counter on the ordinary controls with a visible physical target.",
-      "summary": {
-        "coins": [699, 668],
-        "end": [31072, 29954],
-        "levelSeconds": [
-          [
-            26.258333333333333, 23.158333333333335, 26.008333333333333,
-            25.816666666666666, 27.191666666666666, 31.3, 27.516666666666666,
-            29.683333333333334
-          ],
-          [
-            26.258333333333333, 23.158333333333335, 26.008333333333333,
-            23.108333333333334, 25.2, 28.316666666666666, 30.025,
-            25.541666666666668
-          ]
-        ],
-        "score": [1275650, 1131870]
-      },
+      "rules": 105,
+      "from": 104,
+      "reason": "Keep one recovery on the original approach when a second clang reopens the same helmet after a contested turn in levels 37–48. Preserve a focused kick, earlier encounters and all existing protection.",
+      "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 103,
+        "baselineRules": 104,
         "rows": 72,
         "outside": []
       }

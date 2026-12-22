@@ -23,6 +23,59 @@ function clang(level: number, speed: number, riders = 0, tries = 0, shift = 0) {
   return { s, tin };
 }
 
+type Contest = 'turn' | 'crowd' | 'focused' | 'miss';
+
+function openBrim(contest: Contest, open: number, shift: number) {
+  const { s, tin } = clang(40, 741.6, 3, 0, shift);
+  if (contest === 'turn') marchingSheep(s, (shift + 44) * STEP, -1);
+  if (contest === 'crowd' || contest === 'focused')
+    marchingSheep(s, (shift + 64) * STEP, 1).v = 500;
+  if (contest !== 'focused') {
+    while (s.step < shift + 43) playButtons(s);
+    const away = playButtons(s, 'L');
+    assert.equal(
+      away.find((e) => e.type === 'kick')?.grade,
+      contest === 'turn' ? 'perfect' : 'whiff',
+    );
+  }
+  while (s.step < shift + open - 1) playButtons(s);
+  const ring = playButtons(s, 'R');
+  assert.equal(ring.find((e) => e.type === 'clang')?.uid, tin.uid);
+  return { s, tin };
+}
+
+function brimReply(contest: Contest, open: number, reply: number, shift = 0) {
+  const { s, tin } = openBrim(contest, open, shift);
+  while (s.step < shift + reply) {
+    const events =
+      s.step + 1 === shift + reply ? playButtons(s, 'R') : playButtons(s);
+    const result = events.find(
+      (e) => (e.type === 'hurt' || e.type === 'hit') && e.uid === tin.uid,
+    );
+    if (result) return [result.type, s.step - shift];
+  }
+  return [];
+}
+
+void test('a contested turn back to the same helmet keeps the fixed third kick through an earlier opening', () => {
+  for (const shift of [0, 305627]) {
+    for (const contest of ['turn', 'crowd'] as const) {
+      for (const open of [60, 64]) {
+        assert.deepEqual(brimReply(contest, open, 84, shift), ['hit', 84]);
+      }
+      assert.deepEqual(brimReply(contest, 60, 85, shift), ['hit', 85]);
+      assert.deepEqual(brimReply(contest, 60, 86, shift), ['hurt', 85]);
+    }
+  }
+});
+
+void test('the old contact stands for a focused hoof or an empty turn with no second attacker', () => {
+  for (const contest of ['focused', 'miss'] as const) {
+    assert.deepEqual(brimReply(contest, 60, 84), ['hurt', 82]);
+    assert.deepEqual(brimReply(contest, 64, 84), ['hit', 84]);
+  }
+});
+
 void test('fast helmets give less ground before and during overtime and Again restores the full shove', () => {
   for (const [level, speed, riders, tries, ticks] of [
     [25, 600, 0, 0, 32],

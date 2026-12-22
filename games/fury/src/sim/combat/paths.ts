@@ -7,6 +7,7 @@ import {
   SPAWN,
   STEP,
   STRIKE,
+  WHIFF_LOCK,
 } from '../tuning';
 import type { Enemy, EnemyKind, Grid, Side } from '../types/types';
 
@@ -347,12 +348,22 @@ export function knockBack(e: Enemy, time: number, at: number) {
 }
 
 /** The cracked brim buckles long enough for one reply, without giving a later hit a longer shove. */
-export function catchBrim(e: Enemy, time: number, ticks: number) {
+export function catchBrim(
+  e: Enemy,
+  time: number,
+  ticks: number,
+  contested: boolean,
+) {
+  const approach = (STRIKE - CONTACT) / CREEP;
+  // Price the turn from this approach before the second clang moves it.
+  // An earlier opening can use the time left on the same defender.
+  if (contested) e.brimUntil = e.at + approach + WHIFF_LOCK;
+  else if (e.brimUntil !== undefined) delete e.brimUntil;
   // End midway between samples so translating a fight along the clock
   // cannot move the last possible kick. Never bring a later contact forward.
   const span = (ticks - 0.5) * STEP;
   if (!reachesDuringLock(e, time + span)) return;
-  e.at = Math.max(e.at, time + span - (STRIKE - CONTACT) / CREEP);
+  e.at = Math.max(e.at, time + span - approach);
   e.shove = { from: e.d, at: time, span };
 }
 

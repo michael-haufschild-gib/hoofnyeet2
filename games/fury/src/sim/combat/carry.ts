@@ -3,6 +3,7 @@ import {
   catchBrim,
   knockBack,
   reachesDuringLock,
+  withinReach,
   type EnemyPlacement,
 } from './paths';
 import { bystander, rampage } from './slay';
@@ -101,6 +102,24 @@ export function scuff(s: FuryState, side: Side) {
   tired[side] = s.time + SCUFF;
 }
 
+function crowdedHoof(s: FuryState, e: Enemy) {
+  for (const other of s.enemies) {
+    if (other === e || other.side !== e.side || other.crossed) continue;
+    if (other.hp <= 0 || bystander(other)) continue;
+    if (withinReach(other, s.time, s.mods.reach, false)) return true;
+  }
+  return false;
+}
+
+// The dent records a swing on this side. The last committed swing can only
+// be on the far side if Buttercup turned away during that same exchange.
+function contestedReturn(s: FuryState, e: Enemy) {
+  if (s.stop < 36 || s.stop >= 48) return false;
+  const last = s.pony.lastKick;
+  if (last.at === s.time || last.side === e.side) return false;
+  return last.grade !== 'whiff' || crowdedHoof(s, e);
+}
+
 /** A dent stays on the same ticket. Only the last clang opens it to this hoof. */
 export function ringTin(s: FuryState, e: Enemy) {
   const until = s.pony.scuffedUntil?.[e.side];
@@ -123,7 +142,7 @@ export function ringTin(s: FuryState, e: Enemy) {
   e.rung = until;
   if (!e.dent) return giveGround(s, e);
   const reply = s.stop < 48 ? 22 : s.stop < 72 ? 19 : 17;
-  catchBrim(e, s.time, reply);
+  catchBrim(e, s.time, reply, contestedReturn(s, e));
 }
 
 function giveGround(s: FuryState, e: Enemy) {

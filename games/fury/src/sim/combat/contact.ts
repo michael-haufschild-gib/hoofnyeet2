@@ -160,7 +160,21 @@ function hitCover(s: FuryState) {
   return s.stop < SHARED_MERCY ? INVULN * 2 : 1.6;
 }
 
+// Resolve existing protection first. Leave the contest, grade and movement
+// of every timely reply alone until this helmet would actually take a heart.
+function holdBrim(s: FuryState, e: Enemy) {
+  const until = e.brimUntil;
+  if (until === undefined || !beforeDeadline(s.time, until)) return false;
+  if (e.rung !== s.pony.scuffedUntil?.[e.side]) return false;
+  if ((e.previousD ?? 0) <= CONTACT_EDGE) return false;
+  const ticks = Math.ceil((until - s.time) / STEP - 1e-7);
+  e.shove = { from: e.d, at: s.time, span: (ticks - 0.5) * STEP };
+  delete e.brimUntil;
+  return true;
+}
+
 function hurt(s: FuryState, e: Enemy) {
+  if (holdBrim(s, e)) return;
   const pony = s.pony;
   const mail = fanMail(s);
   pony.hearts -= contactDamage(s, e, mail);

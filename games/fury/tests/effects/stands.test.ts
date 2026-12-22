@@ -137,12 +137,14 @@ void test('a smaller stand changing worlds releases the old crowd including a fl
 
 void test('the sheep on opposite sides watch Buttercup and only the splashed sheep ducks behind the fence', (t) => {
   const { crowd, wool } = field(t);
-  const frame = { ...FRAME, edge: 180 };
+  // The two sheep now flank different guests, three seats to either side.
+  const frame = { ...FRAME, edge: 220 };
   crowd.update(frame);
   const row = showing(crowd, wool);
   const left = row.find((fan) => fan.x < -240);
   const right = row.find((fan) => fan.x > 120);
   if (!left || !right) throw new Error('The sheep need opposite seats');
+  assert.equal(left.renderable && right.renderable, true);
   assert.deepEqual(
     [Math.sign(left.scale.x), Math.sign(right.scale.x)],
     [1, -1],

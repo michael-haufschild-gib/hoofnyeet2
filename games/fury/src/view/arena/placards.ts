@@ -87,11 +87,11 @@ export class Placards {
   private offset = 0;
 
   /** Each stop has a local heckler and a different set of travelling fans. */
-  setRealm(id: RealmId) {
+  setRealm(id: RealmId, reviews = 0) {
     this.begin();
     this.end();
     this.realm = id;
-    this.offset = REALMS.findIndex((realm) => realm.id === id);
+    this.offset = REALMS.findIndex((realm) => realm.id === id) + reviews;
   }
 
   private make(): Placard {

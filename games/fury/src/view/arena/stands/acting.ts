@@ -1,10 +1,11 @@
 import { Container, Sprite, Texture } from 'pixi.js';
-import { ease } from '../../../../../../packages/core/src/index';
+import { type CapsPort, ease } from '../../../../../../packages/core/src/index';
 import { actorDef, type ActorId } from '../../../sim/content/roster';
 import type { FuryArt } from '../../art';
 import { stained } from '../litter';
 import { bringsSign } from '../placards';
-import type { FanId, Supporter } from '../supporters';
+import type { FanId } from '../supporters';
+import type { CrowdTicket } from './seating';
 import { TicketMask } from '../../ward/gallery';
 
 // Socket centre and separation as percentages of the untrimmed drawing.
@@ -30,14 +31,27 @@ const EYES: Partial<Record<FanId | ActorId, Sockets>> = {
   snooze: [42, 48, 26],
 };
 
-/** A seat's original casting and launch variation, independent of the show's dice. */
+/** A seat's size and launch variation, independent of the show's dice. */
 export function seatVariation(n: number) {
   const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
   return x - Math.floor(x);
 }
 
+const ABSENCE = 4;
+
 function arc(t: number) {
   return t > 0 && t < 1 ? 4 * t * (1 - t) : 0;
+}
+
+// A long snout needs a shorter bow. Leave eight units of the half-seat
+// for the pole and eight for the pupils at full extension. An ordinary
+// lean, look and rave together can swing through 0.63 radians.
+function bowRoom(eyes: Sockets | undefined, width: number, height: number) {
+  if (!eyes) return 1;
+  const [x, y, gap] = eyes;
+  const snout = (Math.abs(x - 50) + gap / 2) * width * 0.01;
+  const sweep = (100 - y) * height * 0.01 * 0.63;
+  return Math.max(0, Math.min(1, (48 - snout) / sweep));
 }
 
 /** Acting keyed by track position, so a fan keeps its timing and stains when the camera pans. */
@@ -49,9 +63,14 @@ export class Spectator {
   readonly reach: number;
   private readonly normal: number;
   private readonly size: number;
+  private readonly balance: number;
   private readonly delay: number;
   private readonly tempo: number;
   private readonly cell: number;
+  private readonly act: CrowdTicket['act'];
+  private encore = false;
+  private missing?: Spectator;
+  private side = 0;
   private salute = -9;
   private reaction = -9;
   private shove = 0;
@@ -65,7 +84,14 @@ export class Spectator {
   stare = 0;
   gaze = 1;
 
-  constructor(art: FuryArt, cell: number, who: Supporter, covered = false) {
+  constructor(
+    art: FuryArt,
+    cell: number,
+    ticket: CrowdTicket,
+    covered: boolean,
+  ) {
+    const { who } = ticket;
+    this.act = ticket.act;
     this.cell = cell;
     this.picture = 'fan' in who ? art.fan(who.fan) : art.actor(who.actor);
     this.sockets = EYES['fan' in who ? who.fan : who.actor];
@@ -79,6 +105,7 @@ export class Spectator {
     this.sign = bringsSign(cell);
     const tall = 76 + seatVariation(cell + 9) * 22;
     this.size = tall / this.picture.height;
+    this.balance = bowRoom(this.sockets, this.picture.width * this.size, tall);
     this.reach = Math.max(
       this.sign ? 174 : 0,
       this.picture.width * this.size * 0.64 + tall * 0.66,
@@ -88,11 +115,13 @@ export class Spectator {
   /** The cheer reaches the next seat later. A second kick can redirect a look mid-jump. */
   cheer(now: number, distance: number) {
     this.target = Math.sign(distance);
-    if (now - this.salute > 0.56) this.salute = now + Math.abs(distance) / 2400;
+    if (now - this.salute <= 0.56) return;
+    this.salute = now + Math.abs(distance) / 2400;
+    this.encore = !this.encore;
   }
 
   /** A neighbour ducks at a near miss as well as a direct hit. */
-  flinch(now: number, direction: number, force: number) {
+  private flinch(now: number, direction: number, force: number) {
     if (now - this.reaction < 0.36) {
       this.strength = Math.max(this.strength, force);
       return;
@@ -122,8 +151,82 @@ export class Spectator {
     this.gaze = recoil > 0 ? -this.shove : stareAt;
   }
 
+  /** A knock cancels the spectator's own interest in a missing neighbour. */
+  leave() {
+    this.out = ABSENCE;
+    this.missing = undefined;
+  }
+
+  /** Follow the seat itself so an interrupted or off-camera return can't
+   * leave a ghost reaction on a timer. */
+  witness(now: number, side: number, victim: Spectator) {
+    if (this.out > 0) return;
+    this.missing = victim;
+    this.side = side;
+    this.flinch(now, -side, 0.74);
+  }
+
+  private doubleTake(left: number) {
+    if (left <= 0) return 0;
+    const t = ABSENCE - left - 0.62 - this.delay * 0.14;
+    return arc(t / 0.53) + arc((t - 0.6) / 0.31) * 0.64;
+  }
+
+  private jump(early: number, late: number, cheer: number, rave: number) {
+    switch (this.act) {
+      case 'point':
+        return Math.max(cheer * 9, rave * 0.35);
+      case 'duck':
+        return Math.max(late * 18, rave * 0.56);
+      case 'bounce':
+        return Math.max(
+          this.encore ? early * 22 + late * 31 : early * 31 + late * 22,
+          rave,
+        );
+    }
+  }
+
+  private tip(early: number, late: number) {
+    switch (this.act) {
+      case 'point':
+        return early * 0.49 - late * 0.2;
+      case 'duck':
+        return late * 0.17 - early * 0.35;
+      case 'bounce':
+        return (early - late) * (this.encore ? 0.23 : -0.23);
+    }
+  }
+
+  private sway(
+    cycle: number,
+    toward: number,
+    peek: number,
+    chant: number,
+    wild: number,
+  ) {
+    const wind = Math.sin(3.4 * cycle + this.cell);
+    const idle = toward * (0.07 + 0.19 * peek) + this.aim * 0.12 + wind * 0.05;
+    if (wild <= 0) return idle;
+    return idle + wild * Math.sin(chant * Math.PI * 2 + this.cell) * 0.2;
+  }
+
+  private jolt(age: number, brace: number, spring: number, recoil: number) {
+    if (recoil <= 0) return 0;
+    return (
+      this.shove *
+      (brace * 0.45 - spring * 0.22 + recoil * Math.sin(age * 42) * 0.24)
+    );
+  }
+
   /** Plants the feet at the seat. Its x also aims the incoming body, so lean at the waist. */
-  pose(body: Sprite, time: number, dt: number, phase: number, frenzy: number) {
+  pose(
+    body: Sprite,
+    time: number,
+    dt: number,
+    phase: number,
+    frenzy: number,
+    motion: CapsPort['motion'],
+  ) {
     const age = time - this.reaction;
     const recoil = age < 0.62 ? this.strength * (1 - age / 0.62) : 0;
     const brace = age < 0.34 ? this.duck(age) : 0;
@@ -134,36 +237,44 @@ export class Spectator {
     const cycle = time * this.tempo + this.delay * 7;
     const wild = Math.min(1, frenzy * 4);
     const chant = (cycle % 0.91) / 0.91;
+    const chantHop = arc(chant * 1.8) * 25;
+    const chantSkip = arc((chant - 0.56) * 3) * 11;
+    const rave = wild * (chantHop + chantSkip);
+    const swing = motion === 'full' ? 1 : 0.25;
+    const early = arc((cue - 0.08) / 0.17);
+    const late = arc((cue - 0.27) / 0.17);
     const cheer = arc((cue - 0.08) / 0.36);
     const stomp = arc(cue / 0.08) + arc((cue - 0.44) / 0.14);
-    const hop = Math.max(
-      cheer * 31,
-      wild * (arc(chant * 1.8) * 25 + arc((chant - 0.56) * 3) * 11),
-    );
-    // Fans peer around the next seat at different moments, then retreat.
+    const cringe = this.act === 'duck' ? arc(cue / 0.3) : 0;
+    const left = this.missing?.out ?? 0;
+    const watch = this.doubleTake(left);
+    const shock = arc((0.31 - left) / 0.31);
+    const witness = Math.max(watch, shock) * (1 - recoil);
+    if (witness > 0.15) this.gaze = this.side;
+    const jump = this.jump(early, late, cheer, rave);
+    const hop = swing * (jump * (1 - witness) + shock * 17 * (1 - recoil));
+    const fold = swing * cringe * (1 - witness);
     const peek = arc((cycle % 5.9) / 1.1);
-    const wind = Math.sin(3.4 * cycle + this.cell);
-    const lean = toward * (0.07 + 0.19 * peek) + this.aim * 0.12 + wind * 0.05;
-    const jolt =
-      recoil > 0
-        ? this.shove *
-          (brace * 0.45 - spring * 0.22 + recoil * Math.sin(age * 42) * 0.24)
-        : 0;
-    const kick =
-      wild > 0 ? wild * Math.sin(chant * Math.PI * 2 + this.cell) * 0.2 : 0;
+    const start = this.sway(cycle, toward, peek, chant, swing * wild);
+    const gesture = toward * this.tip(early, late);
+    const turn = start * (1 - swing * Math.max(early, late)) + swing * gesture;
+    const glance = this.side * (watch * 0.49 - shock * 0.42);
+    const tilt =
+      this.balance * turn * (1 - witness) + swing * glance * (1 - recoil);
     const climb = ease.outBack(1 - this.out / 0.35);
-    const squash = brace * 0.51 + stomp * 0.14 - spring * 0.14;
+    const squash =
+      Math.max(brace * 0.51, fold * 0.4, swing * stomp * 0.14) - spring * 0.14;
     const bob = 2 - 2 * Math.cos((phase + this.delay) * Math.PI * 2);
     body.y = -12 - bob - (hop * (1 - brace) + spring * 12) * climb;
-    body.rotation = (lean + kick) * (1 - brace) + jolt;
+    body.rotation = tilt * (1 - brace) + this.jolt(age, brace, spring, recoil);
     body.scale.set(
       this.size * (this.normal * toward || 1) * (1 + squash * 0.42),
       this.size * climb * (1 - squash),
     );
     body.tint = this.tint;
-    this.shield = Math.max(brace, peek * 0.45);
+    this.shield = Math.max(brace, peek * 0.45, fold, shock * swing);
     const gape = this.cell % 2 === 0 ? cheer * 0.92 : peek * peek * 0.77;
-    this.stare = Math.max(spring, gape) * climb;
+    this.stare = Math.max(spring, gape * (1 - fold), witness * swing) * climb;
   }
 }
 

@@ -1,10 +1,10 @@
 import { Container, Sprite, Texture } from 'pixi.js';
-import { ease } from '../../../../../packages/core/src/index';
+import { type CapsPort, ease } from '../../../../../packages/core/src/index';
 import type { RealmId } from '../../sim/content/realms';
 import type { FuryArt } from '../art';
 import { Placards } from './placards';
 import { AudienceFaces, seatVariation, Spectator } from './stands/acting';
-import { TRACKSIDE } from './supporters';
+import { audienceParty, audienceSeat } from './stands/seating';
 
 /** The crowd stands a row back, so it is drawn this much smaller. */
 const DEPTH = 0.78;
@@ -49,6 +49,8 @@ export class Crowd {
   private readonly placards = new Placards();
   private readonly art: FuryArt;
   private realm: RealmId = 'farm';
+  private party = audienceParty('farm', 0, 0);
+  motion: CapsPort['motion'] = 'full';
   private rail = Texture.EMPTY;
   private rattle = -9;
   private struck = 0;
@@ -72,7 +74,8 @@ export class Crowd {
   }
 
   /** Seats a new world's crowd behind a new fence. */
-  setRealm(id: RealmId) {
+  setRealm(id: RealmId, seed = 0, stop = 0) {
+    this.party = audienceParty(id, seed, stop);
     this.realm = id;
     this.fans.clear();
     this.frenzy = 0;
@@ -89,7 +92,7 @@ export class Crowd {
       flyer.sprite.texture = Texture.EMPTY;
     }
     this.faces.clear();
-    this.placards.setRealm(id);
+    this.placards.setRealm(id, this.party.reviews);
     this.rail = this.art.rail(id);
     for (const sprite of this.rails) sprite.texture = this.rail;
   }
@@ -97,12 +100,10 @@ export class Crowd {
   private fan(cell: number) {
     const known = this.fans.get(cell);
     if (known) return known;
-    const crowd = TRACKSIDE[this.realm].crowd;
-    const who = crowd[Math.floor(seatVariation(cell) * crowd.length)];
     const fan = new Spectator(
       this.art,
       cell,
-      who ?? { fan: 'cowFan' },
+      audienceSeat(this.party.row, cell),
       this.realm === 'morgue',
     );
     this.fans.set(cell, fan);
@@ -221,14 +222,15 @@ export class Crowd {
     const fan = this.fan(cell);
     if (fan.out > 0) return false;
     // A body can hit an offscreen seat hard enough to send it back into view.
-    if (!seat.renderable) fan.pose(seat, this.clock, 0, 0, this.frenzy);
+    if (!seat.renderable)
+      fan.pose(seat, this.clock, 0, 0, this.frenzy, this.motion);
     this.launch(seat, cell, dir);
     seat.visible = false;
     this.faces.drop(seat);
     this.placards.drop(cell);
-    fan.out = 4;
-    this.fans.get(cell - 1)?.flinch(this.clock, -1, 0.74);
-    this.fans.get(cell + 1)?.flinch(this.clock, 1, 0.74);
+    fan.leave();
+    this.fans.get(cell - 1)?.witness(this.clock, 1, fan);
+    this.fans.get(cell + 1)?.witness(this.clock, -1, fan);
     this.ring(cell * SPACING);
     return true;
   }
@@ -241,7 +243,14 @@ export class Crowd {
     sprite.x = cell * SPACING - this.scroll;
     sprite.renderable = Math.abs(sprite.x) <= this.edge + fan.reach;
     if (!sprite.renderable) return;
-    fan.pose(sprite, frame.time, frame.dt, frame.phase, this.frenzy);
+    fan.pose(
+      sprite,
+      frame.time,
+      frame.dt,
+      frame.phase,
+      this.frenzy,
+      this.motion,
+    );
     const down = this.startle(sprite, fan);
     this.faces.watch(this.art, fan, sprite, this.edge, down);
     if (fan.out === 0 && fan.sign)

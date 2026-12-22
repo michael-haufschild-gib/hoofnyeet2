@@ -26,7 +26,7 @@ export type RunLevel<G extends GameTypes> = Level<
 export interface PumpParts<G extends GameTypes, R extends HostRender> {
   readonly def: GameDef<G, R>;
   readonly render: R;
-  readonly platform: Pick<Platform, 'deviceClass' | 'frames'>;
+  readonly platform: Pick<Platform, 'deviceClass' | 'frames' | 'powerSaving'>;
   readonly cues: CuePlanner<G['state'], G['event']>;
   readonly scene: Scene<G>;
   /** The run's clock, which each level's start zeroes once tick 0's views are built. */
@@ -151,7 +151,11 @@ export class FramePump<G extends GameTypes, R extends HostRender> {
       cadence.reset();
       return true;
     }
-    return cadence.due(ms, resized || this.transitioned);
+    return cadence.due(
+      ms,
+      resized || this.transitioned,
+      this.parts.platform.powerSaving?.get() ?? false,
+    );
   }
 
   /** Judge intervals only while drawing. A new resolution has to precede both the presenter and this frame's paint. */

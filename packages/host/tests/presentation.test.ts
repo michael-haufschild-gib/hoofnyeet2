@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
+import { signal } from '../../core/src/index.ts';
 import { metronomeTaps } from '../../testkit/src/index.ts';
 import { legacyPresenter, type Presenter } from '../src/index.ts';
 import {
@@ -84,6 +85,86 @@ void test('phones stay native at 45, 60, 90 and 144 Hz and a desktop keeps every
   const desktop = await show(t, false);
   assert.deepEqual(desktop.playSecond(120), [120, 120]);
   assert.deepEqual(desktop.playSecond(120), [120, 120]);
+});
+
+void test('Battery Saver halves a stable mobile 90 Hz display and releases it on the first uncapped callback', async (t) => {
+  const phone = await show(t);
+  const powerSaving = signal(false);
+  Object.assign(phone.platform, { powerSaving });
+  assert.deepEqual(phone.playSecond(90), [90, 90]);
+  powerSaving.set(true);
+  phone.playSecond(90);
+  const prior = { ...phone.calls };
+  assert.deepEqual(phone.playSecond(90), [90, 45]);
+  assert.deepEqual(
+    [
+      phone.calls.ticks - prior.ticks,
+      phone.calls.tracking - prior.tracking,
+      phone.calls.ui - prior.ui,
+    ],
+    [120, 45, 90],
+  );
+  assert.deepEqual(phone.playSecond(60), [60, 60]);
+  phone.playSecond(120);
+  assert.deepEqual(phone.playSecond(120), [120, 60]);
+  phone.playSecond(90);
+  assert.deepEqual(phone.playSecond(90), [90, 45]);
+  powerSaving.set(false);
+  assert.deepEqual(phone.playSecond(90), [90, 90]);
+});
+
+void test('a battery-limited 90 Hz phone preserves both stamps, the UI and the full replay at evenly spaced draws', async (t) => {
+  const phone = await show(t);
+  const computer = await show(t, false);
+  for (const view of [phone, computer]) {
+    Object.assign(view.platform, { powerSaving: signal(true) });
+    view.playSecond(90);
+    const at = view.platform.frames.ms;
+    const before = view.render.draws;
+    const slots: number[] = [];
+    view.platform.press('L', at + 1);
+    view.platform.press('R', at + 3);
+    for (let i = 1; i <= 90; i++) {
+      const n = view.render.draws;
+      view.platform.frame(at + Math.round((i * 1000) / 90));
+      if (n !== view.render.draws) slots.push(i);
+      if (i === 1)
+        assert.deepEqual(view.run.log().inputs, [
+          [121, 'L'],
+          [121, 'R'],
+        ]);
+    }
+    const step = view === phone ? 2 : 1;
+    assert.equal(view.render.draws - before, 90 / step);
+    assert.deepEqual(
+      slots.slice(1).map((n, i) => n - (slots[i] ?? 0)),
+      Array(90 / step - 1).fill(step),
+    );
+  }
+  assert.deepEqual(phone.run.log(), computer.run.log());
+  assert.deepEqual(phone.run.ui.get(), computer.run.ui.get());
+});
+
+void test('a saving phone does not mistake a short burst, a missed frame or a pause for a new 90 Hz cadence', async (t) => {
+  const { platform, render, playSecond, run } = await show(t);
+  const powerSaving = signal(true);
+  Object.assign(platform, { powerSaving });
+  for (const hz of [45, 60, 144]) assert.deepEqual(playSecond(hz), [hz, hz]);
+  playSecond(90);
+  const at = platform.frames.ms;
+  const draws = render.draws;
+  for (const i of [2, 3, 4]) platform.frame(at + (i * 1000) / 90);
+  assert.equal(render.draws - draws, 2);
+  run.pause();
+  platform.frame(at + 300);
+  run.resume();
+  const previous = render.draws;
+  for (let i = 1; i <= 10; i++) platform.frame(at + 300 + (i * 1000) / 90);
+  assert.equal(render.draws - previous, 10);
+  assert.deepEqual(playSecond(60), [60, 60]);
+  playSecond(90);
+  for (let i = 0; i < 8; i++) assert.deepEqual(playSecond(90), [90, 45]);
+  assert.equal(render.quality.get(), 0);
 });
 
 void test('two thumb presses on a deferred callback land on the original tick with the same input log and checks as desktop', async (t) => {

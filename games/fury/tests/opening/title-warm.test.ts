@@ -206,26 +206,34 @@ void test('a broken picture while browsing makes a fresh request on Play and lea
   }
 });
 
-void test('a muted title waits for the button bubble even without a theme', async (t) => {
-  const { audio, held } = await openingRoom(t, 128);
-  audio.setMix({ music: false, effects: false });
-  const { signals, resume } = stalled(t);
-  const leave = audio.menu.open(new FakeLifecycle());
-  const ready = audio.titleReady;
-  try {
-    assert.equal(
-      await Promise.race([ready.then(() => true), setImmediate(false)]),
-      false,
-    );
-    assert.deepEqual([...signals.keys()], ['/audio/hay-bubble.mp3']);
-    resume();
-    await ready;
-    assert.deepEqual(held('hay-bubble', 'barn-burner'), ['hay-bubble']);
-  } finally {
-    resume();
-    leave();
-  }
-});
+for (const music of [false, true]) {
+  const asset = music ? 'barn-burner' : 'hay-bubble';
+  const path = '/audio/' + asset + '.mp3';
+  void test(`the title and preview wait for ${asset} when music is ${music ? 'on' : 'off'}`, async (t) => {
+    const { audio, held } = await openingRoom(t, 128);
+    audio.setMix({ music, effects: false });
+    const { signals, resume } = stalled(t, music ? [path] : undefined);
+    const leave = audio.menu.open(new FakeLifecycle());
+    const ready = [audio.titleReady, audio.previewReady];
+    try {
+      for (const gate of ready)
+        assert.equal(
+          await Promise.race([gate.then(() => true), setImmediate(false)]),
+          false,
+        );
+      assert.deepEqual([...signals.keys()], [path]);
+      if (music)
+        assert.deepEqual(held('hay-bubble', 'barn-burner'), ['hay-bubble']);
+      resume();
+      await Promise.all(ready);
+      const expected = music ? ['hay-bubble', 'barn-burner'] : ['hay-bubble'];
+      assert.deepEqual(held('hay-bubble', 'barn-burner'), expected);
+    } finally {
+      resume();
+      leave();
+    }
+  });
+}
 
 void test('an oversized pair of title images retires speculation and releases the bitmaps', async (t) => {
   const { audio, requests } = await openingRoom(t, 2048);

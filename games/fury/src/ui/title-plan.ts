@@ -47,7 +47,7 @@ async function warmTitle(
   );
   const [fight] = await Promise.allSettled([
     loadFight(host),
-    audio.titleReady,
+    audio.previewReady,
     document.fonts.ready,
     ...Array.from(art, (image) => image.decode()),
   ]);
@@ -61,7 +61,7 @@ function canWarm(host: PreparedHost, prefersReducedData: () => boolean) {
   );
 }
 
-/** Wait for the visible title and its music before borrowing download slots. */
+/** Give the title and its recordings first use of the network. */
 function watchTitle(
   host: PreparedHost,
   audio: FuryAudio,

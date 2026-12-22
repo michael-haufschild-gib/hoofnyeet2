@@ -2,6 +2,7 @@ import { test, type Page } from '@playwright/test';
 import { FURY_SAVE } from '../../src/save/save';
 import {
   expect,
+  FIFTH_LEVEL,
   furyState,
   prepare,
   runPlaying,
@@ -11,9 +12,9 @@ import {
 } from './fury-fixtures';
 
 /** Watch real Web Audio sources before prepare's cut at the speakers. */
-async function listen(page: Page, setup: Setup = {}) {
+async function listen(page: Page, setup: Setup = {}, delayTheme = false) {
   await prepare(page.context(), { boot: { hold: true, seed: 11 }, ...setup });
-  await page.addInitScript(() => {
+  await page.addInitScript((holdTitle) => {
     const sources: AudioBufferSourceNode[] = [];
     const decoded = new WeakSet<AudioBuffer>();
     const decode = Reflect.get(BaseAudioContext.prototype, 'decodeAudioData');
@@ -24,6 +25,11 @@ async function listen(page: Page, setup: Setup = {}) {
         ...args: Parameters<BaseAudioContext['decodeAudioData']>
       ) {
         const recording = await Reflect.apply(decode, this, args);
+        if (holdTitle && Math.round(recording.duration) === 42) {
+          await new Promise<void>((resolve) =>
+            Reflect.set(window, 'finishTitleDecode', resolve),
+          );
+        }
         decoded.add(recording);
         return recording;
       },
@@ -67,10 +73,12 @@ async function listen(page: Page, setup: Setup = {}) {
         unrecorded,
       }),
     });
-  });
+  }, delayTheme);
   await page.goto('/');
   await expect(
-    page.getByRole('button', { name: 'Start kicking' }),
+    page.getByRole('button', {
+      name: setup.save?.run ? 'Keep kicking' : 'Start kicking',
+    }),
   ).toBeVisible();
 }
 
@@ -108,6 +116,51 @@ async function activate(page: Page) {
     .toEqual({ pops: 2, loops: [42], devices: 1, unrecorded: 0 });
   expect(await saved(page)).toBe(before);
 }
+
+test('Continue previews the saved Moon during title decode and never starts the late title loop', async ({
+  page,
+}) => {
+  const opening: string[] = [];
+  page.on('request', (request) => {
+    const path = new URL(request.url()).pathname;
+    if (path === '/audio/moon.mp3' || path === '/art/sprites/torso.webp')
+      opening.push(path);
+  });
+  await listen(
+    page,
+    {
+      save: { run: FIFTH_LEVEL, tutorialDone: true },
+      boot: { seed: FIFTH_LEVEL.seed },
+    },
+    true,
+  );
+  await button(page, 'Controls').click();
+  await button(page, 'Back').press('Enter');
+  await page.waitForFunction(() => Reflect.has(window, 'finishTitleDecode'));
+  const before = await saved(page);
+  try {
+    await expect
+      .poll(() => [...opening].sort())
+      .toEqual(['/art/sprites/torso.webp', '/audio/moon.mp3']);
+    expect((await heard(page)).loops).toEqual([]);
+    expect(await saved(page)).toBe(before);
+    await startRun(page, 'Keep kicking');
+  } finally {
+    await page.evaluate(() => {
+      const finish: unknown = Reflect.get(window, 'finishTitleDecode');
+      if (typeof finish !== 'function') throw new Error('No held decoder');
+      finish();
+    });
+  }
+  await expect
+    .poll(() => heard(page))
+    .toMatchObject({ loops: [30], unrecorded: 0 });
+  expect((await furyState(page)).checkpoint.stop).toBe(4);
+  expect(opening.sort()).toEqual([
+    '/art/sprites/torso.webp',
+    '/audio/moon.mp3',
+  ]);
+});
 
 test('title controls, keyboard Play and the paused guide each click once and the title yields to the level and returns on quit', async ({
   page,

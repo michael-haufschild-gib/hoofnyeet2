@@ -36,23 +36,15 @@ async function rehearsal(page: Page, pair = false, live = false) {
 // The held page has no animation frames. A stray tap beyond the pair
 // window confirms the last SPECIAL without starting the next move.
 async function earnWithSpecialHeld(floor: Locator) {
-  await floor.evaluate((target) => {
-    const start = performance.now() - 600;
-    for (const [i, code] of [
-      'KeyA',
-      'KeyA',
-      'KeyS',
-      'KeyW',
-      'KeyD',
-    ].entries()) {
-      for (const type of ['keydown', 'keyup']) {
-        if (code === 'KeyW' && type === 'keyup') continue;
-        const event = new KeyboardEvent(type, { bubbles: true, code });
-        Object.defineProperty(event, 'timeStamp', { value: start + 150 * i });
-        target.dispatchEvent(event);
-      }
-    }
-  });
+  const page = floor.page();
+  for (const key of ['a', 'a', 's']) {
+    await page.clock.runFor(150);
+    await page.keyboard.press(key);
+  }
+  await page.clock.runFor(150);
+  await page.keyboard.down('w');
+  await page.clock.runFor(150);
+  await page.keyboard.press('d');
   await expect(floor.locator('.fury-practice-window')).toHaveAttribute(
     'data-playing',
     'true',
@@ -63,7 +55,13 @@ async function earnWithSpecialHeld(floor: Locator) {
 test('a fresh touch interrupts the earned show and immediately counts after a miss with SPECIAL held', async ({
   page,
 }) => {
+  await page.clock.install();
   const floor = await rehearsal(page);
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  const tap = async (pad: Locator, gap = 85) => {
+    await page.clock.runFor(gap);
+    await pad.tap();
+  };
   const hoof = button(floor, 'HOOF');
   const first = floor.locator('.fury-steps i').first();
   const target = await hoof.boundingBox();
@@ -73,34 +71,42 @@ test('a fresh touch interrupts the earned show and immediately counts after a mi
   if (!target || !during) throw new Error('The HOOF pad disappeared');
   expect(during.x).toBeCloseTo(target.x, 0);
   expect(during.y).toBeCloseTo(target.y, 0);
-  await button(floor, 'YEET').tap();
+  await tap(button(floor, 'YEET'));
   await expect(floor.locator('.fury-practice-window')).toHaveAttribute(
     'data-playing',
     'true',
   );
-  await hoof.tap();
+  await tap(hoof);
   await expect(first).toHaveText('HOOF');
   await page.keyboard.up('w');
   await expect(floor.locator('[data-result="next"]')).toBeVisible();
   await expect(floor.locator('[aria-current="step"] small')).toHaveText('2');
-  await button(floor, 'SPECIAL').tap();
+  await tap(button(floor, 'SPECIAL'), 350);
   await expect(floor.locator('[data-result="wrong"]')).toContainText(
     'Box 2 · Use HOOF.',
   );
-  await button(floor, 'YEET').tap();
+  await tap(button(floor, 'YEET'));
   await expect(floor.locator('[data-mark="miss"] i')).toHaveText('SPECIAL');
-  await hoof.tap();
+  await tap(hoof);
+  await tap(button(floor, 'SPECIAL'), 351);
+  await expect(floor.locator('[data-result="late"]')).toContainText(
+    'Box 2 · HOOF too late.',
+  );
+  await tap(hoof);
   await expect(first).toHaveText('HOOF');
-  await button(floor, 'YEET').tap();
+  await tap(button(floor, 'YEET'));
   await expect(floor.locator('[data-result="wrong"]')).toBeVisible();
   await earnWithSpecialHeld(floor);
   await page.keyboard.up('w');
+  await page.clock.runFor(85);
   await page.keyboard.down('a');
+  await page.clock.runFor(85);
   await page.keyboard.down('a');
   await expect(first).toHaveText('HOOF');
   await expect(floor.locator('.fury-steps i')).toHaveCount(1);
   await expect(floor.locator('[aria-current="step"] small')).toHaveText('2');
   await page.keyboard.up('a');
+  await page.clock.resume();
 });
 
 test('a mistaken held thumb cannot steal the first pair of a fresh attempt', async ({

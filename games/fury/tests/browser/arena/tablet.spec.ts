@@ -185,7 +185,7 @@ desktop(
 );
 
 desktop(
-  'level 34 puts the wardrobe, tourists and nuclear guests on the GPU before the first kick and plays without a second transfer',
+  'level 34 stages the desktop cast, first hits and special moves before the first kick with no repeat uploads',
   async ({ page, context }) => {
     const seed = 11;
     const resume = { ...createFury({ seed }).checkpoint, stop: 33 };
@@ -205,6 +205,17 @@ desktop(
         '/arcade/cast/belters.webp',
         '/arcade/cast/bravo.webp',
         '/arcade/post/opera.webp',
+        '/art/carnage/brain.webp',
+        '/art/carnage/heart.webp',
+        '/art/carnage/sausage.webp',
+        '/art/carnage/skin.webp',
+        '/art/sprites/bone.webp',
+        '/art/sprites/teeth.webp',
+        '/art/carnage/tooth.webp',
+        '/art/sprites/eye.webp',
+        '/arcade/stunts.webp',
+        '/arcade/encores.webp',
+        '/arcade/kit-surgery.webp',
         '/art/carnage/nuclear-cloud.webp',
         ...[0, 1, 2, 3].map((i) => '/arcade/lodger-' + i + '.webp'),
       ];

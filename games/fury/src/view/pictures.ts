@@ -37,6 +37,8 @@ export const MUGS = [
   '/arcade/reactions.webp',
 ] as const;
 
+const STUNT_ICONS = '/arcade/stunts.webp';
+
 /** Pictures the supers and the scenery need whatever the world. */
 const EXTRAS = [
   costumePath('overstuffed'),
@@ -45,7 +47,7 @@ const EXTRAS = [
   costumePath('shitstorm'),
   costumePath('bunker'),
   costumePath('forelock'),
-  '/arcade/stunts.webp',
+  STUNT_ICONS,
   '/art/sprites/helmet.webp',
   '/art/sprites/hay.webp',
   '/art/sprites/cube.webp',
@@ -105,7 +107,15 @@ const AUTO: Partial<Record<SuperId, readonly string[]>> = {
   ufo: [actorPath('ufo'), '/art/sprites/jam.webp'],
 };
 
-/** Keep the first rush, boss entrance and nuclear punchline off the upload path of a kick. */
+const IMPACT_PAGES = new Set([
+  ...GIBS.map((id) => catalog.entries[id].url),
+  ...(AUTO.nuke ?? []),
+  STUNT_ICONS,
+  ENCORE_ICONS,
+  SURGERY,
+]);
+
+/** Let the loader bind the first rush, opening hit and SPECIAL artwork while the GPU has room. */
 export function desktopPictures(
   render: Pick<RenderHost, 'trackPicture' | 'uploads'>,
 ): RenderHost['trackPicture'] {
@@ -114,7 +124,7 @@ export function desktopPictures(
     if (
       path.startsWith('/arcade/cast/') ||
       path.startsWith('/arcade/post/') ||
-      AUTO.nuke?.includes(path)
+      IMPACT_PAGES.has(path)
     )
       render.uploads.stageOpening(texture, url, files);
     else render.trackPicture(texture, url, files);

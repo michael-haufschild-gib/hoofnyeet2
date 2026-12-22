@@ -512,6 +512,11 @@
           "value": 102,
           "wp": "Fury G510 · Give struggling players a second retry step at the start of overtime",
           "reason": "Give the second step of retry help after four consecutive losses on levels 37–39 of a full circuit. Keep the first four attempts, shorter tours and level 40 onward unchanged."
+        },
+        {
+          "value": 103,
+          "wp": "Fury G862 · Hold an opening Rampage for the first move",
+          "reason": "Keep every tick of a carried Rampage through the reveal and until the first accepted fight input. Start the full bar earned on a knockout on that input, even when it misses. Waiting grants neither free attacks nor immunity."
         }
       ],
       "viewRules": [

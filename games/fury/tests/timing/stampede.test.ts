@@ -181,7 +181,7 @@ void test('the last normal visitor still rings the bell and a passing rush neith
   assert.ok(company(s).length > 0);
 });
 
-void test('an early boss with one exchange left banks a full meter through the win until a real hit on the next stage', () => {
+void test('an early boss with one exchange left banks a full meter through the win until the first press on the next stage', () => {
   const { s, host } = bossBout(1);
   const shot = bossLaunch(s, host);
   host.hp = 3;

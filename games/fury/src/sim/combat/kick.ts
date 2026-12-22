@@ -198,7 +198,8 @@ function whiff(s: FuryState, side: Side, free: boolean) {
 
 function chargeMiss(s: FuryState, side: Side, streak: number) {
   const pony = s.pony;
-  if (rampage(s)) return;
+  // A rehearsal kick during the reveal cannot erase the paid streak.
+  if (rampage(s) || s.meter.opening === 'remaining') return;
   if (s.mods.beans && !beforeDeadline(s.time, pony.beansAt)) {
     fart(s);
     return;

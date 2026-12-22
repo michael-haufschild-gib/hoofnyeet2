@@ -2,19 +2,19 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 102,
+    "rules": 103,
     "hz": 120,
     "options": { "seed": 2024 },
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 102,
-      "from": 101,
-      "reason": "Give the second step of retry help after four consecutive losses on levels 37–39 of a full circuit. Keep the first four attempts, shorter tours and level 40 onward unchanged.",
+      "rules": 103,
+      "from": 102,
+      "reason": "Keep every tick of a carried Rampage through the reveal and until the first accepted fight input. Start the full bar earned on a knockout on that input, even when it misses. Waiting grants neither free attacks nor immunity.",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 101,
+        "baselineRules": 102,
         "rows": 72,
         "outside": []
       }

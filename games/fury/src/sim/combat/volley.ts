@@ -14,7 +14,8 @@ import { dungStance } from './carry';
 import { kickable, releaseWaitingTaps, resolveTap } from './kick';
 import { stepMissiles } from './missiles';
 import { stepScripts } from './scripts';
-import { rampage } from './slay';
+import { igniteRage, rampage } from './slay';
+import { powerAvailable } from '../types/footwork';
 import {
   expireSpecial,
   refundSpecial,
@@ -41,6 +42,17 @@ function judgeOpening(s: FuryState) {
   else s.judgedFrom ??= 'practice';
 }
 
+function openingPress(s: FuryState, button: FuryState['inbox'][number]) {
+  if (!s.meter.opening) return false;
+  if (s.phase !== 'wave' && s.phase !== 'boss' && s.phase !== 'lull')
+    return false;
+  if (pressedLeg(button)) return true;
+  if (button === 'cancel' || button === 'sUp') return false;
+  const key = typeof button === 'object' ? button.key : button;
+  if (key === 'P') return powerAvailable(s.stop);
+  return s.meter.solo?.kind === 'gold' || s.meter.solo?.kind === 'command';
+}
+
 function drainInbox(s: FuryState) {
   const primed = primeDetonation(s);
   releaseWaitingTaps(s);
@@ -51,6 +63,10 @@ function drainInbox(s: FuryState) {
   // A reserved S cannot erase a target before both hooves have landed.
   for (const button of s.inbox) {
     takeButton(s, button);
+    if (openingPress(s, button)) {
+      delete s.meter.opening;
+      igniteRage(s);
+    }
     const side = pressedLeg(button);
     if (side) resolveTap(s, side, previousKickAt, covered || soloDung(s));
   }
@@ -60,7 +76,7 @@ function drainInbox(s: FuryState) {
 }
 
 function settleRampage(s: FuryState) {
-  if (s.meter.until === 0 || rampage(s)) return;
+  if (s.meter.until === 0 || s.meter.opening || rampage(s)) return;
   s.meter.until = 0;
   s.events.push({ type: 'rampage', on: false });
   splitWheel(s);
@@ -84,7 +100,10 @@ function bankKnockout(s: FuryState, from: number) {
 
 /** Close the input and collision windows together, before a defeated boss can dismiss the crowd. */
 export function resolveCombat(s: FuryState) {
-  const from = s.phase === 'boss' && !rampage(s) ? s.events.length : undefined;
+  const from =
+    s.phase === 'boss' && !s.meter.opening && !rampage(s)
+      ? s.events.length
+      : undefined;
   const attacks = s.events.length;
   expireSpecial(s);
   judgeOpening(s);

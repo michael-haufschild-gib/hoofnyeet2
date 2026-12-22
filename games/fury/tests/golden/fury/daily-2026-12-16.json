@@ -2,19 +2,27 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 102,
+    "rules": 103,
     "hz": 120,
     "options": { "seed": 832021923 },
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 102,
-      "from": 101,
-      "reason": "Give the second step of retry help after four consecutive losses on levels 37–39 of a full circuit. Keep the first four attempts, shorter tours and level 40 onward unchanged.",
-      "summary": {},
+      "rules": 103,
+      "from": 102,
+      "reason": "Keep every tick of a carried Rampage through the reveal and until the first accepted fight input. Start the full bar earned on a knockout on that input, even when it misses. Waiting grants neither free attacks nor immunity.",
+      "summary": {
+        "coins": [119, 120],
+        "end": [6694, 6821],
+        "levelSeconds": [
+          [24.025, 21.258333333333333],
+          [24.025, 22.316666666666666]
+        ],
+        "score": [76050, 79410]
+      },
       "balance": {
         "seeds": 200,
-        "baselineRules": 101,
+        "baselineRules": 102,
         "rows": 72,
         "outside": []
       }
@@ -23,11 +31,11 @@
   "bot": { "name": "perfect", "until": 2 },
   "summary": {
     "stops": 2,
-    "score": 76050,
+    "score": 79410,
     "deaths": 0,
-    "coins": 119,
-    "end": 6694,
-    "levelSeconds": [24.025, 21.258333333333333]
+    "coins": 120,
+    "end": 6821,
+    "levelSeconds": [24.025, 22.316666666666666]
   },
   "inputs": [
     [529, "L"],
@@ -64,9 +72,10 @@
     [5744, "R"],
     [5842, "L"],
     [6064, "L"],
-    [6479, { "pick": 0 }]
+    [6191, "R"],
+    [6606, { "pick": 0 }]
   ],
-  "end": 6694,
+  "end": 6821,
   "checks": [
     [0, "6836f172a7ebb8b8", "7ce3bb87b323eb42"],
     [120, "95520e1efaaa60e0", "741638a5c04d5548"],
@@ -98,31 +107,32 @@
     [3240, "c25d2e0bcaf46a16", "741638a5c04d5548"],
     [3360, "ee6d747b6606f192", "5db6d653183b9a6a"],
     [3480, "fde9478fcdaab48e", "741638a5c04d5548"],
-    [3600, "fd321864f51459ec", "f640664bf190b1c0"],
-    [3720, "c2f9e297991464fa", "aad17f481c378d6c"],
-    [3840, "a79499771e54c800", "9f7e944b065c7b18"],
-    [3960, "6eef4f77e7db057e", "dce167e3ae527d50"],
-    [4080, "684341647e1bb0ec", "458f40897c59a528"],
-    [4200, "356003abfdfcf3fc", "9ce2b7a5dfb0bcd4"],
-    [4320, "dcbc783a0f776a7c", "fc71b6945d4bb4ec"],
-    [4440, "6863edcb0a9a3762", "5215ec3ad97a1b1c"],
-    [4560, "7b311bed1d49924c", "a274885bc2577a70"],
-    [4680, "a98917b78b5851f0", "94465fbd5d325d78"],
-    [4800, "ec7c98640eb7995c", "21fe276af73b368c"],
-    [4920, "25f90f584e43e8c4", "6bfe6229d5aef342"],
-    [5040, "b611ccde1c710234", "cba6bd5cdf2d6e3c"],
-    [5160, "73a763f44458bd5c", "a8ac3faa35a22c5c"],
-    [5280, "426e5e5308d7b6b8", "753e09dfef3a30d8"],
-    [5400, "4585c28dfca8021c", "423561f05df4fce4"],
-    [5520, "ca40b66c8a4b27dc", "67630f712d2c382e"],
-    [5640, "24feda460de149b8", "3cc6acfc5c9e987c"],
-    [5760, "62bf66effe8e31ba", "5815663c134d7dfc"],
-    [5880, "144b4eed37e81c1e", "816047aede736a8c"],
-    [6000, "baf6e0272cac8e62", "a1ae2023105d61de"],
-    [6120, "75322a6484aba75c", "18d3662870448be4"],
-    [6240, "922fbbea3b4a2ad8", "741638a5c04d5548"],
-    [6360, "51aaf0bc2e1f23fc", "741638a5c04d5548"],
-    [6480, "cc776259587ac7a8", "f9b5460ed58b7948"],
-    [6600, "6c2ad0221c5cd9fc", "741638a5c04d5548"]
+    [3600, "0159c5792ebf7c94", "f640664bf190b1c0"],
+    [3720, "3d37f43edb161f68", "aad17f481c378d6c"],
+    [3840, "88d33372a6241f70", "9f7e944b065c7b18"],
+    [3960, "6b029182e8da3478", "dce167e3ae527d50"],
+    [4080, "fabed60734c3ea96", "dd0621a117b0a8e0"],
+    [4200, "deb5ede37c714824", "308a94f12fcf438c"],
+    [4320, "cf26428af46d7e58", "0fcf61a77e5da1a2"],
+    [4440, "b603ff21bd60aaa8", "c95280e4a352f7cc"],
+    [4560, "2a88ebc0a40bc214", "aeda036c3f013edc"],
+    [4680, "26f713faafdb23cc", "5408636c54ed48bc"],
+    [4800, "d2d932501e6e6134", "98bfd45642f23528"],
+    [4920, "d171be8456ac638c", "2fbf45fb7ca249d2"],
+    [5040, "257a86fbc5d8a668", "b05c5bb86de214ec"],
+    [5160, "0c2b42ea05677078", "f7934e753003c824"],
+    [5280, "774d281615479048", "a6c9a1ee11567bec"],
+    [5400, "944d18d0a7149b9c", "8c3e65957721233a"],
+    [5520, "602dcc07f8ac5a36", "f75bb4212a1e881a"],
+    [5640, "be93bb6f59b4f536", "5097d8c9c9550ac8"],
+    [5760, "48cc87fa4c83cce0", "a3a76cb23c990cd0"],
+    [5880, "9e99580cd2011e1c", "1b687c876c031918"],
+    [6000, "d792d6cd72c3c63e", "b57e3951a2ebd742"],
+    [6120, "f3381ebea1d7d314", "b063a1b6132afc5c"],
+    [6240, "712f70e94d881320", "9f803c311a120166"],
+    [6360, "5e21124f4578c604", "741638a5c04d5548"],
+    [6480, "2ae224b586d734c8", "741638a5c04d5548"],
+    [6600, "d14bd27ae31dd55c", "741638a5c04d5548"],
+    [6720, "ebf7b4267f32d344", "a14474a4d9340bfc"]
   ]
 }

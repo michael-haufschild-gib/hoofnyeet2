@@ -250,7 +250,7 @@ export class Hud {
     const { board } = layout;
     const { left, gaugeY, rageEnd, weaponStart, beforePause } =
       s.phase === 'boss' ? board.bout : board;
-    const raging = rampage(s);
+    const raging = s.meter.opening === 'remaining' || rampage(s);
     const span = RAMPAGE_TIME * s.mods.furyTime;
     const fill = raging ? (s.meter.until - s.time) / span : s.meter.rage;
     this.rage.title.text = rageTitle(s, raging);

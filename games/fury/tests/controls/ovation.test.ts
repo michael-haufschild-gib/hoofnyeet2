@@ -38,17 +38,21 @@ void test('winning keeps the victory stomp without looping hooves on the prize, 
     const moves = new PonyMoves(compiledPony());
     const markers = new Set<string>();
     let browsing = 0;
+    let waiting = 0;
     const end = s.step + 1800 + wait;
     while (s.step < end) {
       cues.at(s.step, s);
       moves.update(s, null);
       for (const event of moves.events) markers.add(s.phase + ':' + event.name);
       cues.pony(s, moves.events);
-      if (s.phase === 'wave' && !rampage(s)) break;
+      const wake = s.phase === 'wave' && s.meter.opening === 'remaining';
+      if (s.phase === 'wave' && !rampage(s) && !wake) break;
       const pick = s.phase === 'pick' && browsing++ === wait;
-      furySim.step(s, pick ? [{ pick: 0 }] : [], []);
+      const kick = wake && ++waiting === 22;
+      furySim.step(s, pick ? [{ pick: 0 }] : kick ? ['R'] : [], []);
     }
     assert.equal(s.phase, 'wave');
+    assert.equal(waiting, stop === 2 ? 22 : 0);
     assert.equal(browsing, stop === 55 ? 0 : wait + 1);
     assert.equal(markers.has('travel:footfall'), true);
     assert.equal(markers.has('pick:snort'), wait > 0);

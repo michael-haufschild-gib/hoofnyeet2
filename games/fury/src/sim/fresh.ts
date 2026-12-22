@@ -181,8 +181,15 @@ export function advanceFuryStop(s: FuryState) {
     s.meter.meter = Math.max(s.meter.meter, s.mods.headStart);
   }
   s.checkpoint = checkpointOf(s);
+  holdOpening(s.meter, s.checkpoint);
   s.watch = openingClock(s.checkpoint);
   s.levelStep = s.step;
+}
+
+function holdOpening(meter: Power, from?: Checkpoint | null) {
+  if (from?.rampage) meter.opening = 'remaining';
+  else if (from?.rage === 1) meter.opening = 'earned';
+  else delete meter.opening;
 }
 
 function openingPower(
@@ -194,7 +201,7 @@ function openingPower(
   const live = from?.rampage;
   const loaded = typeof bank === 'object' ? bank : undefined;
   const charge = typeof bank === 'number' ? Math.max(floor, bank) : floor;
-  return {
+  const power: Power = {
     meter: loaded ? 1 : charge,
     rage: from?.rage ?? 0,
     ...commandBank(from?.resting),
@@ -208,6 +215,8 @@ function openingPower(
     stretch: live?.stretch ?? 0,
     ...(live?.passenger ? { passenger: live.passenger } : {}),
   };
+  holdOpening(power, from);
+  return power;
 }
 
 function openingBank(from: Checkpoint | null) {

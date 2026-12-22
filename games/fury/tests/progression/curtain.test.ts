@@ -156,68 +156,6 @@ void test('a lethal hit waiting in a loaded barrel still leaves Buttercup able t
   assert.equal(s.pony.hearts, 3);
 });
 
-function lastReturn() {
-  const { s, host } = bossBout(1);
-  const shot = bossLaunch(s, host);
-  host.hp = 1;
-  for (let i = 0; i < 180 && shot.d > 98; i++) stepOnce(s);
-  const button = shot.side === 1 ? 'R' : 'L';
-  return { s, win: () => playButtons(s, button) };
-}
-
-void test('a knockout Perfect saves every Rampage second through a long pick without pausing recovery', () => {
-  const { s, win } = lastReturn();
-  s.meter.rage = 0.999;
-  s.pony.hearts -= 1;
-  s.pony.mendAt = s.time + 20;
-  const closing = win();
-  assert.equal(s.phase, 'clear');
-  assert.equal(closing.filter((e) => e.type === 'rampage').length, 0);
-  assert.equal(s.meter.rage, 1);
-  assert.equal(s.meter.until, 0);
-  const breakTime = standStill(s, s.time + 38);
-  assert.equal(s.phase, 'pick');
-  assert.equal(breakTime.filter((e) => e.type === 'heal').length, 1);
-  assert.equal(s.pony.hearts, s.pony.maxHearts);
-  assert.equal(s.meter.rage, 1);
-  playButtons(s, { pick: 0 });
-  assert.equal(s.phase, 'travel');
-  const opening = standStill(s, s.time + 3.1);
-  assert.deepEqual(
-    opening.filter((e) => e.type === 'rampage'),
-    [],
-  );
-  assert.equal(s.phase, 'wave');
-  assert.equal(s.checkpoint.rage, 1);
-  assert.equal(s.meter.rage, 1);
-  assert.equal(s.meter.until, 0);
-  marchingSheep(s, s.time + 0.035, 1);
-  const first = playButtons(s, 'R');
-  assert.deepEqual(
-    first.filter((e) => e.type === 'rampage'),
-    [{ type: 'rampage', on: true }],
-  );
-  assert.equal(s.meter.rage, 0);
-  assert.equal(Math.round((s.meter.until - s.time) / STEP), 960);
-});
-
-void test('a running Rampage with three seconds left expires once during the verdict without banking a second turn', () => {
-  const { s, win } = lastReturn();
-  startRampage(s, 3);
-  const until = s.meter.until;
-  win();
-  assert.equal(s.phase, 'clear');
-  assert.equal(s.meter.until, until);
-  assert.equal(s.meter.rage, 0);
-  const events = standStill(s, s.time + 12);
-  assert.deepEqual(
-    events.filter((e) => e.type === 'rampage'),
-    [{ type: 'rampage', on: false }],
-  );
-  assert.equal(s.meter.rage, 0);
-  assert.equal(s.meter.until, 0);
-});
-
 void test('a full bank with Wedding Crasher ignores a whiff and starts one unextended Disco Rampage on contact', () => {
   const s = createFury({ seed: 11, perks: ['vows', 'disco', 'honey'] });
   s.meter.rage = 1;
@@ -331,7 +269,15 @@ void test('a running Rampage spends only verdict and road ticks between fights w
     assert.equal(cold.meter.stretch, ticks ? 1 : 0);
     assert.equal(cold.meter.passenger, ticks ? 'sheep' : undefined);
     for (const s of [live, cold]) {
-      const events = [];
+      const waiting = standStill(s, s.time + 1.4);
+      assert.equal(s.phase, 'wave');
+      assert.deepEqual(
+        waiting.filter((e) => e.type === 'rampage'),
+        [],
+      );
+      const events = playButtons(s, 'R');
+      if (ticks)
+        assert.equal(Math.round((s.meter.until - s.time) / STEP), ticks);
       for (let i = 0; i < Math.max(ticks, 1); i++) events.push(...stepOnce(s));
       assert.deepEqual(
         events.filter((e) => e.type === 'rampage'),

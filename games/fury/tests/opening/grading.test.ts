@@ -110,12 +110,14 @@ void test('travel, Continue and Again judge the same first tomato and preserve a
   const { state: live } = recordFury(
     { seed },
     collectorBot(['pinball']),
-    (s) => s.stop === 2,
+    (s) => s.stop === 1 && s.phase === 'travel',
   );
+  // Grade ordinary kicks here. An earned Rampage can already reach the tomato.
+  live.meter.rage = 0;
+  live.meter.meter = 0;
+  while (live.phase === 'travel') playButtons(live);
   assert.deepEqual(live.perks, ['pinball', 'defib']);
-  // With a half bar going in, the last counter earns the Sun on the killing blow.
-  live.meter.meter = 0.5;
-  const resume = { ...live.checkpoint, auto: 0.5 };
+  const resume = live.checkpoint;
   const fresh = furySim.create({ seed, resume }, []);
   const again = furySim.create(
     { seed, resume: { ...resume, tries: 1 }, retry: 'death' },
@@ -164,4 +166,33 @@ void test('travel, Continue and Again judge the same first tomato and preserve a
     assert.equal(s.tally.whiffs, misses + 1);
     assert.equal(levelMarks(s), 27);
   }
+});
+
+void test('the level two knockout lets the first press reach the tomato on travel and Continue but loses that reach on death', () => {
+  const seed = 26;
+  const { state: live } = recordFury(
+    { seed },
+    collectorBot(['pinball']),
+    (s) => s.stop === 2,
+  );
+  const resume = live.checkpoint;
+  for (const s of [live, furySim.create({ seed, resume }, [])]) {
+    until(s, s.levelStep + 531);
+    assert.equal(s.meter.opening, 'earned');
+    const misses = s.tally.whiffs;
+    const first = playButtons(s, 'L');
+    assert.equal(Math.round((s.meter.until - s.time) / STEP), 960);
+    assert.equal(first.find((e) => e.type === 'kill')?.actor, 'tomato');
+    assert.equal(s.tally.whiffs, misses);
+  }
+  const tally = { ...resume.tally, deaths: resume.tally.deaths + 1 };
+  const again = furySim.create(
+    { seed, resume: { ...resume, tries: 1, tally }, retry: 'death' },
+    [],
+  );
+  until(again, again.levelStep + 531);
+  assert.equal(again.meter.opening, undefined);
+  const misses = again.tally.whiffs;
+  playButtons(again, 'L');
+  assert.equal(again.tally.whiffs, misses + 1);
 });

@@ -363,8 +363,10 @@ export function choosePerk(s: FuryState, index: number) {
 }
 
 function advanceTime(s: FuryState) {
-  // The choice already starts travel. Hold the deadline in whole ticks only while browsing.
-  if (s.phase === 'pick' && rampage(s))
+  // The workshop restores its own elapsed time when the bonus ends.
+  if (s.meter.opening === 'remaining' && s.phase !== 'demolition')
+    s.meter.until = (s.step + 1 + (s.checkpoint.rampage?.ticks ?? 0)) * STEP;
+  else if (s.phase === 'pick' && rampage(s))
     s.meter.until = (Math.round(s.meter.until / STEP) + 1) * STEP;
   tickFuryClock(s);
   s.step += 1;

@@ -197,6 +197,8 @@ export interface Power extends SpecialBank {
   meter: number;
   /** 0..1: style banked towards the next rampage. */
   rage: number;
+  /** A banked knockout ignites once. A carried timer resumes silently. */
+  opening?: 'earned' | 'remaining';
   /** Sim time until which the rampage lasts. */
   until: number;
   /** A full meter: the next tap fires `weapon` in the tapped direction. */

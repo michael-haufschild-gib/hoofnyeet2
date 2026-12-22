@@ -87,7 +87,7 @@ export function perkFired(s: FuryState, perk: PerkId) {
 
 /** True while the pony tramples attackers other than bosses. */
 export function rampage(s: FuryState, at = s.time) {
-  return beforeDeadline(at, s.meter.until);
+  return !s.meter.opening && beforeDeadline(at, s.meter.until);
 }
 
 /** Feeds the power meter; a full meter arms the super for the next tap. */
@@ -131,16 +131,16 @@ function glaze(s: FuryState) {
  */
 export function stokeRage(s: FuryState, amount: number) {
   const power = s.meter;
-  if (rampage(s) || power.rage >= 1) return;
+  if (power.opening || rampage(s) || power.rage >= 1) return;
   const lessons = Math.max(0, POWER_STOP - s.stop);
   const eager = 0.4 * (1 + (2 + lessons * 0.75) / (1 + s.stop));
   power.rage = Math.min(1, power.rage + amount * eager * s.mods.rageGain);
   igniteRage(s);
 }
 
-/** A knockout deposit waits for a landed swing on the next bill. */
-function igniteRage(s: FuryState) {
-  if (s.meter.rage < 1 || rampage(s)) return;
+/** Light a newly earned meter or the next bill's paid opening. */
+export function igniteRage(s: FuryState) {
+  if (s.meter.opening || s.meter.rage < 1 || rampage(s)) return;
   // A return and a single perfect buck can retire the early headliner.
   // Keep that last bell from eating a whole rush during the curtain call.
   if (

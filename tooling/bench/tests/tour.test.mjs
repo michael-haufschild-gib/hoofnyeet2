@@ -1,7 +1,47 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { replay } from '../../../packages/core/src/index.ts';
+import {
+  nextSpecial,
+  specialReady,
+} from '../../../games/fury/src/sim/combat/charge.ts';
+import { furySim } from '../../../games/fury/src/sim/def.ts';
 import { profileFiles } from '../fury/files.mjs';
 import { profileScenario, checkProfileReference } from '../fury/scenario.mjs';
+
+// The tour spends on the first incoming threat. A refunded draw can fire again.
+function checkSpecials(tour, presses) {
+  const due = [];
+  const moves = tour.stops.map(() => []);
+  const observer = {
+    ...furySim,
+    step(s, actions, events) {
+      if (
+        specialReady(s) &&
+        s.enemies.some((e) => e.kind !== 'vip' && !e.crossed && e.d <= 270)
+      ) {
+        const id = nextSpecial(s);
+        due.push([s.step + 1, id]);
+        moves[s.stop].push(id);
+      }
+      furySim.step(s, actions, events);
+    },
+  };
+  const { events, mismatch } = replay(observer, tour.replay);
+  assert.equal(mismatch, null);
+  const fired = events
+    .filter(([, e]) => e.type === 'special' && e.stage === 'fire')
+    .map(([tick, e]) => [tick, e.id]);
+  assert.deepEqual(
+    presses.map(([tick]) => tick),
+    due.map(([tick]) => tick),
+  );
+  assert.deepEqual(fired, due);
+  assert.deepEqual(
+    tour.stops.map((row) => row.moves),
+    moves,
+  );
+}
 
 void test('the complete tour visits all 24 stops with earned choices and charges a laser on the way', () => {
   const tour = profileScenario('tour');
@@ -26,11 +66,7 @@ void test('the complete tour visits all 24 stops with earned choices and charges
     tour.stops.findIndex((row) => row.perks.includes('vows')),
     12,
   );
-  assert.equal(special.length, 102);
-  assert.deepEqual(
-    tour.stops.map((row) => row.moves.length),
-    [3, 4, 3, 5, 4, 6, 5, 6, 6, 4, 2, 5, 3, 6, 4, 5, 4, 5, 4, 3, 3, 3, 4, 5],
-  );
+  checkSpecials(tour, special);
   assert.deepEqual(
     [...new Set(tour.stops.flatMap((row) => row.moves))],
     [
@@ -46,7 +82,7 @@ void test('the complete tour visits all 24 stops with earned choices and charges
       'orbital',
     ],
   );
-  assert.equal(tour.stops.filter((row) => row.moves.length > 0).length, 24);
+  assert.equal(tour.stops.filter((row) => row.moves.length >= 2).length, 24);
   assert.deepEqual(tour.stops[0].moves, ['copter', 'quake', 'copter']);
   assert.equal(tour.stops.flatMap((row) => row.moves).length, special.length);
   assert.ok(tour.stops[19].moves.includes('orbital'));

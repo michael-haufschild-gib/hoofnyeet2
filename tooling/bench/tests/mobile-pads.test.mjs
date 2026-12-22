@@ -40,12 +40,20 @@ function matches(edge, view) {
   );
 }
 
+function recordPad(edge, first, car, pads) {
+  if (edge.context === 'demolition') car.add(edge.pad);
+  else if (edge.level >= 20) pads.add(edge.pad);
+  else first.add(edge.pad);
+}
+
 function visit(orientation) {
   const view = views[orientation];
   const pads = new Set();
   const first = new Set();
   const seen = new Set();
   const car = new Set();
+  const planned = [];
+  const thumbs = [];
   const career = runMobileCareer({
     seed: 11,
     participant: 0,
@@ -56,19 +64,29 @@ function visit(orientation) {
     slip: 0,
     adapt: true,
     orientation,
+    onPlan({ stop, code }) {
+      assert.equal(stop, 19);
+      assert.equal(code, 'LLRR.LL');
+      planned.push('L0', 'L0', 'P0', 'S1');
+    },
     onEdge(edge) {
       if (!edge.down) return;
       matches(edge, view);
-      if (edge.context === 'demolition') car.add(edge.pad);
-      else if (edge.level >= 20) pads.add(edge.pad);
-      else first.add(edge.pad);
+      if (edge.context === 'phrase') thumbs.push(edge.pad + edge.hand);
+      recordPad(edge, first, car, pads);
       if (edge.pad === 'S' && edge.level < 20) seen.add(edge.x);
     },
   });
   assert.equal(career.through, 20);
   assert.equal(career.person.moveMs, 240);
-  assert.equal(career.totals.correct, 3);
-  assert.equal(career.controls.contexts.phrase, 12);
+  // A late phrase can fire without earning a hit before the boss falls.
+  assert.deepEqual(thumbs, planned);
+  assert.equal(career.controls.contexts.phrase, thumbs.length);
+  assert.equal(thumbs.length, career.totals.plans * 4);
+  assert.equal(career.totals.correct, career.totals.plans);
+  assert.equal(career.totals.wrong, 0);
+  assert.equal(career.totals.accidental, 0);
+  assert.deepEqual(career.attempts.at(-1).acts, ['LLRR.LL', 'LLRR.LL']);
   assert.equal(career.totals.paid, 2);
   assert.equal(career.totals.diversions, 0);
   return { first, seen, car, pads };

@@ -77,8 +77,8 @@ export class FuryCues {
   /** Keep the victory stomp. The tray freezes Rampage while the hidden rig still loops. */
   pony(s: FuryState, events: readonly RigEvent[]): void {
     const quiet = CROSSING.has(s.phase) || this.carrying;
-    // The last marker can arrive on the frame that ends the carried Rampage.
-    this.carrying = quiet && rampage(s);
+    // An old stance resumes after the first press, sometimes long after the crossing.
+    this.carrying = s.meter.opening === 'remaining' || (quiet && rampage(s));
     for (const event of events) {
       if (quiet && STANCES.has(event.clip)) continue;
       const cue = ponyCue(event.name);

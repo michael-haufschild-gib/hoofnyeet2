@@ -2,6 +2,8 @@ import { expect, type Page } from '@playwright/test';
 import type { RenderHost } from '../../../../../packages/render/src/index';
 import { decodeSave } from '../../../../../packages/core/src/index';
 import { STEP } from '../../../src/sim/tuning';
+import { layoutOf } from '../fury-probes';
+import { mountStandardPad, sampleFramePad } from '../arena/controller';
 import { furyClock } from '../../../src/sim/clock';
 import { defaultFurySave, FURY_SAVE } from '../../../src/save/save';
 import { createFury } from '../../../src/sim/sim';
@@ -117,15 +119,50 @@ function watchArena(page: Page) {
   });
 }
 
+type OpeningControl = 'keyboard' | 'mouse' | 'touch' | 'pad';
+
+/** Send a real left kick through the selected platform input after the reveal. */
+export async function freshOpeningKick(page: Page, method: OpeningControl) {
+  if (method === 'keyboard') return page.keyboard.press('KeyA');
+  if (method === 'pad') {
+    await sampleFramePad(page, 4);
+    await sampleFramePad(page);
+    return;
+  }
+  const layout = await layoutOf(page);
+  if (!layout) throw new Error('Missing hoof pad');
+  const { x, y, w, h } = layout.pads.L;
+  if (method === 'touch') return page.touchscreen.tap(x + w / 2, y + h / 2);
+  await page.mouse.click(x + w / 2, y + h / 2);
+}
+
+async function afterReveal(page: Page, method: OpeningControl, ticks: number) {
+  await expect
+    .poll(async () => {
+      const s = await furyState(page);
+      return s.stop === 10 && s.phase === 'wave'
+        ? Math.round(s.meter.until / STEP) - s.step
+        : null;
+    })
+    .toBe(ticks);
+  await freshOpeningKick(page, method);
+  await expect
+    .poll(async () => {
+      const s = await furyState(page);
+      return s.pony.aimedAt >= s.since && s.pony.aim === -1
+        ? Math.round((s.meter.until - s.pony.aimedAt) / STEP)
+        : null;
+    })
+    .toBe(ticks);
+}
+
 /** Remaining Rampage on the saved road after reading, buying another draw and taking its first offer. */
-export async function shopWithRampage(
-  page: Page,
-  method: 'touch' | 'keyboard',
-) {
+export async function shopWithRampage(page: Page, method: OpeningControl) {
   // This tenth fight earns a Rampage late enough to survive the entire road.
   const seed = 1;
   const run = recordFury({ seed }, perfectBot, (s) => s.stop === 9).state
     .checkpoint;
+  if (method === 'pad') await mountStandardPad(page);
   const { bribe, cards, coins } = await prizeBooth(page, run);
   const opened = await furyState(page);
   const remaining = Math.round(opened.meter.until / STEP) - opened.step;
@@ -168,5 +205,8 @@ export async function shopWithRampage(
   expect(next?.stop).toBe(10);
   expect(next?.clock?.runTicks).toBe(furyClock(opened).runTicks);
   expect(next?.perks.at(-1)).toBe(bought.offer[0]);
-  return next?.rampage?.ticks;
+  const ticks = next?.rampage?.ticks;
+  if (!ticks) throw new Error('No Rampage on the road');
+  await afterReveal(page, method, ticks);
+  return ticks;
 }

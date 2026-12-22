@@ -6,7 +6,9 @@ import { placeEnemy } from '../../src/sim/combat/paths';
 import { SPECIAL_TICKS } from '../../src/sim/combat/special';
 import { kickable } from '../../src/sim/combat/kick';
 import { deflects } from '../../src/sim/combat/blast';
-import { pairedStacks } from './stand-fixture';
+import { fitLayout } from '../../src/view/stage';
+import { posterLines } from '../support/lettering';
+import { kickFloor, pairedStacks } from './stand-fixture';
 import { Incoming } from '../../src/view/pads';
 import { chargedWave, marchingSheep, playButtons } from '../combat/entrants';
 import { bossBout } from '../combat/late-cast';
@@ -284,4 +286,67 @@ void test('Again lets the same pair of four-deep riders call for two taps withou
   ]);
   assert.equal(stamps('tin rivets').length, 0);
   assert.equal(stamps('tin split').length, 0);
+});
+
+void test('two and three kick calls fill the helmet slot and ride each spring clear of both verbs through a turn', async (t) => {
+  const { s, pads, cast, draw } = await kickFloor(t);
+  s.stop = 36;
+  const left = marchingSheep(s, 0.42, -1);
+  left.hard = true;
+  left.riders = 4;
+  marchingSheep(s, 0.42, 1).hard = true;
+  playButtons(s, 'L', 'R');
+  draw();
+  const keys = pads.view.children.slice(0, 2).map(({ children }) => {
+    const face = children.at(-1);
+    if (!face) throw new Error('Missing moving face');
+    const hat = face.getChildByLabel('tin warning');
+    if (!hat) throw new Error('Missing helmet slot');
+    assert.equal(posterLines(face.children)[0]?.text, 'WAIT');
+    return { face, hat };
+  });
+  while (s.step < 36) playButtons(s);
+  for (const [width, height, side, bottom, dpr, device, minimum] of [
+    [320, 568, 0, 0, 2, 'mobile', 25],
+    [480, 270, 44, 21, 2, 'mobile', 15],
+    [568, 320, 0, 0, 1, 'mobile', 18],
+    [568, 320, 44, 21, 2, 'mobile', 15],
+    [390, 844, 0, 0, 3, 'mobile', 33],
+    [1280, 720, 0, 0, 1, 'desktop', 37],
+    [320, 480, 0, 34, 2, 'mobile', 16],
+    [320, 568, 0, 0, 2, 'mobile', 25],
+  ] as const) {
+    const safe = { top: 0, left: side, right: side, bottom };
+    const fit = fitLayout({ width, height, dpr, safe }, device);
+    for (const pressed of [false, true, false]) {
+      if (pressed) {
+        pads.press(-1);
+        pads.press(1);
+      }
+      pads.update(s, fit, cast, 0.12);
+      for (const [i, { face, hat }] of keys.entries()) {
+        const [n, verb] = posterLines(face.children);
+        if (!n || !verb) throw new Error('Missing tin count');
+        assert.equal(face.y > 0, pressed);
+        assert.equal(hat.visible, true);
+        assert.equal(n.text, i ? '×2' : '×3');
+        assert.equal(verb.text, i ? 'YEET' : 'HOOF');
+        const box = i ? fit.pads.R : fit.pads.L;
+        const b = n.getBounds();
+        const v = verb.getBounds();
+        const brim = hat.getBounds();
+        assert.ok(b.height >= minimum && b.width >= minimum);
+        assert.ok(b.width <= box.w * 0.2);
+        assert.ok(brim.minY >= box.y && brim.maxY < b.minY);
+        assert.ok(b.minX >= box.x && b.maxX <= box.x + box.w);
+        assert.ok(b.maxY <= box.y + box.h);
+        const gap = i
+          ? Math.min(b.minX, brim.minX) - v.maxX
+          : v.minX - Math.max(b.maxX, brim.maxX);
+        assert.ok(gap >= 1);
+        assert.equal(n.scale.x, n.scale.y);
+        assert.equal(n.tint, 0xfff3a0);
+      }
+    }
+  }
 });

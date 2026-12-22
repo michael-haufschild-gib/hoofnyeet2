@@ -29,6 +29,7 @@ const YEET = 0x08b8a9;
 const HOT = 0xfff3a0;
 const GOLD = 0xffc51d;
 const INK = 0x210e21;
+const COUNT_LIFT = 0.2;
 const earlier = (a: number, b: number) => a - b;
 
 /** One read of a lane drives the ground ring, thumb cue and off-screen alert together. */
@@ -186,6 +187,9 @@ class LegPad {
     .fill(INK);
   private readonly word = inkLabel('', 64);
   private readonly wait = ringLettering(64);
+  private readonly twice = ringLettering(64);
+  private readonly thrice = ringLettering(64);
+  private shown?: Incoming['tin'];
   private readonly hat: Sprite;
   private readonly side: Side;
 
@@ -196,17 +200,15 @@ class LegPad {
     this.hat = new Sprite(art.get(TIN_HAT));
     this.hat.label = 'tin warning';
     this.hat.anchor.set(0.5);
+    this.wait.text = 'WAIT';
     this.wait.tint = 0xbfeaff;
+    this.twice.text = '×2';
+    this.thrice.text = '×3';
+    this.twice.tint = this.thrice.tint = HOT;
     this.word.text = side === -1 ? 'HOOF' : 'YEET';
-    this.cap.top.addChild(
-      this.stains.view,
-      this.rings,
-      this.arrow,
-      this.alarm,
-      this.hat,
-      this.wait,
-      this.word,
-    );
+    const top = this.cap.top;
+    top.addChild(this.stains.view, this.rings, this.arrow, this.alarm);
+    top.addChild(this.hat, this.wait, this.twice, this.thrice, this.word);
   }
 
   private resize(box: PadBox, density: number) {
@@ -221,10 +223,15 @@ class LegPad {
     const size = cap / Math.max(this.hat.texture.height, 1);
     this.hat.scale.set(this.side * size, size);
     const strip = w * 0.196;
-    this.wait.text = 'WAIT';
     fitWord(this.wait, edge, h * 0.73, Math.max(24, strip), h * 0.3, density);
     this.wait.scale.x *= Math.min(1, strip / this.wait.width);
     this.hat.position.set(edge, h * 0.69 - (this.wait.height + cap) * 0.5);
+    // Lift the helmet by a fifth for a count, then fill the pocket below the brim.
+    const top = this.hat.y + cap * (0.5 - COUNT_LIFT) + h * 0.02;
+    const bottom = h * 0.89;
+    const mid = (top + bottom) / 2;
+    fitWord(this.twice, edge, mid, strip, bottom - top, density);
+    fitWord(this.thrice, edge, mid, strip, bottom - top, density);
     this.rings.fit(this.side, w, h, Math.min(box.ui, h / 62), HOT);
     const radius = Math.min(h * 0.254, w * 0.088);
     this.arrow
@@ -271,9 +278,14 @@ class LegPad {
     this.arrow.tint = lane.loaded ? GOLD : locked ? 0x9b778f : 0xffffff;
     this.alarm.x = this.arrow.x;
     this.alarm.visible = lane.lateShot && !lane.tin;
+    if (this.shown === lane.tin) return;
+    this.shown = lane.tin;
     this.arrow.visible = !lane.tin;
-    this.wait.visible = this.hat.visible = !this.arrow.visible;
-    if (lane.tin) this.wait.text = lane.tin;
+    this.hat.visible = !!lane.tin;
+    this.hat.pivot.y = lane.wait ? 0 : this.hat.texture.height * COUNT_LIFT;
+    this.wait.visible = lane.wait;
+    this.twice.visible = lane.tin === '×2';
+    this.thrice.visible = lane.tin === '×3';
   }
 }
 

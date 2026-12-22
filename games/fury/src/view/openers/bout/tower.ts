@@ -21,14 +21,14 @@ class Manager {
   constructor(art: FuryArt, layer: Container, gold: boolean) {
     layer.addChild(this.body);
     const suit = gold ? 8 : 0;
-    this.tie = stuntProp(art, 'tribunal', this.body, suit, 48, 'trousers');
+    this.tie = stuntProp(art, 'tribunal', this.body, suit, 64, 'trousers');
     this.tie.anchor.set(0.5, 0.81);
     this.head = stuntProp(
       art,
       'tribunal',
       this.body,
       suit + 1,
-      49,
+      66,
       'bald spot',
     );
     this.shout = this.head.texture;
@@ -37,20 +37,34 @@ class Manager {
 
   // Independently kicking feet stay on their own floor, even as the other
   // manager lets go. The chin and bald spot take the load in between.
-  step(side: Side, stride: number, tilt: number, flat: number) {
+  step(side: Side, stride: number, tilt: number, flat: number, tip: number) {
     const low = Math.max(0, tilt * side);
     const knee = Math.max(0, stride);
-    this.body.position.set(side * (46 + 19 * flat), -knee * 4);
+    this.body.position.set(side * (46 + 19 * flat), side * tip - knee * 5);
     this.body.scale.y = (1 - 0.31 * low) * (1 - 0.79 * flat);
     this.tie.x = 5 * stride;
     this.tie.rotation = stride * 0.38 - side * 0.42 * low;
     this.head.position.set(
       6 * tilt + 10 * side * flat,
-      -36 + 4 * knee + 12 * flat,
+      -47 + 5 * knee + 18 * flat,
     );
     this.head.scale.x = side * Math.abs(this.head.scale.x);
-    this.head.rotation = -0.32 * tilt - 1.45 * side * flat;
+    this.head.rotation = -0.47 * tilt - 1.45 * side * flat;
     this.head.texture = low > 0.1 || flat > 0 ? this.shout : this.smirk;
+  }
+
+  // The compressed suit springs back to its proper size in mid-somersault.
+  rebound(age: number) {
+    const fly = ease.linear((age - 0.23) / 0.5);
+    const stretch = ease.outQuad(fly * 4);
+    const arc = 4 * fly * (1 - fly);
+    this.body.pivot.y = -32 * stretch;
+    this.body.position.set(65 + 42 * stretch, -184 * arc);
+    this.body.rotation = -6.6 * fly;
+    this.body.scale.y = 0.21 + 0.79 * stretch;
+    this.head.y -= 18 * stretch;
+    this.head.rotation += stretch;
+    this.tie.rotation = -0.8 * arc;
   }
 }
 
@@ -74,25 +88,27 @@ class Tier {
     if (!up) this.down ??= since;
     const age = this.down === undefined ? 0 : time - this.down;
     const flat = ease.inQuad(age / 0.18);
-    this.view.visible = age < 0.54;
+    this.view.visible = age < 0.73;
     if (this.view.visible) {
       this.view.y = y;
-      this.view.alpha = 1 - ease.smoothstep((age - 0.37) / 0.17);
+      this.view.alpha = 1 - ease.smoothstep((age - 0.57) / 0.16);
+      const tip = -y * tilt * 0.18;
       const stride = Math.sin(time * 13 + y * 0.055) * (1 - flat);
-      this.near.step(1, stride, tilt, flat);
-      this.far.step(-1, -stride, tilt, flat);
+      this.near.step(1, stride, tilt, flat, tip);
+      this.far.step(-1, -stride, tilt, flat, tip);
+      if (age > 0.23) this.near.rebound(age);
     }
-    return 44 * (1 - flat) * (1 - Math.abs(tilt) * 0.14);
+    return 68 * (1 - flat) * (1 - Math.abs(tilt) * 0.155);
   }
 }
 
 function upholstery() {
   return new Graphics({ label: 'leather seat' })
-    .roundRect(-80, -11, 160, 18, 8)
+    .roundRect(-80, -13, 160, 20, 8)
     .fill(0x911433)
     .stroke({ color: INK, width: 4 })
-    .roundRect(-75, -9, 150, 5, 2)
-    .fill(0xf14b58)
+    .roundRect(-76, -11, 152, 6, 2)
+    .fill(0xffc452)
     .circle(-60, 1, 3)
     .circle(-20, 1, 3)
     .circle(20, 1, 3)
@@ -182,13 +198,13 @@ export class CareerLadder {
     const rise = top + bottom;
     const seat = this.seat;
     seat.y = -rise - 10;
-    seat.rotation = lean * 0.16;
+    seat.rotation = lean * (0.255 + bottom * 0.003);
     const slam =
       b.move === 'drop'
         ? Math.sin(Math.PI * ease.linear((time - b.changed - 0.15) / 0.16))
         : 0;
-    this.y = start * (-rise * 0.5 + slam * 9);
-    this.roll = this.platform.scale.x * start * lean * 0.15;
+    this.y = start * (-rise * 0.67 + slam * 13);
+    this.roll = this.platform.scale.x * start * lean * 0.24;
     this.throne(1);
   }
 
@@ -217,12 +233,12 @@ export class CareerLadder {
       // Plant under the sinking end of the seat before sweeping round to
       // attack. The last brace folds into the emergency swivel.
       const panic = Math.abs(lean);
-      const rest = 86 + 8 * lean + 128 * Math.min(0, lean);
-      const angle = 0.44 + 2.65 * panic;
+      const rest = 105 - 11 * lean + 170 * Math.min(0, lean);
+      const angle = -0.12 + 3.2 * panic;
       const x = rest + (length - rest) * stretch;
       const y =
         -50 +
-        (54 * panic - 25) * (1 - stretch) -
+        (70 * panic - 41) * (1 - stretch) -
         15 * Math.sin(Math.PI * stretch);
       palm.x = x + (dx - x) * fold;
       palm.y = y + (dy - y) * fold;

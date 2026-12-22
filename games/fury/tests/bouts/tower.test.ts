@@ -213,3 +213,51 @@ void test('a live opening kick followed by POWER flattens one tier before the fa
   player.finish(s.time, 0.2);
   assert.equal(find('corporate ladder').visible, false);
 });
+
+void test('both lanes lose a full storey and eject the same flattened manager above the glove on a phone', async (t) => {
+  for (const seed of [1, 11]) {
+    const { s, host, find, advance, kick, pose } = await hearing(t, seed);
+    advance(() => host.count === 1);
+    const porters = s.enemies.filter(
+      (e) => e.job === 'support' && e.owner === host.uid,
+    );
+    const [front, rear] = porters;
+    assert.ok(front?.side === host.side);
+    assert.ok(rear?.owner === host.uid);
+    const staff = find('interns');
+    const face = findPerformer(staff, 'bald spot');
+    const seat = find('leather seat');
+    const point = { x: 0, y: 0 };
+    const start = seat.toGlobal(point);
+    const zoom = pose().zoom;
+    assert.ok(face.getBounds().height * zoom > 24);
+    kick(front);
+    const lean = s.step + 24;
+    advance(() => s.step === lean);
+    const edge = seat.toGlobal({ x: 70, y: 0 });
+    const back = seat.toGlobal({ x: -70, y: 0 });
+    assert.ok(Math.abs(edge.y - back.y) * zoom > 12);
+    const short = pose(854, 248);
+    assert.ok(short.ground + short.zoom * find('wig').getBounds().y > 4);
+    assert.equal(rear.side, -host.side);
+    kick(rear);
+    const hit = s.step;
+    advance(() => s.step === hit + 24);
+    assert.ok((seat.toGlobal(point).y - start.y) * zoom > 25);
+    const flat = face.toGlobal(point);
+    for (const gap of [24, 8, 8]) {
+      for (let tick = 0; tick < gap; tick++) stepOnce(s);
+      pose();
+      const thrown = face.toGlobal(point);
+      assert.ok(staff.visible && staff.alpha > 0.9);
+      assert.ok((flat.y - thrown.y) * zoom > 42);
+      assert.ok(
+        (thrown.y - find('bracing fist').toGlobal(point).y) * zoom < -24,
+      );
+      assert.ok(host.side * thrown.x * zoom > 50);
+    }
+    advance(() => s.step === hit + 100);
+    assert.equal(staff.visible, false);
+    assert.equal(find('directors').visible, true);
+  }
+});

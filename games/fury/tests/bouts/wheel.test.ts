@@ -8,6 +8,7 @@ import { FuryArt } from '../../src/view/art';
 import { headlinerRoom } from '../../src/view/headliners/dais';
 import { Headliner } from '../../src/view/headliners/headliner';
 import { CastingOffice } from '../../src/view/openers/bout/company';
+import { CheeseProps } from '../../src/view/openers/bout/wheel-art';
 import { fitLayout } from '../../src/view/stage';
 import { playButtons } from '../combat/entrants';
 import { bossBout } from '../combat/late-cast';
@@ -133,6 +134,50 @@ for (const side of [-1, 1] as const) {
         Math.abs(Math.hypot(porter.x - axle.x, porter.y - axle.y) - 68) < 0.001,
       );
     }
+  });
+}
+
+void test('the Swiss cut and three removable bites leave solid cheese at the heel and floor through the entire roll', (t) => {
+  const p = new CheeseProps('turkey');
+  t.after(() => p.stage.destroy({ children: true, context: true }));
+  const inside = (x: number, y: number) => p.rim.containsPoint({ x, y });
+  assert.equal(inside(-56, 7), false);
+  for (const bite of p.bites) {
+    const point = bite.toGlobal({ x: 55, y: 0 });
+    assert.equal(inside(point.x, point.y), false);
+    assert.equal(bite.containsPoint({ x: 55, y: 0 }), true);
+  }
+  for (let roll = 44; roll <= 182; roll++) {
+    const angle = roll / 68;
+    const x = 67 * Math.cos(angle);
+    const y = 67 * Math.sin(angle);
+    assert.equal(inside(x, -y), true);
+    assert.equal(inside(y, x), true);
+  }
+});
+
+for (const side of [-1, 1] as const) {
+  void test(`the wheel clears the cook on side ${side} and loses one real bite per kick until the next chock`, (t) => {
+    const { s, host, actor, hub, rim, kick, draw, until } = cheese(t, side);
+    const chef = findPerformer(actor.view, 'last-turkey');
+    const portions = rim.getChildrenByLabel('cheese bite');
+    const remaining = () => portions.filter((piece) => piece.visible).length;
+    const pass = host.count;
+    until(() => host.d < 100);
+    draw();
+    assert.ok(hub.x + side * chef.x >= 136);
+    assert.equal(remaining(), 3);
+    for (const left of [2, 1, 0]) {
+      kick();
+      for (let j = 0; j < 8; j++) stepOnce(s);
+      draw();
+      assert.equal(remaining(), left);
+    }
+    until(() => host.count > pass);
+    draw();
+    assert.equal(remaining(), 3);
+    assert.equal(chef.scale.x, 1);
+    assert.equal(Math.abs(chef.x), 0);
   });
 }
 

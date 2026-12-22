@@ -291,3 +291,70 @@ void test('two different POWER hits on the Widow’s second visit leave one bare
   assert.equal(find('left sleeve').visible, false);
   assert.equal(find('last bone').visible, true);
 });
+
+function defend(s: Awaited<ReturnType<typeof hire>>['s']) {
+  for (const enemy of s.enemies)
+    if (kickable(s, enemy, enemy.side)) tapFury(s, enemy.side);
+  stepOnce(s);
+}
+
+function getaway(ring: Awaited<ReturnType<typeof hire>>) {
+  const { s, b, find, meet, draw, paid } = ring;
+  function skip(gap: number) {
+    for (let tick = 0; tick < gap; tick++) stepOnce(s);
+    draw();
+  }
+  meet();
+  const left = find('left sleeve'),
+    right = find('right sleeve');
+  const cuff = b.move === 'left' ? left : right;
+  const runner = cuff === left ? right : left;
+  const face = findPerformer(cuff, 'borrowed face');
+  const zoom = draw().zoom;
+  assert.ok(face.getBounds().width * zoom > 34);
+  const coat = find('dinner jacket');
+  assert.ok(coat.getBounds().width * zoom > 40);
+  const start = cuff.toGlobal({ x: 0, y: 0 });
+  paid();
+  for (const gap of [32, 8, 8]) {
+    skip(gap);
+    const at = cuff.toGlobal({ x: 0, y: 0 });
+    assert.ok((start.y - at.y) * zoom > 53);
+    assert.ok(Math.abs(at.x) * zoom < 146);
+    assert.equal(cuff.visible, true);
+    assert.equal(coat.visible, true);
+    assert.notEqual(b.left, b.right);
+    const short = draw(854, 248);
+    assert.ok(short.ground + short.zoom * cuff.getBounds().y > 4);
+  }
+  meet();
+  paid();
+  const last = s.step;
+  const head = findPerformer(runner, 'borrowed face');
+  const hip = find('walkout');
+  for (const gap of [48, 8, 8, 8]) {
+    skip(gap);
+    const collar = coat.toGlobal({ x: 0, y: 0 });
+    const crown = head.toGlobal({ x: 0, y: 0 });
+    const legs = hip.toGlobal({ x: 0, y: 0 });
+    assert.equal(coat.visible, true);
+    assert.ok((legs.y - crown.y) * zoom > 29);
+    assert.ok(Math.abs(collar.x - legs.x) * zoom < 7);
+    assert.ok(Math.abs(crown.x - legs.x) * zoom < 7);
+    assert.ok(legs.y > collar.y);
+    assert.ok(collar.y > crown.y);
+    assert.ok(Math.abs(collar.x) * zoom > 51);
+  }
+  for (let tick = 72; tick < 150; tick++) defend(s);
+  draw();
+  assert.equal(s.step, last + 150);
+  assert.equal(coat.visible, false);
+}
+
+void test('both hired coats lose a flying cuff before the other mouth gets the jacket and shoes at phone cadence', async (t) => {
+  for (const stop of [20, 29, 44, 53]) {
+    const ring = await hire(t, stop, true);
+    getaway(ring);
+    assert.equal(ring.b.move, 'bare');
+  }
+});

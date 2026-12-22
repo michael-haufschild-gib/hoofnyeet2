@@ -6,19 +6,32 @@ const SHELL = 0xff3821;
 const RUBY = 0xa81124;
 const WHITE = 0xfff2cf;
 
-function shell(shin: boolean) {
-  return new Graphics({ label: shin ? 'shin' : 'upper cut' })
-    .roundRect(-13, -15, 85, 30, 15)
-    .fill(RUBY)
-    .stroke({ color: INK, width: 5 })
-    .roundRect(-9, -13, 73, 18, 9)
-    .fill(SHELL)
-    .roundRect(3, -10, 25, 4, 2)
+// The two semicircles keep the painted outline without tessellating four corners.
+function capsule(
+  ink: Graphics,
+  left: number,
+  right: number,
+  y: number,
+  r: number,
+) {
+  const quarter = Math.PI / 2;
+  return ink
+    .beginPath()
+    .arc(left, y, r, quarter, 3 * quarter)
+    .arc(right, y, r, -quarter, quarter)
+    .closePath();
+}
+
+function shell() {
+  const arm = new Graphics({ label: 'upper cut' });
+  capsule(arm, 2, 57, 0, 15).fill(RUBY).stroke({ color: INK, width: 5 });
+  capsule(arm, 0, 55, -4, 9).fill(SHELL);
+  return capsule(arm, 5, 26, -8, 2)
     .fill(0xffae76)
-    .circle(64, 0, 13)
+    .regularPoly(64, 0, 13, 28)
     .fill(GOLD)
     .stroke({ color: INK, width: 4 })
-    .circle(60, -5, 4)
+    .regularPoly(60, -5, 4, 16)
     .fill(WHITE);
 }
 
@@ -34,7 +47,7 @@ function wrap() {
     .moveTo(7, 18)
     .lineTo(18, -10)
     .stroke({ color: 0x845044, width: 3 })
-    .circle(11, 6, 6)
+    .regularPoly(11, 6, 6, 20)
     .fill(GOLD)
     .stroke({ color: INK, width: 3 });
 }
@@ -79,8 +92,11 @@ function link(bone: Container, x: number, y: number, dx: number, dy: number) {
 /** Two shell sections meet at the elbow. The striking tip stays put as the joint buckles. */
 export class ShellArm {
   readonly view: Container;
-  private readonly arm = shell(false);
-  private readonly wrist = shell(true);
+  private readonly arm = shell();
+  private readonly wrist = new Graphics({
+    label: 'shin',
+    context: this.arm.context,
+  });
   private readonly tip = new Container({ label: 'striking edge' });
   private readonly tape = wrap();
   private readonly reach: number;

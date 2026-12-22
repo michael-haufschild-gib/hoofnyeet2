@@ -16,56 +16,71 @@ const WAX: Partial<Record<BossActor, number>> = {
 };
 
 const HOLES: readonly (readonly [number, number, number])[] = [
-  [-35, -27, 8],
-  [-11, -46, 4],
-  [15, -42, 7],
-  [43, -9, 6],
-  [35, 28, 8],
-  [10, 44, 5],
-  [-26, 36, 7],
-  [-46, 4, 4],
+  [-28, -36, 11],
+  [-6, -46, 6],
+  [26, -36, 11],
+  [42, -5, 13],
+  [31, 29, 9],
+  [13, 41, 5],
 ];
 
-// Deep shadows on the cut face and pale lower lips make the holes turn with the rind.
-function wheel(wax: number) {
-  const face = new Graphics({ label: 'rolling rind' })
-    .circle(0, 0, 68)
+// The missing wedge faces the sky as it rolls. The next three mouthfuls
+// fill the scallops until the corresponding counter knocks each one free.
+function round(g: Graphics, r: number, color: number) {
+  const k = r / 68;
+  g.moveTo(-65 * k, -20 * k)
+    .arc(0, 0, r, -2.84, 0)
+    .arc(0, 0, r, 0, 1.3)
+    .quadraticCurveTo(2 * k, 30 * k, -9 * k, 67 * k)
+    .quadraticCurveTo(-10 * k, 28 * k, -34 * k, 59 * k)
+    .quadraticCurveTo(-20 * k, 22 * k, -54 * k, 41 * k)
+    .lineTo(-22 * k, -4 * k)
+    .closePath()
+    .fill(color);
+}
+
+function wheel() {
+  const g = new Graphics({ label: 'Swiss cheese' });
+  round(g, 68, INK);
+  round(g, 64, 0xe77d12);
+  round(g, 59, 0xffdf35);
+  g.poly([-65, -20, -22, -5, -22, 10, -57, -3])
     .fill(INK)
-    .circle(0, 0, 64)
-    .fill(wax)
-    .circle(0, 0, 57)
-    .fill(INK)
-    .circle(0, 0, 54)
-    .fill(0xd47719)
-    .circle(-1, -2, 52)
-    .fill(EGG);
-  for (let i = 0; i < 14; i++) {
-    const a = (i * Math.PI) / 7;
-    const x = Math.cos(a),
-      y = Math.sin(a);
-    face
-      .moveTo(59 * x, 59 * y)
-      .lineTo(64 * x, 64 * y)
-      .stroke({ color: 0x721a32, width: 3 });
-  }
+    .poly([-61, -20, -20, -8, -20, 7, -55, -5])
+    .fill(0xffae13)
+    .poly([-60, -20, -19, -8, -21, -4, -58, -15])
+    .fill(MILK)
+    .ellipse(-41, -6, 6, 4)
+    .fill(0xb54610)
+    .poly([-51, 34, -21, -4, -13, 5, -39, 35])
+    .fill(0xffac0d);
   for (const [x, y, r] of HOLES) {
-    face
-      .circle(x, y + 2, r + 1)
+    g.circle(x, y + 2, r + 1)
       .fill(MILK)
       .circle(x, y, r)
-      .fill(0xb84b13)
-      .circle(x, y + 2, r - 2)
-      .fill(0xe98a13);
+      .fill(0x9e3d0c)
+      .ellipse(x + 1, y + 3, r - 2, r - 3)
+      .fill(0xe98110);
   }
-  return face
-    .poly([24, -58, 49, -36, 39, -28, 29, -37, 21, -31, 17, -41])
-    .fill(wax)
-    .circle(0, 0, 35)
+  return g.circle(0, 0, 26).fill(0x9a360e).circle(0, 4, 22).fill(0xce5d0d);
+}
+
+function bite(angle: number) {
+  const part = new Graphics({ label: 'cheese bite' })
+    .moveTo(66.6, -13.5)
+    .quadraticCurveTo(69.4, 0, 66.6, 13.5)
+    .quadraticCurveTo(13, 0, 66.6, -13.5)
     .fill(INK)
-    .circle(0, 1, 31)
-    .fill(0x661a28)
-    .circle(0, 5, 26)
-    .fill(0x9b352d);
+    .moveTo(62.5, -14)
+    .quadraticCurveTo(65, 0, 62.5, 14)
+    .quadraticCurveTo(13, 0, 62.5, -14)
+    .fill(0xe77d12)
+    .moveTo(57, -13)
+    .quadraticCurveTo(60, 0, 57, 13)
+    .quadraticCurveTo(12, 0, 57, -13)
+    .fill(0xffdf35);
+  part.rotation = angle;
+  return part;
 }
 
 function pilot() {
@@ -126,7 +141,7 @@ function pedal() {
     .fill(0xff8c84);
 }
 
-function wedge() {
+function wedge(wax: number) {
   return new Graphics({ label: 'butter chock' })
     .poly([-21, 0, 17, -31, 24, -31, 24, 0])
     .fill(INK)
@@ -139,7 +154,7 @@ function wedge() {
     .roundRect(10, -58, 20, 23, 9)
     .fill(INK)
     .roundRect(13, -55, 14, 17, 6)
-    .fill(0xf43838)
+    .fill(wax)
     .roundRect(16, -52, 8, 11, 4)
     .fill(INK);
 }
@@ -211,18 +226,12 @@ function scar() {
     .fill(0x506425)
     .poly([32, 0, 48, -18, 47, -6, 61, -11, 48, 1])
     .fill(0x526d32)
+    .poly([-53, -11, -63, -16, -54, -18, -50, -13])
+    .poly([-34, -12, -41, -23, -28, -17])
+    .fill(0x9f4c21)
+    .poly([-53, -15, -61, -24, -50, -19])
     .poly([36, -1, 46, -11, 42, -3, 47, -4])
     .fill(0xccdc4e);
-}
-
-function crumbs() {
-  return new Graphics({ label: 'dug earth' })
-    .poly([-4, 0, -6, -10, 3, -12, 7, -3])
-    .fill(INK)
-    .poly([-3, -3, -3, -9, 1, -10, 4, -4])
-    .fill(0xad601f)
-    .poly([0, -10, -4, -17, 2, -15, 7, -19, 4, -10])
-    .fill(0x94ba27);
 }
 
 /** Built once per cheesemonger. The tread turns around a stationary pilot's cradle. */
@@ -230,9 +239,10 @@ export class CheeseProps {
   readonly stage = new Container({ label: 'cheese press', visible: false });
   readonly hub = new Container({ label: 'cheese axle' });
   readonly dirt = scar();
-  readonly crumbs = [crumbs(), crumbs(), crumbs()];
-  readonly rim;
-  readonly chock = wedge();
+  readonly rotor = new Container({ label: 'rolling rind' });
+  readonly rim = wheel();
+  readonly bites = [bite(2.3), bite(1.9), bite(1.5)];
+  readonly chock;
   readonly crank = new Graphics({ label: 'pedals' })
     .roundRect(-13, -3, 26, 6, 3)
     .fill(INK)
@@ -258,16 +268,19 @@ export class CheeseProps {
     .fill(0xffcc6e);
 
   constructor(actor: BossActor) {
-    this.rim = wheel(WAX[actor] ?? 0xb93045);
+    this.chock = wedge(WAX[actor] ?? 0xb93045);
+    this.rotor.addChild(this.rim, ...this.bites);
     this.crank.position.set(1, 14);
-    this.hub.addChild(this.rim, this.far, this.crank, this.mouse, this.near);
+    const rider = new Container();
+    rider.scale.set(0.81);
+    rider.addChild(this.far, this.crank, this.mouse, this.near);
+    this.hub.addChild(this.rotor, rider);
     this.stage.addChild(
       this.dirt,
       this.hub,
       this.cord,
       this.chock,
       ...this.workers,
-      ...this.crumbs,
       this.base,
       this.top,
     );

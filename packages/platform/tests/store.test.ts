@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { type TestContext } from 'node:test';
 import { createScope } from '@kiln/core';
 import { webKv } from '../src/kv.ts';
 import { webLifecycle } from '../src/lifecycle.ts';
@@ -99,6 +99,147 @@ void test('while storage refuses writes the save lives on in memory, each write 
   assert.equal(store.write({ coins: 3 }), 'ok');
   t.mock.timers.tick(STORE_QUIET_MS);
   assert.equal(fake.memory.items.get(SCHEMA.key), saved(3));
+});
+
+function fullStore(t: TestContext, stored: Record<string, string>) {
+  const tab = page(t, stored);
+  const memory: Pick<Storage, 'setItem'> = tab.fake.memory;
+  const writes = t.mock.method(memory, 'setItem', () => {
+    throw new DOMException('full', 'QuotaExceededError');
+  });
+  return { ...tab, ...heardStore(tab.kv, tab.life), writes };
+}
+
+void test('a failed migration adopts a missed peer save at the quiet deadline', (t) => {
+  const old = JSON.stringify({ version: 1, data: { gold: 9 } });
+  const tab = fullStore(t, { [SCHEMA.key]: old });
+  assert.equal(tab.store.opened.from, 'migrated');
+  assert.equal(tab.writes.mock.callCount(), 1);
+  tab.writes.mock.restore();
+  tab.items.set(SCHEMA.key, saved(27));
+  t.mock.timers.tick(STORE_QUIET_MS);
+  assert.deepEqual(tab.store.read(), { coins: 27 });
+  assert.deepEqual(tab.heard, [{ coins: 27 }]);
+  tab.store.close();
+  assert.equal(tab.items.get(SCHEMA.key), saved(27));
+});
+
+void test('a failed legacy upgrade yields to an announced peer save before pagehide', (t) => {
+  const tab = fullStore(t, { 'old-gold': '12' });
+  assert.equal(tab.store.opened.from, 'legacy');
+  tab.otherTab(saved(18));
+  assert.deepEqual(tab.heard, [{ coins: 18 }]);
+  assert.equal(tab.writes.mock.callCount(), 1);
+  tab.writes.mock.restore();
+  tab.fake.fire('pagehide', { persisted: true });
+  tab.store.close();
+  assert.equal(tab.items.get(SCHEMA.key), saved(18));
+  assert.equal(tab.items.get('old-gold'), '12');
+});
+
+void test('a failed legacy upgrade retries on hide when the current key stays empty', (t) => {
+  const tab = fullStore(t, { 'old-gold': '13' });
+  assert.equal(tab.items.has(SCHEMA.key), false);
+  tab.writes.mock.restore();
+  tab.fake.setVisibility('hidden');
+  assert.equal(tab.items.get(SCHEMA.key), saved(13));
+  assert.deepEqual(tab.heard, []);
+  tab.store.close();
+});
+
+void test('a restored tab promotes newer legacy progress despite a missed notification', (t) => {
+  const tab = fullStore(t, { 'old-gold': '5' });
+  tab.fake.fire('pagehide', { persisted: true });
+  tab.writes.mock.restore();
+  tab.items.set('old-gold', '41');
+  tab.fake.fire('pageshow', { persisted: true });
+  assert.deepEqual(tab.heard, [{ coins: 41 }]);
+  t.mock.timers.tick(STORE_QUIET_MS);
+  assert.equal(tab.items.get(SCHEMA.key), saved(41));
+  tab.store.close();
+});
+
+void test('a denied legacy read keeps the primary key empty until a safe retry', (t) => {
+  const tab = fullStore(t, { 'old-gold': '4' });
+  tab.writes.mock.restore();
+  const get = tab.fake.memory.getItem.bind(tab.fake.memory);
+  tab.fake.memory.getItem = (key) => {
+    if (key === 'old-gold') throw new DOMException(key, 'SecurityError');
+    return get(key);
+  };
+  tab.items.set('old-gold', '15');
+  t.mock.timers.tick(STORE_QUIET_MS);
+  assert.equal(tab.items.has(SCHEMA.key), false);
+  tab.fake.memory.getItem = get;
+  t.mock.timers.tick(STORE_QUIET_MS);
+  assert.equal(tab.items.has(SCHEMA.key), false);
+  tab.store.flush();
+  assert.equal(tab.items.get(SCHEMA.key), saved(15));
+  tab.store.close();
+});
+
+void test('a failed write adopts the peer but a fresh coalesced write still wins', (t) => {
+  const tab = fullStore(t, { [SCHEMA.key]: saved(1) });
+  assert.equal(tab.store.write({ coins: 2 }), 'quota');
+  tab.otherTab(saved(7));
+  assert.deepEqual(tab.store.read(), { coins: 7 });
+  tab.writes.mock.restore();
+  assert.equal(tab.store.write({ coins: 8 }), 'ok');
+  assert.equal(tab.items.get(SCHEMA.key), saved(7));
+  tab.otherTab(saved(9));
+  assert.equal(tab.items.get(SCHEMA.key), saved(8));
+  assert.deepEqual(tab.heard, [{ coins: 7 }]);
+  tab.store.close();
+});
+
+void test('a lone failed write retries once after the quiet time and stays pending for hide if still full', (t) => {
+  const tab = fullStore(t, { [SCHEMA.key]: saved(1) });
+  const { store, items, fake, writes } = tab;
+  assert.equal(store.write({ coins: 2 }), 'quota');
+  t.mock.timers.tick(STORE_QUIET_MS);
+  assert.equal(writes.mock.callCount(), 2);
+  t.mock.timers.tick(STORE_QUIET_MS);
+  assert.equal(writes.mock.callCount(), 2);
+  assert.equal(items.get(SCHEMA.key), saved(1));
+  writes.mock.restore();
+  fake.setVisibility('hidden');
+  assert.equal(items.get(SCHEMA.key), saved(2));
+  store.close();
+});
+
+void test('returning to the stored text clears quota for writes and commits without another write', (t) => {
+  const tab = fullStore(t, { [SCHEMA.key]: saved(4) });
+  const { store, items, writes } = tab;
+  assert.equal(store.write({ coins: 5 }), 'quota');
+  assert.equal(store.write({ coins: 4 }), 'ok');
+  assert.equal(
+    store.commit(() => ({ coins: 6 })),
+    'quota',
+  );
+  assert.equal(
+    store.commit(() => ({ coins: 4 })),
+    'ok',
+  );
+  store.close();
+  assert.equal(writes.mock.callCount(), 2);
+  assert.equal(items.get(SCHEMA.key), saved(4));
+});
+
+void test('a waiting write cannot replace a newer save behind a denied read on pagehide', (t) => {
+  const { store, items, fake } = waiting(t);
+  const newer = JSON.stringify({ version: 3, data: { coins: 99 } });
+  items.set(SCHEMA.key, newer);
+  const memory: Pick<Storage, 'getItem'> = fake.memory;
+  const reads = t.mock.method(memory, 'getItem', () => {
+    throw new DOMException('denied', 'SecurityError');
+  });
+  fake.fire('pagehide', { persisted: true });
+  assert.equal(items.get(SCHEMA.key), newer);
+  reads.mock.restore();
+  store.flush();
+  assert.equal(store.write({ coins: 3 }), 'blocked');
+  store.close();
+  assert.equal(items.get(SCHEMA.key), newer);
 });
 
 void test('a store on a page without localStorage opens fresh, keeps its writes in memory and answers unavailable', (t) => {

@@ -43,14 +43,14 @@ export interface SaveStore<T> {
    * stored save, the edit held in memory and another tab's new save.
    */
   commit(edit: (current: T) => T, recover?: Recovery<T>): KvWrite;
-  /** Stores a write still waiting for its quiet time to end. */
+  /** Stores a waiting write or retries a failed save against the current key. */
   flush(): void;
   /**
    * Calls `fn` with each save another tab stores (or this page finds on
    * coming back, for the events it missed while frozen), after read()
-   * returns it. A write of this page still waiting wins: it is stored
-   * instead, and the other tab adopts it in turn. A newer build's save is
-   * never adopted and drops the waiting write.
+   * returns it. A direct write waiting for its first attempt wins over
+   * another tab. Failed attempts and migrations yield to the peer save
+   * unless a commit can reconcile it. A newer build always blocks writes.
    */
   external(fn: (value: T) => void): () => void;
   /**
@@ -66,14 +66,24 @@ export interface SaveStore<T> {
  */
 type Writing = 'open' | 'newer' | 'closed';
 
+// A legacy writer can change the save while the primary key stays empty.
+interface StoredSource {
+  readonly key: string;
+  readonly text: string | null;
+}
+
+function needsUpgrade<T>(found: DecodedSave<T>): boolean {
+  return found.from === 'migrated' || found.from === 'legacy';
+}
+
 /** One opened save. */
 class Opened<T> implements SaveStore<T> {
   readonly opened: DecodedSave<T>;
   private value: T;
-  /** The text this store last read under the key or stored there. */
-  private stored: string | null;
+  /** The last confirmed source, absent until storage answers a read. */
+  private stored?: StoredSource;
   private status: KvWrite = 'ok';
-  private pending = false;
+  private pending: 'write' | 'reconcile' | 'upgrade' | null = null;
   private recovery?: Recovery<T>;
   private writing: Writing;
   private timer: ReturnType<typeof setTimeout> | null = null;
@@ -85,7 +95,8 @@ class Opened<T> implements SaveStore<T> {
   constructor(schema: SaveSchema<T>, kv: KvPort, life: LifecyclePort) {
     this.schema = schema;
     this.kv = kv;
-    this.stored = kv.get(schema.key);
+    const { status, source } = this.inspect();
+    if (status === 'ok') this.stored = source;
     this.opened = this.decode(this.stored);
     this.value = this.opened.value;
     this.writing = isNewer(this.opened) ? 'newer' : 'open';
@@ -93,11 +104,13 @@ class Opened<T> implements SaveStore<T> {
       life.on((event) => this.lifecycle(event)),
       kv.watch((key) => {
         // An event can arrive after another writer replaced or removed its value.
-        if (key === schema.key) this.refresh();
+        if (this.watches(key)) this.refresh();
       }),
     ];
-    if (this.opened.from === 'migrated' || this.opened.from === 'legacy')
+    if (needsUpgrade(this.opened)) {
+      this.pending = 'upgrade';
       this.store();
+    }
   }
 
   read(): T {
@@ -108,8 +121,10 @@ class Opened<T> implements SaveStore<T> {
     this.recovery = undefined;
     this.value = value;
     if (this.writing !== 'open') return 'blocked';
+    this.pending = this.stored ? 'write' : 'reconcile';
     if (this.timer === null) return this.store();
-    this.pending = true;
+    if (this.status !== 'ok' && this.matches(encodeSave(this.schema, value)))
+      return this.store();
     return this.status;
   }
 
@@ -117,14 +132,13 @@ class Opened<T> implements SaveStore<T> {
     const read = this.writing === 'open' ? this.refresh() : 'blocked';
     this.value = edit(this.value);
     if (this.writing !== 'open') return 'blocked';
-    this.pending = false;
-    const result = read === 'ok' ? this.store() : read;
-    this.recovery = result === 'ok' ? undefined : recover;
-    return result;
+    this.pending = 'reconcile';
+    this.recovery = recover;
+    return this.store(read);
   }
 
   flush(): void {
-    if (this.pending) this.store();
+    if (this.pending) this.store('ok', this.status === 'ok');
   }
 
   external(fn: (value: T) => void): () => void {
@@ -134,37 +148,77 @@ class Opened<T> implements SaveStore<T> {
   close(): void {
     this.flush();
     this.writing = 'closed';
-    if (this.timer !== null) clearTimeout(this.timer);
-    this.timer = null;
+    this.pending = null;
+    this.cancelTimer();
     for (const end of this.ends) end();
   }
 
-  /** The save in `text` under the key, the legacy keys read only when it is null. */
-  private decode(text: string | null): DecodedSave<T> {
-    const { schema, kv } = this;
-    return decodeSave(schema, (key) =>
-      key === schema.key ? text : kv.get(key),
+  private watches(key: string): boolean {
+    if (key === this.schema.key) return true;
+    if (this.stored?.key === this.schema.key && this.stored.text !== null)
+      return false;
+    return this.schema.legacy?.some((old) => old.key === key) ?? false;
+  }
+
+  /** A refused read must stop the search before any older legacy key. */
+  private inspect(): { status: KvWrite; source: StoredSource } {
+    let status: KvWrite = 'ok';
+    const read = (key: string) =>
+      this.kv.get(key, (reason) => {
+        status = reason;
+      });
+    const source = { key: this.schema.key, text: read(this.schema.key) };
+    if (source.text !== null) return { status, source };
+    for (const { key } of this.schema.legacy ?? []) {
+      if (status !== 'ok') break;
+      const text = read(key);
+      if (text !== null) return { status, source: { key, text } };
+    }
+    return { status, source };
+  }
+
+  private matches(text: string | null, key = this.schema.key): boolean {
+    return this.stored?.key === key && this.stored.text === text;
+  }
+
+  private decode(source?: StoredSource): DecodedSave<T> {
+    return decodeSave(this.schema, (key) =>
+      source?.key === key ? source.text : null,
     );
   }
 
-  /** Stores the save now unless the key already holds it, and starts the quiet time. */
-  private store(): KvWrite {
-    this.pending = false;
-    const text = encodeSave(this.schema, this.value);
-    if (text === this.stored) return this.status;
-    // A timer or pagehide can flush before a newer build's event arrives.
-    const latest = this.kv.get(this.schema.key);
-    if (
-      latest !== null &&
-      latest !== this.stored &&
-      this.blockedBy(this.decode(latest))
-    )
-      return 'blocked';
-    this.status = this.kv.set(this.schema.key, text);
-    if (this.status === 'ok') this.stored = text;
-    if (this.timer !== null) clearTimeout(this.timer);
+  private caughtUp(): KvWrite {
+    this.pending = null;
+    this.recovery = undefined;
+    this.status = 'ok';
+    return this.status;
+  }
+
+  private store(prior: KvWrite = 'ok', scheduleRetry = true): KvWrite {
+    // A timer or pagehide can arrive before a peer's storage event.
+    const requested = this.value;
+    const read = prior === 'ok' ? this.refresh(true) : prior;
+    if (this.writing !== 'open') return 'blocked';
+    const text = encodeSave(this.schema, this.pending ? this.value : requested);
+    if (read === 'ok' && this.matches(text)) return this.caughtUp();
+    if (!this.pending) return 'blocked';
+    if (this.pending === 'write') this.pending = 'reconcile';
+    this.status = read === 'ok' ? this.kv.set(this.schema.key, text) : read;
+    if (this.status === 'ok') {
+      this.stored = { key: this.schema.key, text };
+      this.caughtUp();
+    } else if (!scheduleRetry) {
+      // A persistent refusal must not poll storage every quiet period.
+      return this.status;
+    }
+    this.cancelTimer();
     this.timer = setTimeout(() => this.quietEnded(), STORE_QUIET_MS);
     return this.status;
+  }
+
+  private cancelTimer(): void {
+    if (this.timer !== null) clearTimeout(this.timer);
+    this.timer = null;
   }
 
   private quietEnded(): void {
@@ -177,40 +231,41 @@ class Opened<T> implements SaveStore<T> {
     if (event === 'visible' || event === 'restored') this.refresh();
   }
 
-  private refresh(): KvWrite {
-    // A refused read is no evidence that another tab removed the save.
-    let status: KvWrite = 'ok';
-    const text = this.kv.get(this.schema.key, (reason) => {
-      status = reason;
-    });
-    if (status === 'ok') this.changed(text);
-    return status;
+  private refresh(storing = false): KvWrite {
+    const { status, source } = this.inspect();
+    if (status !== 'ok' || this.matches(source.text, source.key)) return status;
+    const found = this.decode(source);
+    if (this.blockedBy(found)) return 'blocked';
+    if (this.pending === 'write') {
+      this.stored = source;
+      if (!storing) this.store();
+      return 'ok';
+    }
+    if (found.from === 'fresh' && found.why !== 'empty') return 'blocked';
+    this.changed(source, found);
+    return 'ok';
   }
 
   private blockedBy(found: DecodedSave<T>): boolean {
     if (!isNewer(found)) return false;
     this.writing = 'newer';
-    this.pending = false;
+    this.pending = null;
+    this.recovery = undefined;
     return true;
   }
 
-  /** Another tab left `text` under the key. */
-  private changed(text: string | null): void {
-    if (text === this.stored) return;
-    const found = this.decode(text);
-    if (this.blockedBy(found)) return;
+  /** Another tab changed the selected save. */
+  private changed(source: StoredSource, found: DecodedSave<T>): void {
     const before = this.stored;
-    this.stored = text;
-    if (this.pending) {
-      this.store();
-      return;
-    }
-    if (found.from === 'fresh' && found.why !== 'empty') return;
+    this.stored = source;
+    // The first successful empty read confirms the initial in-memory base.
+    if (!before && found.from === 'fresh') return;
     this.value =
       this.recovery && found.from !== 'fresh'
         ? this.recovery(this.decode(before).value, this.value, found.value)
         : found.value;
-    if (this.value === found.value) this.recovery = undefined;
+    const upgrading = this.pending === 'upgrade' && needsUpgrade(found);
+    if (!upgrading && this.value === found.value) this.caughtUp();
     this.listeners.emit(this.value);
   }
 }

@@ -12,6 +12,42 @@
 
 **Keep the choice between speed and rest.** In [twelve matched runs](fury-playtesting.md#what-a-bigger-move-book-buys--rules-101), chaining with the full book saved roughly 12–16 minutes of fighting over 200 levels. It also cost several thousand more presses. Let the player decide whether a faster finish is worth the effort.
 
+## What a first visit asks of the player
+
+**The first five hits have to sell the game.** On a 320 × 568 screen, the title names both kicks and says how to charge SPECIAL. The Farm leaves enough quiet to try them. When the button turned gold, a second instruction covered part of the sky. Check whether a newcomer notices gold before the text. Keep the kick names visible during the first try.
+
+A scripted touch session started fresh on seed 11, turned music and effects off and alternated sides without watching enemies. It tried SPECIAL every 31 presses. After press 42, Pause and Controls held the fight at tick 1,100. After resuming, the script tapped near the inside edges of the two pads, just 59 pixels apart. Both kicks and SPECIAL still worked. Every one of **220 touches** reached the game in order across the Farm and Candy Crematorium.
+
+The perk, full SPECIAL and both mute choices survived a reload. The clock kept all 153 ticks already spent in level two. Continuing that fight, the script cleared it with 102 touches spaced 240–318 ms apart. This checks a short reach in Chromium. Have someone try the same recovery one-handed on a phone and tell us where their thumb lands.
+
+**Learning can buy a rest.** In [twenty simulated careers](fury-playtesting.md#can-i-buy-my-way-through-a-long-run--rules-102), the player rotating six moves could leave both thumbs up for a second or longer during about one sixth of combat. A frantic masher went further on one course without a single rest that long. Watch which group still wants another go after twenty minutes.
+
+## What survives three seconds on mute
+
+**Keep the blur. Make the cause visible.** A viewer can lose track of ten enemies and still follow one tomato from the rabbit to the hoof and back. The trouble starts when the rabbit leaves first. The same rule works for a boss winding up, an enemy taking a hit and a huge prop landing on somebody.
+
+These are observations from the running game and a separate agent reading unlabeled frame sequences. The browser used phone layouts. We then checked the input log and game state to explain ambiguous shots. A person watching at full speed can easily miss more.
+
+| Where we looked | What came through | What to keep checking |
+| --- | --- | --- |
+| Farm, first three seconds | Nine swings and two waiting sheep. No impact yet. | Simply sending in the pair faster opened a five-second gap before kill three. Leave the cadence alone. |
+| Carnival, level 3 | The tomato springs off the hoof, crosses the lane and flattens against the rabbit. The rabbit goes flying on impact. | Watch the left return on a short screen. The grade must leave its flight path clear. |
+| Flume, level 18 | A duck took off trailing bubbles on the second hit. By the time the bubbles rose, Buttercup was already kicking again. | The MADNESS lettering can hide the exit on a narrow phone. |
+| First POWER, level 20 | A seal and a giant nail sold the move. A second attack could begin while the writ was still falling. | In a busier fight a viewer saw the paper and missed who it hit. |
+| Egg Wash, level 31 | The sea closed and the two divers high-fived. | Their hands used to disappear under the departure sign for every sample of the portrait contact. Keep the gloves in the gap. |
+| Level 70 | A kick sent the orange piñata up over the hat for a return on the other side. | Remove that one kick from the replay and the piñata stays low, damages Buttercup and leaves her swinging at air. A good example of control without reading the crowd. |
+| Level 98 | A discarded helmet flew across Buttercup’s eye just as Jackhammer landed. It now flies behind her. | A live attacker can still put its helmet between the camera and Buttercup during contact. Watch how long she disappears. |
+| Level 100 | The knockout and giant victory seal were clear. | The last kick caught the egg. A trick killed the other boss at the same moment. Showing both blows cleanly is harder than showing who won. |
+| Level 200 | A reviewer watching on mute could tell when both striped barricades shattered. Hands off, the panels folded and stayed attached. | A left kick into a grunt broke the shared wall. The skull and moons obscured the cause. In the failed attempt the chef loaded a plate into his spoon. The viewer saw a hit from the left but missed the reload behind the mice. |
+
+**Give Buttercup room in a pileup.** On a laptop the problem appeared in bursts. On levels 11 and 72, five BIG BOYS at once could all stand at 160% scale. Keep one that big. Draw the rest at 120% from their first appearance, so the extra hit still has a visual cue and nobody swells up when the leader dies. A large tank can already fill that spot. The change reached 3,051 of 72,973 ordinary attackers across three simulated starts at each level through 200. In 39 matched browser frames from five screen sizes, Buttercup kept the same dimensions and opponents kept their horizontal positions in all 250 observations.
+
+**Check the first frame after a kick.** On levels 11 and 20 we traced one hit on either side against a smaller follower. Buttercup’s exposed heel overlapped the body in all 18 combinations of side, screen shape and draw rate, even when the next picture came seven ticks after the hit. Moving the foot clear or removing the planted frame broke the test. This checks contact before a splash or caption can cover it.
+
+**Look for the line between spectacle and cover.** Across 13,376 sampled frames on levels 98, 129 and 200, discarded helmets went from obscuring Buttercup’s eye in 135 frames to zero. Attached helmets still crossed her eye on 68 occasions after the size change, up from 64. The four additional observations were the same pudding in two orientations over two draws. Check that split second with players before changing the order of the fighters.
+
+Keep the difference between **being able to change the result** and **knowing you changed it** in the playtest. Show someone the first minute cold. Let them stop, come back and choose another level. Ask which moment they would show a friend and which move they would try again. After twenty minutes, ask what let their hands rest. A replay can establish contact, press counts and time. It cannot tell us who laughed or who would pay.
+
 ## Earlier review · December 19 · rules 55
 
 The findings below describe that build. Its scores, button layout and recommendations are historical.

@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { decodableCopy, LOAD_POLICY } from '../src/index.ts';
+import { createBudget, DEVICE_BUDGETS } from '../../core/src/index.ts';
+import { AssetLoader, decodableCopy, LOAD_POLICY } from '../src/index.ts';
 import {
+  catalog,
   fakePicture,
   FARM_BYTES,
   FARM_CPU_BYTES,
@@ -10,6 +12,50 @@ import {
   servedMedia,
   settle,
 } from './support/fixture.ts';
+
+void test('a shared sound enters the encoded budget only once and stays until the last active owner leaves', async () => {
+  const path = '/audio/loose.mp3';
+  const media = servedMedia().route(path, new Uint8Array(23));
+  const budget = createBudget(DEVICE_BUDGETS.mobile);
+  const loader = new AssetLoader(catalog, media, budget);
+  const title = {},
+    game = {};
+  const held = () => [
+    budget.used('encodedAudio'),
+    loader.cpuBytesOf('audio'),
+    budget.used('audio'),
+  ];
+  media.holdRequests();
+  const pending = loader.loadFile(path, 'audio', {
+    owner: title,
+    signal: live(),
+  });
+  await settle();
+  assert.deepEqual(held(), [0, 0, 0]);
+  loader.release(title);
+  assert.equal((await pending).outcome, 'aborted');
+  media.answerRequests();
+  await settle();
+  assert.deepEqual(held(), [0, 0, 0]);
+  const claim = (owner: object) =>
+    loader.loadFile(path, 'audio', { owner, signal: live() });
+  await Promise.all([
+    claim(title),
+    claim(game),
+    claim(game),
+    loader.load('farm', { owner: game, signal: live() }),
+  ]);
+  assert.deepEqual(held(), [71, 71, 0]);
+  loader.release(game);
+  loader.release(game);
+  assert.deepEqual(held(), [23, 23, 0]);
+  loader.release(title);
+  assert.deepEqual(held(), [0, 0, 0]);
+  await claim(game);
+  assert.deepEqual(held(), [23, 23, 0]);
+  loader.release(game);
+  assert.deepEqual(held(), [0, 0, 0]);
+});
 
 void test('cpuBytes drops by 4 per pixel when the render host closes a bitmap, and redecode makes a new open bitmap from the kept bytes', async () => {
   const media = servedMedia();

@@ -1,4 +1,35 @@
-import type { FailReason } from './fetch-entry.ts';
+import type { FailReason, ImageMode, LoadPriority } from './fetch-entry.ts';
+
+/** Who a load is for and what may stop it. */
+export interface LoadOptions {
+  /** The holder of what loads (a scope, a level); release(owner) frees it. */
+  readonly owner: object;
+  /** A higher priority takes the next slot ahead of queued work. Defaults to 'normal'. */
+  readonly priority?: LoadPriority;
+  /** 'encoded' reserves bytes. Default 'bitmap' accepts a previously uploaded image.
+   * Use 'open' to create a new texture after another display closed its bitmap. */
+  readonly images?: ImageMode | 'open';
+  /** Aborting it ends the load at once and cancels requests no other load waits for. */
+  readonly signal: AbortSignal;
+  /**
+   * Called as each entry settles: `settled` of `of` entries, failures
+   * counted. Each call runs in a microtask of its own, as an event listener
+   * does: a throw from it is reported as uncaught and the load goes on.
+   */
+  readonly progress?: (settled: number, of: number) => void;
+}
+
+/**
+ * Hands `settled` of `of` to `progress` in a microtask of its own, so a
+ * throw from it is reported as uncaught, never a rejection of load().
+ */
+export function reportLoadProgress(
+  progress: LoadOptions['progress'],
+  settled: number,
+  of: number,
+): void {
+  if (progress !== undefined) queueMicrotask(() => progress(settled, of));
+}
 
 /** One entry of a group that did not load, after every attempt. */
 export interface LoadFailure<Id extends string = string> {

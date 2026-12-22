@@ -5,9 +5,9 @@
  * releases it.
  */
 
+import type { MemoryBudget } from '@kiln/core';
 import type { Catalog, Frame } from './catalog.ts';
 import {
-  type ImageMode,
   type LoadPriority,
   type Fetched,
   chooseCrop,
@@ -20,7 +20,9 @@ import {
 } from './fetch-entry.ts';
 import type { MediaPort } from './media.ts';
 import {
+  type LoadOptions,
   type LoadReport,
+  reportLoadProgress,
   type Settle,
   outcomeOf,
   report,
@@ -33,26 +35,7 @@ import { mediaUrl } from './media-url.ts';
  */
 export type MediaPath = `/${string}`;
 
-type RequestedImage = ImageMode | 'open';
-
-/** Who a load is for and what may stop it. */
-export interface LoadOptions {
-  /** The holder of what loads (a scope, a level); release(owner) frees it. */
-  readonly owner: object;
-  /** A higher priority takes the next slot ahead of queued work. Defaults to 'normal'. */
-  readonly priority?: LoadPriority;
-  /** 'encoded' reserves bytes. Default 'bitmap' accepts a previously uploaded image.
-   * Use 'open' to create a new texture after another display closed its bitmap. */
-  readonly images?: RequestedImage;
-  /** Aborting it ends the load at once and cancels requests no other load waits for. */
-  readonly signal: AbortSignal;
-  /**
-   * Called as each entry settles: `settled` of `of` entries, failures
-   * counted. Each call runs in a microtask of its own, as an event listener
-   * does: a throw from it is reported as uncaught and the load goes on.
-   */
-  readonly progress?: (settled: number, of: number) => void;
-}
+type RequestedImage = NonNullable<LoadOptions['images']>;
 
 const HELD = Object.freeze({ kind: 'held' });
 const ABORTED = Object.freeze({ kind: 'aborted' });
@@ -125,15 +108,23 @@ export class AssetLoader<
 > {
   private readonly catalog: Catalog<Id, Group>;
   private readonly media: MediaPort;
+  private readonly budget: MemoryBudget | undefined;
+  private encodedAudio = 0;
   private readonly gate = new Gate(LOAD_POLICY.parallel);
   private readonly slots = new Map<Id | MediaPath, Slot<Id | MediaPath>>();
   private readonly calls = new Set<Call>();
 
   /**
    * A loader of `catalog` (a game's, from @kiln/assets#defineCatalog).
+   * The page loader meters compressed recordings across all its owners on the shared budget.
    * Throws an [AGENT FIX] Error for a group naming an id without an entry.
    */
-  constructor(catalog: Catalog<Id, Group>, media: MediaPort) {
+  constructor(
+    catalog: Catalog<Id, Group>,
+    media: MediaPort,
+    budget?: MemoryBudget,
+  ) {
+    this.budget = budget;
     this.catalog = catalog;
     this.media = media;
     for (const [group, ids] of Object.entries<readonly Id[]>(catalog.groups))
@@ -284,7 +275,7 @@ export class AssetLoader<
     const count = (outcome: Settle) => {
       if (outcome.kind === 'aborted') return outcome;
       settled += 1;
-      notify(o.progress, settled, ids.length);
+      reportLoadProgress(o.progress, settled, ids.length);
       return outcome;
     };
     try {
@@ -432,11 +423,18 @@ export class AssetLoader<
       ).then((ready) => this.settle(slot, flight, ready));
     }
     slot.bytes = slot.entry.kind === 'font' ? null : result.bytes;
+    if (slot.entry.kind === 'audio') this.account(result.bytes.byteLength);
     slot.bitmap = result.bitmap;
     if (!slot.bitmap && slot.entry.crop !== undefined) delete slot.entry.crop;
     slot.state = HELD;
     for (const call of flight.waiters) slot.owners.add(call.owner);
     return HELD;
+  }
+
+  // One slot can serve the preview, shop and active fight. Only its two storage transitions count.
+  private account(delta: number) {
+    this.encodedAudio += delta;
+    this.budget?.hold('assets:recordings', 'encodedAudio', this.encodedAudio);
   }
 
   /** Drops everything held of `slot`. */
@@ -447,23 +445,13 @@ export class AssetLoader<
     }
     slot.bitmap?.close();
     slot.bitmap = null;
+    if (slot.entry.kind === 'audio' && slot.bytes)
+      this.account(-slot.bytes.byteLength);
     slot.bytes = null;
     slot.redecoding = null;
     if (slot.entry.crop !== undefined) delete slot.entry.crop;
     slot.state = EMPTY;
   }
-}
-
-/**
- * Hands `settled` of `of` to `progress` in a microtask of its own, so a
- * throw from it is reported as uncaught, never a rejection of load().
- */
-function notify(
-  progress: LoadOptions['progress'],
-  settled: number,
-  of: number,
-): void {
-  if (progress !== undefined) queueMicrotask(() => progress(settled, of));
 }
 
 function needsBitmap(flight: Flight) {

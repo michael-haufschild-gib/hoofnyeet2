@@ -53,8 +53,13 @@ export {
   type LoadPriority,
   LOAD_POLICY,
 } from './fetch-entry.ts';
-export { AssetLoader, type LoadOptions, type MediaPath } from './loader.ts';
-export type { LoadFailure, LoadOutcome, LoadReport } from './load-report.ts';
+export { AssetLoader, type MediaPath } from './loader.ts';
+export type {
+  LoadFailure,
+  LoadOptions,
+  LoadOutcome,
+  LoadReport,
+} from './load-report.ts';
 export { type MediaPort, webMedia } from './media.ts';
 export { mediaUrl } from './media-url.ts';
 export { refreshModulePreloads } from './preloads.ts';

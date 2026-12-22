@@ -20,37 +20,41 @@ import { sprayStrip, turnPhone, fightShaders } from './fury-probes';
 import { levelSounds } from '../../src/audio/stream';
 import { createFury } from '../../src/sim/sim';
 
-/** Lose WebGL mid-fight and make the first repair fail, forcing the host onto a fresh canvas. */
-async function replaceCanvas(page: Page) {
+/** Force a fresh canvas through an owner failure or the visible loss deadline. */
+async function replaceCanvas(
+  page: Page,
+  route: 'restore' | 'deadline' = 'restore',
+) {
   const context = await page.evaluateHandle(async () => {
     const devices = Object(Reflect.get(Object(window.__kiln?.run), 'd'));
     const host: RenderHost = Reflect.get(devices, 'render');
     const lost = host.renderer.gl.getExtension('WEBGL_lose_context');
     if (!lost) throw new Error('WEBGL_lose_context unavailable');
-    let attempts = 0;
+    // Firefox can miss its original restore window. Never poison the replacement canvas.
+    const previous = host.canvas;
     host.scope('level').own({
       label: 'recovery probe',
       bytes: () => 0,
       restore: () => {
-        if (++attempts === 1) throw new Error('can only rebuild from scratch');
+        if (host.canvas === previous)
+          throw new Error('can only rebuild from scratch');
       },
       dispose: () => undefined,
     });
-    const previous = host.canvas;
     const notified = new Promise<void>((done) => host.on('lost', done));
     lost.loseContext();
     await notified;
     return { host, previous, lost };
   });
   // The browser only accepts a restore after the task that delivered the loss.
-  await context.evaluate(({ host, lost }) => {
+  await context.evaluate(({ host, lost }, allowDeadline) => {
     const ready = new Promise<void>((resolve, reject) => {
       host.on('recreated', resolve);
       host.on('failed', () => reject(new Error(String(host.failure))));
     });
-    lost.restoreContext();
+    if (!allowDeadline) lost.restoreContext();
     return ready;
-  });
+  }, route === 'deadline');
   return context;
 }
 
@@ -295,7 +299,7 @@ test('weapons on the replacement canvas compile once even when a dead level 200 
   await startRun(page, 'Keep kicking');
   const first = ['beam', 'blast', 'fire', 'hat', 'hole', 'verdict'];
   expect(await passes()).toEqual(first);
-  const recovered = await replaceCanvas(page);
+  const recovered = await replaceCanvas(page, 'deadline');
   expect(await passes()).toEqual(first);
   await page.getByRole('button', { name: 'Back to the violence' }).click();
   await runPlaying(page);

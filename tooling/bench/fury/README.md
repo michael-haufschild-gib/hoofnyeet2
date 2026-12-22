@@ -89,3 +89,17 @@ Use the same temperature probe, location and workload order throughout. The repo
 The comparison subtracts each trial's static joules per minute before taking medians. Candidate gameplay must use at most 80% of baseline gameplay. Divide candidate median title draw by candidate median gameplay draw for the 15% title limit. Both boundaries are inclusive and checked before rounding. A below-static title reading appears in `belowStatic` as a noise warning. A negative title median fails the comparison for either build. Repeat that measurement.
 
 Both builds must sustain cadence with less than 1% missed frames. Each minute must account for 3,600 frame opportunities within 1%. Candidate hidden activity must be zero. The command saves both inputs and a per-minute summary alongside every individual failure.
+
+## Diagnose a change in handset cadence
+
+This separate, offline comparison cannot qualify a release. It reads two physical captures and prints JSON to stdout. It rejects `--check`. Keep using the matched 60 fps command above for release decisions.
+
+```sh
+node tooling/bench/fury/handset.mjs --baseline before.json --candidate after.json
+```
+
+1. Use the same phone, OS, screen resolution, runtime, input log, volume, brightness, network, power mode and starting thermal state. Alternate two distinct builds. Collect the same three complete trials per build as above, with one static measurement per trial in that arm’s display mode. Retain meter readings and frame evidence. Keep profiler runs separate.
+2. Use the table above with `version` set to the string `"handset-1"`, `target` set to `android` or `ios`, and two additional booleans `music` and `effects` for the in-game switches. For a muted comparison set both to false on both builds and leave system volume fixed. Keep the original recordings. Never relabel a diagnostic for release.
+3. Record each build’s stable observed panel mode in `displayHz` (at least 60) and intended presentations per second in `hz` (45 through `displayHz`). Verify the actual callback cadence and presentation schedule independently. A hint or the panel’s maximum is insufficient. Count delivered game frames and misses against the intended slots. Exclude deliberate skips. Never derive the target from delivered fps. If a mode changes within an arm, repeat under stable conditions.
+4. For a seamless hint, compare the observed modes even if both arms draw 60 fps. A change from 120 to 60 Hz at 60 fps keeps 3,600 gameplay slots per minute. For a presentation change, hold panel mode fixed. At 144 callbacks/s, 72 and 48 fps have 4,320 and 2,880 slots per minute. At 165, 82.5 and 55 fps have 4,950 and 3,300. Compare each against its own prior build in the same power mode. Run Battery Saver separately.
+5. Read `changedRates` and the two `arms` in baseline, candidate order. Compare `grossJoulesPerMinute` for whole-device gameplay and `joulesPerMinute` above each trial’s static draw. Both use medians of trial rates. Static subtraction can hide a panel saving. Check individual cadence, missing slots, heat, throttling, hidden activity and below-static noise before interpreting the difference. A change in both panel and gameplay rates measures their combined effect.

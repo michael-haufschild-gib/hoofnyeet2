@@ -40,7 +40,7 @@ function name(key, value) {
 }
 
 function setting(key, value) {
-  if (key === 'hz') return HZ;
+  if (key === 'hz') return value;
   if (key === 'displayHz') return numeric(key, value, HZ, 1000);
   return key.endsWith('Percent') ? percent(key, value) : name(key, value);
 }
@@ -53,6 +53,10 @@ function controls(record) {
   if (record.profiling !== false)
     throw new Error('Disable profiling before measuring energy');
   if (record.hz !== HZ) throw new Error('Use hz 60 for the matched power test');
+  return settings(record);
+}
+
+function settings(record) {
   if (!['external-meter', 'energy-counter'].includes(record.source))
     throw new Error('Set source to external-meter or energy-counter');
   if (!['android', 'ios', 'web', 'desktop', 'roblox'].includes(record.target))
@@ -167,7 +171,7 @@ function sustained(trials) {
   };
 }
 
-function summarizeTrial(trial) {
+function summarizeTrial(trial, hz) {
   const id = name('id', trial?.id);
   if (!Array.isArray(trial.minutes) || trial.minutes.length !== MINUTES)
     throw new Error(id + ' needs 20 complete minutes');
@@ -180,9 +184,8 @@ function summarizeTrial(trial) {
   const throttle = minutes.findIndex((row) => row.throttled);
   const frames = total(minutes, 'frames');
   const missed = total(minutes, 'missed');
-  const expected = 60 * MINUTES * HZ;
+  const slots = 60 * hz;
   // A missing minute and a double-counted minute can have a perfect mean.
-  const slots = 60 * HZ;
   const unmatchedMinutes = minutes.flatMap(({ frames, missed }, i) =>
     Math.abs(frames + missed - slots) < slots / 100 ? [] : [i + 1],
   );
@@ -202,7 +205,7 @@ function summarizeTrial(trial) {
     cadence:
       unmatchedMinutes.length === 0 &&
       missed * 100 < frames + missed &&
-      frames > expected * 0.99,
+      frames > slots * MINUTES * 0.99,
   };
 }
 
@@ -224,10 +227,10 @@ function byMinute(index, trials) {
   };
 }
 
-function summarizePower(input) {
+function summarizePower(input, hz = HZ) {
   if (!Array.isArray(input.trials) || input.trials.length !== 3)
     throw new Error('Provide three trials per build');
-  const trials = input.trials.map(summarizeTrial);
+  const trials = input.trials.map((trial) => summarizeTrial(trial, hz));
   if (new Set(trials.map((row) => row.id)).size !== 3)
     throw new Error('Do not repeat a trial id');
   return {
@@ -245,6 +248,20 @@ function summarizePower(input) {
     titleJoulesPerMinute: median(trials, 'titleJoulesPerMinute'),
     byMinute: Array.from({ length: MINUTES }, (_, i) => byMinute(i, trials)),
   };
+}
+
+/** Keep gross meter draw when a panel switch changes the static baseline. */
+export function readHandsetPower(input) {
+  if (input?.version !== 'handset-1' || input.profiling !== false)
+    throw new Error('Expected an unprofiled handset-1 diagnostic capture');
+  const conditions = settings(input);
+  numeric('hz', input.hz, 45, conditions.displayHz);
+  const { rates: _rates, ...summary } = summarizePower(input, input.hz);
+  for (const [i, trial] of summary.trials.entries())
+    trial.grossJoulesPerMinute =
+      total(input.trials[i].minutes, 'joules') / MINUTES;
+  const grossJoulesPerMinute = median(summary.trials, 'grossJoulesPerMinute');
+  return { conditions, grossJoulesPerMinute, ...summary };
 }
 
 function matchedConditions(original, current) {

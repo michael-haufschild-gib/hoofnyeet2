@@ -56,20 +56,29 @@ function pair() {
   ];
 }
 
-void test('the phone power command keeps a single overheated trial and below-static title readings visible on a passing comparison', (t) => {
+function command(t, script) {
   const cwd = mkdtempSync(join(tmpdir(), 'fury-power-'));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const path = fileURLToPath(new URL('../fury/' + script, import.meta.url));
+  const args = [path, '--baseline', 'a.json', '--candidate', 'b.json'];
+  function run(a, b, ...options) {
+    writeFileSync(join(cwd, 'a.json'), JSON.stringify(a));
+    writeFileSync(join(cwd, 'b.json'), JSON.stringify(b));
+    return execFileSync(process.execPath, [...args, ...options], {
+      cwd,
+      stdio: 'pipe',
+      encoding: 'utf8',
+    });
+  }
+  return { cwd, run };
+}
+
+void test('the phone power command keeps a single overheated trial and below-static title readings visible on a passing comparison', (t) => {
+  const { cwd, run } = command(t, 'power.mjs');
   const [a, b] = pair();
   b.trials[2].settledTitle.joules = 59;
   Object.assign(b.trials[1].minutes[17], { temperatureC: 46, throttled: true });
-  writeFileSync(join(cwd, 'a.json'), JSON.stringify(a));
-  writeFileSync(join(cwd, 'b.json'), JSON.stringify(b));
-  const path = fileURLToPath(new URL('../fury/power.mjs', import.meta.url));
-  const report = execFileSync(
-    process.execPath,
-    [path, '--baseline', 'a.json', '--candidate', 'b.json', '--check'],
-    { cwd, encoding: 'utf8' },
-  );
+  const report = run(a, b, '--check');
   assert.match(
     report,
     /Baseline first → last 5 min · GPU 22\.0% → 37\.0% · 27\.0 °C → 34\.5 °C/,
@@ -186,78 +195,24 @@ void test('power comparison reports warm title drain separately from smaller gai
 
 void test('power comparison refuses mismatched conditions, profiled runs and incomplete or malformed observations', () => {
   const checks = [
+    [(x) => Object.assign(x, { device: 'other' }), /device/],
+    [(x) => Object.assign(x, { log: 'different' }), /log/],
+    [(x) => Object.assign(x, { profiling: true }), /profiling/],
+    [(x) => Object.assign(x, { hz: 120 }), /hz/],
+    [(x) => x.trials.pop(), /three/],
+    [(x) => Object.assign(x.trials[2], { id: x.trials[1].id }), /repeat/],
+    [(x) => x.trials[0].minutes.pop(), /20/],
     [
-      (x) => {
-        x.device = 'other';
-      },
-      /device/,
-    ],
-    [
-      (x) => {
-        x.log = 'different';
-      },
-      /log/,
-    ],
-    [
-      (x) => {
-        x.profiling = true;
-      },
-      /profiling/,
-    ],
-    [
-      (x) => {
-        x.hz = 120;
-      },
-      /hz/,
-    ],
-    [
-      (x) => {
-        x.trials.pop();
-      },
-      /three/,
-    ],
-    [
-      (x) => {
-        x.trials[2].id = x.trials[1].id;
-      },
-      /repeat/,
-    ],
-    [
-      (x) => {
-        x.trials[0].minutes.pop();
-      },
-      /20/,
-    ],
-    [
-      (x) => {
-        x.trials[1].minutes[0].temperatureC = null;
-      },
+      (x) => Object.assign(x.trials[1].minutes[0], { temperatureC: null }),
       /temperatureC/,
     ],
     [
-      (x) => {
-        x.trials[1].minutes[1].cpuPercent = 101;
-      },
+      (x) => Object.assign(x.trials[1].minutes[1], { cpuPercent: 101 }),
       /cpuPercent/,
     ],
-    [
-      (x) => {
-        x.trials[0].staticScreen.joules = 900;
-      },
-      /static/,
-    ],
-    [
-      (x) => {
-        x.trials[0].hidden.requests = -1;
-      },
-      /requests/,
-    ],
-    [
-      (x) => {
-        delete x.trials[0].minutes[11].throttled;
-      },
-      /throttled/,
-    ],
+    [(x) => Object.assign(x.trials[0].staticScreen, { joules: 900 }), /static/],
+    [(x) => Object.assign(x.trials[0].hidden, { requests: -1 }), /requests/],
+    [(x) => delete x.trials[0].minutes[11].throttled, /throttled/],
   ];
   for (const [change, reason] of checks) {
     const [a, b] = pair();
@@ -354,4 +309,57 @@ void test('fractional joules pass both inclusive boundaries but a small excess f
     trial.minutes[0].joules = 110.400000000001;
   }
   assert.deepEqual(comparePower(a, b).failures, ['reduction', 'title']);
+});
+
+function cadence(input, displayHz, hz) {
+  const muted = { music: false, effects: false };
+  Object.assign(input, { version: 'handset-1', displayHz, hz, ...muted });
+  for (const trial of input.trials)
+    for (const row of trial.minutes) row.frames = hz * 60 - row.missed;
+}
+
+void test('the handset diagnostic keeps a panel change visible at 60 fps and refuses release qualification', (t) => {
+  const { run } = command(t, 'handset.mjs');
+  const [a, b] = pair();
+  assert.throws(() => run(a, b), /handset-1/);
+  cadence(a, 120, 60);
+  cadence(b, 60, 60);
+  b.trials[1].staticScreen.joules = 100;
+  const result = JSON.parse(run(a, b));
+  assert.equal(result.kind, 'handset-diagnostic');
+  assert.equal(result.eligibleForRelease, false);
+  assert.deepEqual(result.changedRates, ['displayHz']);
+  assert.equal(result.arms[1].grossJoulesPerMinute, 110);
+  assert.equal(result.arms[1].joulesPerMinute, 79);
+  a.displayHz = 60;
+  assert.deepEqual(JSON.parse(run(a, b)).changedRates, []);
+  assert.throws(() => comparePower(a, b), /version 2/);
+  assert.throws(() => run(a, b, '--check'), /Unknown option.*check/);
+  b.music = true;
+  assert.throws(() => run(a, b), /Unmatched music/);
+  Object.assign(b, { music: false, powerMode: 'saver' });
+  assert.throws(() => run(a, b), /Unmatched powerMode/);
+  Object.assign(b, { powerMode: 'normal', hz: 61 });
+  assert.throws(() => run(a, b), /hz is outside/);
+});
+
+void test('handset diagnostics count fractional and reduced frame targets and flag compensating slot errors', (t) => {
+  const { run } = command(t, 'handset.mjs');
+  for (const hz of [72, 48, 82.5, 55]) {
+    const [a, b] = pair();
+    const panel = hz === 72 || hz === 48 ? 144 : 165;
+    cadence(a, panel, panel);
+    cadence(b, panel, hz);
+    if (hz === 48 || hz === 55)
+      for (const arm of [a, b]) arm.powerMode = 'saver';
+    const slip = Math.ceil((hz * 60) / 100);
+    b.trials[2].minutes[5].frames += slip;
+    b.trials[2].minutes[6].frames -= slip;
+    const { arms, changedRates } = JSON.parse(run(a, b));
+    assert.deepEqual(changedRates, ['hz']);
+    assert.equal(arms[0].trials[0].cadence, true);
+    assert.equal(arms[1].trials[1].cadence, true);
+    assert.equal(arms[1].trials[2].cadence, false);
+    assert.deepEqual(arms[1].trials[2].unmatchedMinutes, [6, 7]);
+  }
 });

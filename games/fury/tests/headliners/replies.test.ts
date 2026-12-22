@@ -4,6 +4,8 @@ import { startRampage } from '../../src/sim/combat/slay';
 import { directCombat } from '../../src/view/director';
 import { stageKnockout } from '../../src/view/players/knockout';
 import { COUNTER_FLIGHT, sendItBack } from '../../src/view/headliners/counter';
+import { CONTACT_TIME, winningDelay } from '../../src/view/pony/strike';
+import { curtainDelta } from '../../src/view/stage';
 import { stagePin } from '../../src/view/openers/first/cameo';
 import { marchingSheep, playButtons } from '../combat/entrants';
 import { counterStage, sparringRing } from './rehearsal';
@@ -211,10 +213,10 @@ void test('one Rampage kick returns both toasts for double damage and leaves the
   assert.equal(flung.length, 2);
 });
 
-void test('a winning return banks both kills and waits for contact before cracking the jaw with no speed ticket over its eyes', (t) => {
-  const { cast, pony, lane, extras, sounds, show, tickets, purse } =
-    counterStage(t);
-  const { s, host } = bossBout(1);
+function winningCake(t: TestContext, seed = 11) {
+  const ring = counterStage(t);
+  const { cast, pony, lane, show, tickets, purse } = ring;
+  const { s, host } = bossBout(1, seed);
   const shot = bossLaunch(s, host);
   host.hp = 1;
   for (let i = 0; i < 180 && shot.d > 98; i++) stepOnce(s);
@@ -233,6 +235,11 @@ void test('a winning return banks both kills and waits for contact before cracki
   }
   assert.deepEqual(tickets, []);
   assert.equal(s.tally.score - purse.score(s), payout);
+  return { ...ring, s, host, boss };
+}
+
+void test('a winning return banks both kills and waits for contact before cracking the jaw with no speed ticket over its eyes', (t) => {
+  const { cast, s, host, boss, lane, extras, sounds } = winningCake(t);
   cast.update(s, s.time, STEP, 290);
   cast.blows.update(s.time + 0.06, 290);
   const round = stagePin(lane, 'riposte');
@@ -255,6 +262,53 @@ void test('a winning return banks both kills and waits for contact before cracki
   extras.update(1);
   assert.equal(sounds.includes('boss-pop'), false);
   assert.equal(sounds.includes('boss-slam'), false);
+});
+
+function sampleCake(t: TestContext, stride: number, offset: number) {
+  const { s, host, cast, boss, lane, show, extras, sounds } = winningCake(
+    t,
+    10 + (offset % 2),
+  );
+  Object.assign(show.stage.layout, { ground: 224, zoom: 0.74 });
+  let elapsed = 0;
+  let close = 0;
+  for (let at = offset; at <= 40; at += stride) {
+    while (elapsed < at) {
+      stepOnce(s);
+      elapsed++;
+    }
+    const dt = Math.min(0.05, stride * STEP);
+    Object.assign(show.stage, { closingAge: close });
+    cast.update(s, s.time, dt, 290);
+    const span = curtainDelta(s, close, dt);
+    extras.update(span);
+    close += span;
+    const age = s.time - s.since - winningDelay(s);
+    const landed = age > CONTACT_TIME + COUNTER_FLIGHT + 1e-7;
+    const when = `stride ${stride}, offset ${offset}, tick +${at}`;
+    const layer = lane.getChildByLabel('counter round');
+    assert.equal(!!layer, age > CONTACT_TIME + 1e-7, when);
+    assert.equal(cast.headliner(host.uid) === null, landed, when);
+    assert.equal(sounds.includes('boss-crack'), landed, when);
+    assert.equal(sounds.includes('smack'), landed, when);
+    if (!layer) continue;
+    const star = stagePin(layer, 'counter impact');
+    const shot = stagePin(layer, 'riposte');
+    assert.equal(star.visible, landed, when);
+    if (!landed) continue;
+    assert.deepEqual([shot.x, shot.y], [star.x, star.y], when);
+    assert.ok(star.alpha > 0.7 && shot.alpha > 0, when);
+    assert.ok(layer.zIndex > boss.zIndex, when);
+    assert.equal(sounds.includes('boss-slam'), false);
+    return sounds.filter((cue) => cue === 'boss-crack').length;
+  }
+  assert.fail('counter never landed');
+}
+
+void test('the final cake reaches the jaw, recoils and cracks in one draw at every offset from 12 to 120 Hz', (t) => {
+  for (let stride = 10; stride > 0; stride--)
+    for (let offset = 0; offset < stride; offset++)
+      assert.equal(sampleCake(t, stride, offset), 1);
 });
 
 void test('a finishing blast banks both the escort and its boss in one purse', (t) => {

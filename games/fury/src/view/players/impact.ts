@@ -248,6 +248,11 @@ class Blow {
     return this.age <= this.holdTime + wait + 1e-7;
   }
 
+  /** Only a defeated thrower holds for the flight after heel compression. */
+  get flightAge() {
+    return this.after && this.flight ? this.age - this.holdTime : undefined;
+  }
+
   /** A flip keeps its winding even if contact held it past the crest. */
   follow(flip: boolean) {
     const { member } = this;
@@ -337,27 +342,29 @@ export class Blows {
     }
     // A cleaved round can hit its owner in the same swing. Keep the one
     // compression already pinned to the heel while the barrel kicks back.
-    if (
-      ev.type === 'hit' &&
-      ev.returned !== undefined &&
-      this.held(ev.uid, 'shoe')
-    )
-      return;
+    const returned = ev.type === 'hit' && ev.returned !== undefined;
+    if (returned && this.held(ev.uid, 'shoe')) return;
     const shoe =
       ev.type === 'bowled' && !ev.bale
         ? this.active.get(ev.uid)?.planted(ev.side, time)
         : undefined;
     const kind = this.classify(ev, surviving);
     const edge = safeToe(this.span);
-    this.active.set(
-      ev.uid,
-      new Blow(member, flank, h, pony, ev, time, kind, edge, shoe),
-    );
+    const blow = new Blow(member, flank, h, pony, ev, time, kind, edge, shoe);
+    this.active.set(ev.uid, blow);
   }
 
   /** The visible contact in lane coordinates. */
   point(uid: number) {
     return this.active.get(uid)?.point;
+  }
+
+  /** Pass the actual hold to the counter as it leaves the hoof. */
+  receiving(actor: Headliner) {
+    for (const blow of this.active.values())
+      if (blow.member.player === actor && blow.flightAge !== undefined)
+        return blow;
+    return undefined;
   }
 
   /** Hold the actor behind the leg through compression, then hand it off to its normal exit. */
@@ -379,9 +386,8 @@ export class Blows {
   /** The same round can leave under a hoof, a guard or an active special. */
   held(uid: number, kind?: Kind) {
     const blow = this.active.get(uid);
-    return (
-      !!blow && (kind === undefined || blow.contact === kind) && blow.holding()
-    );
+    if (!blow || (kind && blow.contact !== kind)) return false;
+    return blow.holding();
   }
 
   /** Bridge the hit to the moving mark on the far side. */

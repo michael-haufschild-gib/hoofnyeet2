@@ -11,6 +11,7 @@ import type { Headliner } from './headliner';
 /** Travel from the end of shoe compression to the barrel's recoil. */
 export const COUNTER_FLIGHT = 0.15;
 const DUST = 0.17;
+const SPAN = COUNTER_FLIGHT + DUST;
 
 type Knockout = Extract<FuryEvent, { type: 'kill' }>;
 type Catch = { shot: number; view: Container; land(): void; payout?(): void };
@@ -77,13 +78,61 @@ export class CounterTargets {
   }
 }
 
+type Receiver = {
+  readonly flightAge: number | undefined;
+  holding(): boolean;
+  after: (() => void) | null;
+};
+
 type Ring = {
   extras: Acts;
+  cast: { blows: { receiving(actor: Headliner): Receiver | undefined } };
   cues: Pick<FuryCues, 'play'>;
   press?: { bite(owner: Headliner, side: Side, impact: number): void };
 };
 
 class Counter extends Container {
+  private readonly receiver;
+  private contact?: number;
+
+  constructor(show: Ring, owner: Headliner | Catch, land: () => void) {
+    super({ label: 'counter round' });
+    // Ordinary bodies keep their lane depth. A fallen headliner joins the
+    // effects layer at zero, after its round, and would cover the impact.
+    if ('land' in owner) this.zIndex = owner.view.zIndex + 0.01;
+    const receiver =
+      'land' in owner ? undefined : show.cast.blows.receiving(owner);
+    if (!receiver?.after) {
+      show.extras.after(COUNTER_FLIGHT, land);
+      return;
+    }
+    this.receiver = receiver;
+    this.zIndex = 0.01;
+    // The round has to hit before the jaw recoils or a piston claims its owner.
+    const release = receiver.after;
+    receiver.after = () => {
+      land();
+      release();
+    };
+  }
+
+  // Extras can advance a whole draw on the frame the heel releases the
+  // projectile. Borrow the receiver's exact compression and flight clock,
+  // then spend the remaining lifetime on the dust.
+  flight(age: number) {
+    if (!this.receiver) return age;
+    if (this.receiver.holding())
+      return Math.min(age, this.receiver.flightAge ?? age);
+    this.contact ??= age;
+    return (
+      COUNTER_FLIGHT + DUST * ((age - this.contact) / (SPAN - this.contact))
+    );
+  }
+
+  get landed() {
+    return this.contact !== undefined;
+  }
+
   override destroy() {
     super.destroy({ children: true, context: true });
   }
@@ -146,12 +195,20 @@ export function sendItBack(
   owner: Headliner | Catch,
   side: Side,
 ) {
-  const layer = new Counter({ label: 'counter round' });
-  // An ordinary body carries its lane depth into the effects layer at launch.
-  // Leave the collapsing projectile on the face even after that layer sorts.
-  if ('land' in owner) layer.zIndex = owner.view.zIndex + 0.01;
-  const stripe = layer.addChild(streak());
   const { receipt } = body;
+  const layer = new Counter(show, owner, () => {
+    if ('land' in owner) {
+      owner.land();
+      return owner.payout?.();
+    }
+    if (!owner.view.destroyed) {
+      const impact = owner.costume.impact;
+      owner.mounted?.counter(impact, receipt?.wax);
+      show.press?.bite(owner, side, impact);
+    }
+    show.cues.play('smack', 0.82);
+  });
+  const stripe = layer.addChild(streak());
   const shot = layer.addChild(receipt?.flight ?? flungActor(body));
   shot.label = 'riposte';
   const star = layer.addChild(crumbs(body.blood));
@@ -160,8 +217,8 @@ export function sendItBack(
   const sy = shot.scale.y;
   const aim = new Point();
   const hit = new Point(x, y);
-  show.extras.play(COUNTER_FLIGHT + DUST, layer, (k) => {
-    const age = k * (COUNTER_FLIGHT + DUST);
+  show.extras.play(SPAN, layer, (k) => {
+    const age = layer.flight(k * SPAN);
     const t = ease.linear(age / COUNTER_FLIGHT);
     const out = ease.linear((age - COUNTER_FLIGHT) / DUST);
     aimReturn(layer, owner, aim, hit, out);
@@ -174,26 +231,14 @@ export function sendItBack(
     const crush = ease.outCubic(out * 2);
     shot.scale.set(sx * (1 - crush), sy * (1 + 0.29 * crush));
     shot.alpha = 1 - crush;
-    stripe.visible = out === 0;
+    stripe.visible = !layer.landed && out === 0;
     stripe.position.copyFrom(shot.position);
     stripe.rotation = Math.atan2(dy - lift * (1 - 2 * t), dx);
     stripe.scale.x = Math.min(98, Math.hypot(dx, dy) * t) * 0.92;
     star.position.copyFrom(hit);
-    star.visible = out > 0;
+    star.visible = !stripe.visible;
     star.scale.set(0.42 + 0.9 * crush);
     star.rotation = side * (0.2 + 0.51 * out);
     star.alpha = 1 - ease.smoothstep(out);
-  });
-  show.extras.after(COUNTER_FLIGHT, () => {
-    if ('land' in owner) {
-      owner.land();
-      return owner.payout?.();
-    }
-    if (!owner.view.destroyed) {
-      const impact = owner.costume.impact;
-      owner.mounted?.counter(impact, receipt?.wax);
-      show.press?.bite(owner, side, impact);
-    }
-    show.cues.play('smack', 0.82);
   });
 }

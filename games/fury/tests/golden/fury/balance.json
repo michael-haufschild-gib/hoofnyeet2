@@ -1,6 +1,6 @@
 {
   "about": "scripts/fury-balance.mjs --json: per skill and level, mean and bootstrap 95 % CI",
-  "rules": 105,
+  "rules": 106,
   "seeds": { "count": 200, "first": 1000, "step": 7 },
   "levels": 12,
   "giveUp": 30,

@@ -17,6 +17,7 @@ import {
   perkFired,
   slay,
   stokeMeter,
+  wheelPassenger,
 } from './slay';
 import {
   beforeDeadline,
@@ -248,8 +249,33 @@ function turnAside(s: FuryState, e: Enemy) {
   return true;
 }
 
+// A bomb has its own detonation. Parade guests can only bounce or be trampled.
+function crowdBite(e: Enemy) {
+  return wheelPassenger(e) && e.kind !== 'bomber' && !e.parade;
+}
+
+// A lighter bite cannot shield Buttercup from a simultaneous heavier one.
+// Compare only after protection and keep arrival order on ties.
+function settleImpact(s: FuryState, e: Enemy, live: readonly Enemy[]) {
+  if (live.length < 2 || !crowdBite(e)) return hurt(s, e);
+  const mail = fanMail(s);
+  const damage = contactDamage(s, e, mail);
+  for (const other of live) {
+    if (
+      !crowdBite(other) ||
+      contactDamage(s, other, mail) <= damage ||
+      !s.enemies.includes(other)
+    )
+      continue;
+    hurt(s, other);
+    if (s.enemies.includes(e)) rebound(s, e);
+    return;
+  }
+  hurt(s, e);
+}
+
 /** An attacker reached the pony: trampled, mercy, a helmet, or a hit. */
-function bite(s: FuryState, e: Enemy) {
+function bite(s: FuryState, e: Enemy, live: readonly Enemy[]) {
   const pony = s.pony;
   if (rampage(s) && e.kind !== 'boss') {
     if (!landedRecently(s)) return bounce(s, e);
@@ -269,7 +295,7 @@ function bite(s: FuryState, e: Enemy) {
     repel(s, e);
     return;
   }
-  hurt(s, e);
+  settleImpact(s, e, live);
 }
 
 /** A VIP walks straight through, pays out as it passes, and leaves. */
@@ -297,7 +323,7 @@ function waitForAnswer(s: FuryState, e: Enemy) {
   return !rampage(s) || e.kind === 'boss';
 }
 
-function touch(s: FuryState, e: Enemy) {
+function touch(s: FuryState, e: Enemy, live: readonly Enemy[]) {
   if (e.kind === 'pinata') {
     s.events.push({ type: 'bonk', uid: e.uid, side: e.side });
     remove(s, e);
@@ -318,7 +344,7 @@ function touch(s: FuryState, e: Enemy) {
     // A contact bomb can end the bout before its own bite.
     if (bossFightOver(s)) return;
   }
-  bite(s, e);
+  bite(s, e, live);
 }
 
 function contactDue(e: Enemy) {
@@ -344,7 +370,7 @@ export function stepContacts(s: FuryState) {
     // A previous contact can kill the rest of the pile in retaliation.
     if (!s.enemies.includes(e)) continue;
     if (e.kind === 'vip') walkVip(s, e);
-    else touch(s, e);
+    else touch(s, e, live);
   }
   recover(s);
 }

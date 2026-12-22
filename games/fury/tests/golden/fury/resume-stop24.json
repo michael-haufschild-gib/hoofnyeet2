@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 105,
+    "rules": 106,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -58,13 +58,13 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 105,
-      "from": 104,
-      "reason": "Keep one recovery on the original approach when a second clang reopens the same helmet after a contested turn in levels 37–48. Preserve a focused kick, earlier encounters and all existing protection.",
+      "rules": 106,
+      "from": 105,
+      "reason": "Take one blow from the heaviest opponent reaching Buttercup on the same tick. Preserve the original protection, the two-blow minimum and one damage reaction regardless of approach order.",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 104,
+        "baselineRules": 105,
         "rows": 72,
         "outside": []
       }

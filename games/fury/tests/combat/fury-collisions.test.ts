@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { defaultFurySave } from '../../src/save/save';
+import { optionsFor, planRun } from '../../src/ui/selection';
 import { stepContacts } from '../../src/sim/combat/contact';
 import { resolveTap } from '../../src/sim/combat/kick';
 import { stepMissiles } from '../../src/sim/combat/missiles';
@@ -17,6 +19,70 @@ function pair(s: FuryState, at: number) {
   s.events.length = 0;
   return { first, second };
 }
+
+void test('a heavier attacker landing beside a lighter one takes the same two hearts even if neither hoof answers', () => {
+  const save = defaultFurySave();
+  for (const [level, seed, tick, light, heavy, actor, riders] of [
+    [90, 6, 200, 'R', 'L', 'cork', 6],
+    [97, 5, 182, 'L', 'R', 'gasPig', 6],
+    [101, 8, 191, 'R', 'L', 'beef', undefined],
+  ] as const) {
+    const plan = planRun({ freeLevel: level }, save, seed);
+    const s = createFury(optionsFor(plan, save));
+    for (let i = 1; i < tick; i++) playButtons(s);
+    const [first, second] = s.enemies;
+    if (!first || !second) assert.fail('missing attackers');
+    assert.equal(first.riders, undefined);
+    assert.equal(first.side, -second.side);
+    assert.equal(second.actor, actor);
+    assert.equal(second.hard, true);
+    assert.equal(second.riders, riders);
+    assert.equal(s.pony.hearts, 3);
+    assert.equal(s.tally.hurts, 0);
+    for (const [keys, source, hearts] of [
+      [[], second, 1],
+      [[light], second, 1],
+      [[heavy], first, 2],
+      [[light, heavy], null, 3],
+    ] as const) {
+      const run = structuredClone(s);
+      const events = playButtons(run, ...keys);
+      const wounds = events.filter((ev) => ev.type === 'hurt');
+      assert.deepEqual(
+        wounds.map((ev) => [ev.uid, ev.actor, ev.side]),
+        source ? [[source.uid, source.actor, source.side]] : [],
+      );
+      assert.equal(run.pony.hearts, hearts);
+      assert.equal(run.phase, 'wave');
+    }
+  }
+});
+
+void test('equal damage keeps arrival order and mercy rebounds the second stack without another wound', () => {
+  for (const riders of [4, 6]) {
+    const s = createFury({ seed: 5 });
+    s.stop = 96;
+    s.phase = 'wave';
+    const { first, second } = pair(s, -0.27);
+    first.hard = second.hard = true;
+    first.riders = riders;
+    second.riders = 6;
+    stepContacts(s);
+    const winner = riders === 4 ? second : first;
+    const other = winner === first ? second : first;
+    assert.equal(s.pony.hearts, 1);
+    assert.equal(s.tally.hurts, 1);
+    assert.deepEqual(
+      s.events.flatMap((ev) =>
+        ev.type === 'hurt' || ev.type === 'bonk' ? [[ev.type, ev.uid]] : [],
+      ),
+      [
+        ['hurt', winner.uid],
+        ['bonk', other.uid],
+      ],
+    );
+  }
+});
 
 void test('Spikes sets off the second bomber once without bouncing its corpse', () => {
   const s = createFury({ seed: 5, perks: ['spikes'] });

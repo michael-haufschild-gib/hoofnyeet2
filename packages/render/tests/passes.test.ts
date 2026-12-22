@@ -9,7 +9,13 @@ import {
 } from '../src/index.ts';
 import { pooledBytes } from '../src/meter.ts';
 import { glOf } from './support/gl.ts';
-import { frames, mockTimers, openHost, outage } from './support/host.ts';
+import {
+  countDraws,
+  frames,
+  mockTimers,
+  openHost,
+  outage,
+} from './support/host.ts';
 
 /** A tone pass: full at tiers 0-1, cheap at 2-3, never off. */
 const TONE = definePass({
@@ -249,7 +255,93 @@ void test('a pass with no uniforms of its own binds no uniform group, which Pixi
   pass.dispose();
 });
 
+void test('the same rounded drawing box still repaints on retry and a density change retires its saved target', async (t) => {
+  const rig = await openHost();
+  const { host } = rig;
+  t.after(() => host.dispose());
+  host.render();
+  const draws = countDraws(rig);
+  const aura = TexturePool.getOptimalTexture({ width: 1024, height: 1024 });
+  TexturePool.returnTexture(aura);
+  host.resize({ width: 800.4, height: 449.6, dpr: 3 });
+  host.render();
+  host.render();
+  assert.deepEqual([draws(), aura.destroyed], [1, false]);
+  host.resize({ width: 800, height: 450, dpr: 1.5 });
+  host.render();
+  assert.deepEqual(
+    [draws(), aura.destroyed, host.canvas.width],
+    [2, true, 1200],
+  );
+});
+
 const MB = 1024 * 1024;
+
+void test('Again on desktop reuses the same two effect buffers and discards every level-owned surface', async (t) => {
+  const { host, budget } = await openHost();
+  t.after(() => host.dispose());
+  const full = { width: 2048, height: 2048 };
+  const flash = TexturePool.getOptimalTexture(full);
+  const aura = TexturePool.getOptimalTexture({ width: 1024, height: 1024 });
+  TexturePool.returnTexture(flash);
+  TexturePool.returnTexture(aura);
+  for (let attempt = 0; attempt < 12; attempt++) {
+    const old = host.scope('level');
+    const mark = old.target({
+      w: 120,
+      h: 32,
+      label: 'hoof',
+      redraw: () => undefined,
+    });
+    host.fit();
+    host.retryLevel();
+    host.resize({ width: 800, height: 450, dpr: 3 });
+    assert.deepEqual(
+      [old.disposed, mark.destroyed, host.live('level')],
+      [true, true, []],
+    );
+    assert.notEqual(host.scope('level'), old);
+    assert.deepEqual([pooledBytes(), budget.used('gpu')], [20 * MB, 20 * MB]);
+    const next = TexturePool.getOptimalTexture(full);
+    assert.equal(next, flash);
+    TexturePool.returnTexture(next);
+  }
+  host.scope('run').dispose();
+  assert.deepEqual(
+    [flash.destroyed, aura.destroyed, pooledBytes(), budget.used('gpu')],
+    [true, true, 0, 0],
+  );
+});
+
+void test('a desktop retry retires a small effect buffer if it would spend even one byte of the transition reserve', async (t) => {
+  const { host, budget } = await openHost();
+  t.after(() => host.dispose());
+  host.scope('level');
+  const other = budget.caps.gpu - 32 * MB + 1;
+  budget.hold('test:other', 'gpu', other);
+  const aura = TexturePool.getOptimalTexture({ width: 1024, height: 1024 });
+  TexturePool.returnTexture(aura);
+  host.retryLevel();
+  assert.deepEqual(
+    [aura.destroyed, pooledBytes(), budget.used('gpu')],
+    [true, 0, other],
+  );
+});
+
+void test('on a phone Again frees even a small idle target before the next opening', async (t) => {
+  const { host, budget } = await openHost({ cpuCopy: 'encoded' });
+  t.after(() => host.dispose());
+  host.scope('level');
+  const target = TexturePool.getOptimalTexture({ width: 512, height: 512 });
+  TexturePool.returnTexture(target);
+  host.fit();
+  host.retryLevel();
+  assert.deepEqual(
+    [target.destroyed, pooledBytes(), budget.used('gpu')],
+    [true, 0, 0],
+  );
+});
+
 void test('a desktop blast keeps its two hot surfaces until they would consume the transition reserve', async (t) => {
   const { host, budget } = await openHost();
   t.after(() => host.dispose());

@@ -120,6 +120,11 @@ export class FakeRenderHost {
     return this.tier;
   }
 
+  /** A retry leaves the run alive and discards only the outgoing level. */
+  retryLevel(): void {
+    this.scope('level').dispose();
+  }
+
   /** The live scope at `level`, started (with its parents) when there is none. */
   scope(level: Level): Scope {
     const known = this.scopes.get(level);

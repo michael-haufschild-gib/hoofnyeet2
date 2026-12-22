@@ -193,6 +193,24 @@ export function pooledBytes(): number {
   return total;
 }
 
+function keepDesktopPool(renderer: WebGLRenderer, idle: number) {
+  const budget = desktopBudgets.get(renderer);
+  if (!budget || renderer.gl.isContextLost()) return false;
+  const { width, height } = renderer.canvas;
+  const reserve = Math.max(CROSSFADE_RESERVE, width * height * 4);
+  budget.hold('render:pool', 'gpu', idle);
+  if (budget.used('gpu') + reserve <= budget.caps.gpu) return true;
+  budget.release('render:pool');
+  return false;
+}
+
+/** Clear idle surfaces and their charge, unless a fresh attempt will reuse them within budget. */
+export function finishLevel(budget: MemoryBudget, retry?: WebGLRenderer) {
+  if (retry && keepDesktopPool(retry, pooledBytes())) return;
+  TexturePool.clear(true);
+  budget.release('render:pool');
+}
+
 /**
  * Between draws, release an oversized idle pool before or after a full-screen
  * pass or crossfade. The current renderer lets a desktop keep its hot surfaces
@@ -201,16 +219,7 @@ export function pooledBytes(): number {
 export function reclaimLargeTargets(renderer?: WebGLRenderer): number {
   const idle = pooledBytes();
   if (idle < UPLOAD_POLICY.reclaimPoolBytes) return idle;
-  if (renderer) {
-    const budget = desktopBudgets.get(renderer);
-    if (budget) {
-      const { width, height } = renderer.canvas;
-      const reserve = Math.max(CROSSFADE_RESERVE, width * height * 4);
-      budget.hold('render:pool', 'gpu', idle);
-      if (budget.used('gpu') + reserve <= budget.caps.gpu) return idle;
-      budget.release('render:pool');
-    }
-  }
+  if (renderer && keepDesktopPool(renderer, idle)) return idle;
   TexturePool.clear(true);
   return 0;
 }

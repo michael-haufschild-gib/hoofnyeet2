@@ -10,9 +10,9 @@ import type {
   Signal,
   ThermalState,
   Tier,
-  ViewportInfo,
 } from '@kiln/core';
 import type { Container, Texture, WebGLRenderer } from 'pixi.js';
+import type { RenderView } from './gpu.ts';
 import type { Camera2D } from './camera.ts';
 import type { LabelFont, LabelFontSpec } from './labels.ts';
 import type { LayerOptions, Layers } from './layers.ts';
@@ -86,6 +86,8 @@ export interface RenderHost<
   readonly failure: string | null;
   /** The live scope at `level` (page, then game, run, level inside it), started when there is none. */
   scope(level: ScopeLevel): GpuScope<Id>;
+  /** Again retires all level owners and may reuse the renderer's idle filter surfaces. */
+  retryLevel(): void;
   /** What the live scope at `level` (default the page) still owns, as `path:label`, for leak tests. */
   live(level?: ScopeLevel): string[];
   /**
@@ -124,8 +126,8 @@ export interface RenderHost<
    * the face is not loaded within FONT_WAIT_FRAMES frames.
    */
   font(spec: LabelFontSpec, scope: GpuScope<Id>): Promise<LabelFont>;
-  /** Sizes the drawing buffer to `view`; the texture pool is cleared. */
-  resize(view: Pick<ViewportInfo, 'width' | 'height' | 'dpr'>): void;
+  /** Redraw at `view`. Changes in size or density clear the texture pool. */
+  resize(view: RenderView): void;
   /**
    * Meters every scope and the texture pool on the budget, then frees the
    * render side of its plan: evicted groups' textures, and one tier down

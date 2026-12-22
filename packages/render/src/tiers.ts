@@ -13,9 +13,8 @@ import {
   type SignalSource,
   signal,
   type Tier,
-  type ViewportInfo,
 } from '@kiln/core';
-import type { Surface } from './gpu.ts';
+import type { RenderView, Surface } from './gpu.ts';
 import { canRaiseDetail, resolutionAt, TIER_DOWN } from './meter.ts';
 
 const COOL_MS = 30_000;
@@ -135,10 +134,7 @@ export class Quality {
   }
 
   /** Launch, resize and context recovery must all honor the same current limit. */
-  surface(
-    { width, height, dpr }: Pick<ViewportInfo, 'width' | 'height' | 'dpr'>,
-    maxDpr: number,
-  ): Surface {
+  surface({ width, height, dpr }: RenderView, maxDpr: number): Surface {
     return {
       width,
       height,

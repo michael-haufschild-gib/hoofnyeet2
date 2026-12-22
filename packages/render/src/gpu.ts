@@ -3,9 +3,27 @@
  * and Pixi's own animation loop kept off so the host's frame is the only one.
  */
 
+import type { ViewportInfo } from '@kiln/core';
 import 'pixi.js/filters';
 import { Ticker, WebGLRenderer } from 'pixi.js';
 import { installPatches } from './pixi-patches.ts';
+
+/** A CSS drawing box and the density requested by the device. */
+export type RenderView = Pick<ViewportInfo, 'width' | 'height' | 'dpr'>;
+
+/** Again reports the layout even when the drawing box has not changed. Keep the current view in that case. */
+export function resizedView(current: RenderView, view: RenderView): RenderView {
+  const width = Math.max(1, Math.round(view.width));
+  const height = Math.max(1, Math.round(view.height));
+  const { dpr } = view;
+  if (
+    width === current.width &&
+    height === current.height &&
+    dpr === current.dpr
+  )
+    return current;
+  return { width, height, dpr };
+}
 
 /** A renderer and the canvas made for it. */
 export interface Gpu {

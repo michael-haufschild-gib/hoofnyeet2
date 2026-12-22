@@ -281,14 +281,14 @@ const PARENT = {
 
 /**
  * The host's page, game, run and level scopes. Asking for a level whose
- * scope was disposed (Again disposes run and level) starts a fresh one.
+ * scope was disposed starts a fresh one. Again replaces only the level.
  */
 export class ScopeTree<Id extends string> {
   readonly page: GpuScopeNode<Id>;
   private readonly current = new Map<ScopeLevel, GpuScopeNode<Id>>();
-  private readonly levelEnded: () => void;
+  private readonly levelEnded: (retry: boolean) => void;
 
-  constructor(host: ScopeHost<Id>, levelEnded: () => void) {
+  constructor(host: ScopeHost<Id>, levelEnded: (retry: boolean) => void) {
     this.page = new GpuScopeNode(createScope('page'), host, null);
     this.levelEnded = levelEnded;
   }
@@ -299,9 +299,18 @@ export class ScopeTree<Id extends string> {
     const known = this.current.get(level);
     if (known !== undefined && !known.disposed) return known;
     const node = this.scope(PARENT[level]).child(level);
-    if (level === 'level') node.onDispose(this.levelEnded);
+    if (level === 'level')
+      node.onDispose(() => this.levelEnded(this.current.get('level') !== node));
     this.current.set(level, node);
     return node;
+  }
+
+  /** Give idle surfaces a successor before retiring the owners. Even an interrupted retry ends with its run. */
+  retryLevel(): void {
+    const old = this.current.get('level');
+    this.current.delete('level');
+    this.scope('level');
+    old?.dispose();
   }
 
   /** Every resource the live scope at `level` holds (the page's by default); [] once it ended. */

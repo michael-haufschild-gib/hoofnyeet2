@@ -69,6 +69,7 @@ export interface HostRender extends Pick<
   | 'quality'
   | 'uploads'
   | 'live'
+  | 'retryLevel'
   | 'render'
   | 'invalidate'
   | 'govern'

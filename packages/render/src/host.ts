@@ -3,11 +3,13 @@
  * and every GPU resource drawn on it, through context losses.
  */
 
-import type { BudgetPlan, Signal, Tier, ViewportInfo } from '@kiln/core';
+import type { BudgetPlan, Signal, Tier } from '@kiln/core';
 import { Container, TexturePool, type WebGLRenderer } from 'pixi.js';
 import { Camera2D } from './camera.ts';
 import {
   type Gpu,
+  type RenderView,
+  resizedView,
   makeGpu,
   probeWebGL2,
   pumpTicker,
@@ -32,9 +34,6 @@ import { type GpuScope, type ScopeLevel, ScopeTree } from './scope.ts';
 import { Quality } from './tiers.ts';
 import { Uploads } from './uploads.ts';
 
-/** A size in CSS px and a pixel ratio. */
-type View = Pick<ViewportInfo, 'width' | 'height' | 'dpr'>;
-
 /** The host behind createRenderHost. */
 class PixiHost<Id extends string, G extends string> implements RenderHost<
   Id,
@@ -55,7 +54,7 @@ class PixiHost<Id extends string, G extends string> implements RenderHost<
   private readonly events = new Listeners();
   private readonly unquiet: () => void;
   private gpu: Gpu;
-  private view: View;
+  private view: RenderView;
   private dirty = true;
   private layerSet: LayerSet<string> | null = null;
   private frameWaiters: (() => void)[] = [];
@@ -63,7 +62,7 @@ class PixiHost<Id extends string, G extends string> implements RenderHost<
   constructor(
     container: HTMLElement,
     gpu: Gpu,
-    view: View,
+    view: RenderView,
     unquiet: () => void,
     tiers: Quality,
     o: RenderHostOptions<Id, G>,
@@ -105,7 +104,7 @@ class PixiHost<Id extends string, G extends string> implements RenderHost<
         drawable: () => this.drawable(),
         ended: (name) => budget.release(`render:${name}`),
       },
-      () => TexturePool.clear(true),
+      (retry) => meter.finishLevel(budget, retry ? this.renderer : undefined),
     );
     this.attach(gpu.canvas);
   }
@@ -132,6 +131,10 @@ class PixiHost<Id extends string, G extends string> implements RenderHost<
 
   scope(level: ScopeLevel): GpuScope<Id> {
     return this.scopes.scope(level);
+  }
+
+  retryLevel(): void {
+    this.scopes.retryLevel();
   }
 
   live(level?: ScopeLevel): string[] {
@@ -188,12 +191,13 @@ class PixiHost<Id extends string, G extends string> implements RenderHost<
     return scope.own(new LabelFont(spec, resolution));
   }
 
-  resize(view: View): void {
-    this.view = {
-      width: Math.max(1, Math.round(view.width)),
-      height: Math.max(1, Math.round(view.height)),
-      dpr: view.dpr,
-    };
+  resize(view: RenderView): void {
+    const next = resizedView(this.view, view);
+    // A tablet can drop its tall actor backing on retry. Reset its sizing
+    // hint on the renderer's resize event even when the view stays put.
+    if (next === this.view && this.o.cpuCopy === 'bitmap')
+      return this.invalidate();
+    this.view = next;
     this.refit();
   }
 
@@ -393,7 +397,7 @@ export async function createRenderHost<Id extends string, G extends string>(
 ): Promise<RenderHost<Id, G> | 'unsupported'> {
   const doc = container.ownerDocument;
   if (!probeWebGL2(doc)) return 'unsupported';
-  const view: View = {
+  const view: RenderView = {
     width: Math.max(1, container.clientWidth),
     height: Math.max(1, container.clientHeight),
     dpr: doc.defaultView?.devicePixelRatio ?? 1,

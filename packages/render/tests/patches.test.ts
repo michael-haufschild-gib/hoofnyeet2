@@ -1,15 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  Container,
   GlLimitsSystem,
-  Graphics,
   Rectangle,
   Text,
   TexturePool,
   type WebGLRenderer,
 } from 'pixi.js';
-import { definePass, reclaimLargeTargets, unownedPass } from '../src/index.ts';
+import { reclaimLargeTargets } from '../src/index.ts';
 import { pooledBytes } from '../src/meter.ts';
 import { poolBuckets } from '../src/pixi-patches.ts';
 import { FakeCanvas, fakePage, glOf } from './support/gl.ts';
@@ -23,6 +21,7 @@ import {
   outage,
   type Rig,
 } from './support/host.ts';
+import { filterPlane as plane } from './support/plane.ts';
 
 void test('Pixi still batches every texture unit a driver reports, 32 of 32 (pixijs/pixijs#12336): once this fails, drop the batch cap of src/pixi-patches.ts', () => {
   const page = fakePage();
@@ -67,56 +66,6 @@ void test("poolBuckets reads Pixi's private TexturePool._buckets: a returned 100
   TexturePool.clear(true);
   assert.deepEqual([[...poolBuckets()], texture.destroyed], [[], true]);
 });
-
-function plane(
-  { host }: Rig,
-  area: Rectangle,
-  kind: 'distant' | 'scene' | 'actor' | 'hat',
-) {
-  const pass = definePass({
-    id: kind,
-    plane: kind === 'distant' || kind === 'scene' ? kind : undefined,
-    essential: true,
-    uniforms: {},
-    glsl: 'void main() { finalColor = texture(uTexture, vTextureCoord); }',
-    mode: () => 'full',
-  });
-  const layer = host.stage.addChild(new Container());
-  layer.addChild(new Graphics().rect(0, 0, 32, 32).fill(0xffffff));
-  const level = host.scope('level');
-  const filter = (
-    kind === 'hat' || kind === 'scene'
-      ? level.own(unownedPass(pass))
-      : host.passes.use(pass, level)
-  ).filter;
-  layer.filterArea = area;
-  layer.filters = filter;
-  const frames: number[][] = [];
-  const samples = new Set<number>();
-  const apply = filter.apply.bind(filter);
-  filter.apply = function (system, input, output, clear) {
-    const { source, frame } = input;
-    samples.add(input.uid);
-    frames.push([
-      frame.width,
-      frame.height,
-      source.resolution,
-      source.pixelWidth,
-      source.pixelHeight,
-    ]);
-    assert.deepEqual(
-      [
-        source.alphaMode,
-        source.style.addressMode,
-        source.style.scaleMode,
-        source.autoGenerateMipmaps,
-      ],
-      ['premultiply-alpha-on-upload', 'clamp-to-edge', 'linear', false],
-    );
-    apply(system, input, output, clear);
-  };
-  return { layer, filter, frames, samples };
-}
 
 void test('a 2× tablet shares one backing across clipped scenery and three sizes of padded actor without losing a physical texel', async (t) => {
   const rig = await openPhoneHost(t);
@@ -295,6 +244,23 @@ void test('a tall 2× silhouette and its nested hat keep both full frames withou
   drawStage(rig);
   assert.deepEqual(shot.frames[0], [1366, 1024, 1, 1366, 1708]);
   assert.equal(rig.budget.plan().dropTier, false);
+});
+
+void test('a 2× tablet retry at the same size releases the last fighter’s tall backing before the next sky', async (t) => {
+  const rig = await openPhoneHost(t);
+  const { host } = rig;
+  const view = { width: 1366, height: 1024, dpr: 2 };
+  host.resize(view);
+  const actor = plane(rig, new Rectangle(0, 0, 632, 835.5), 'actor');
+  drawStage(rig);
+  assert.deepEqual(actor.frames[0], [632, 835.5, 2, 1366, 1708]);
+  actor.layer.destroy({ children: true });
+  host.retryLevel();
+  host.resize(view);
+  const sky = plane(rig, new Rectangle(0, 0, 1366, 824), 'distant');
+  host.render();
+  assert.deepEqual(sky.frames[0], [1366, 824, 1, 1366, 1366]);
+  assert.equal(pooledBytes(), 1366 * 1366 * 4);
 });
 
 void test('a 1194×834 volley releases its second plane once on expiry even below the usual pool threshold', async (t) => {

@@ -137,7 +137,7 @@ export class LiveRun<
     this.level = null;
     this.pump?.stop();
     this.d.audio.stop();
-    this.d.render.scope('level').dispose();
+    this.d.render.retryLevel();
     void this.begin(o);
   }
 

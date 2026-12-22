@@ -268,8 +268,7 @@ test('the perfect bot playing a saved seed 1 run at its seventh world stands squ
   resume.perks.push('teapot');
   const saved = recordFury({ seed, resume }, perfectBot, (s) => s.stop === 6)
     .state.checkpoint;
-  expect(saved.stop).toBe(6);
-  expect(saved.rage).toBeGreaterThan(0);
+  expect([saved.stop, saved.rage]).toEqual([6, 0.12025]);
   const options = { seed, resume: saved, feats: [] };
   const raging = botRun(options, (s) => s.time < s.meter.until, 60);
   await prepare(context, { boot: { seed, hold: true } });
@@ -282,7 +281,7 @@ test('the perfect bot playing a saved seed 1 run at its seventh world stands squ
   const s = await replayBot(page, raging);
   expect(s.checkpoint.rage).toBe(saved.rage);
   expect([s.step, Math.round(s.meter.until / STEP) - s.step]).toEqual([
-    1572, 900,
+    1830, 900,
   ]);
   expect([s.stop, s.time < s.meter.until, stanceFor(s)]).toEqual([
     6,

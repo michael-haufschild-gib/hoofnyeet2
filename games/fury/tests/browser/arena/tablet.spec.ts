@@ -282,10 +282,18 @@ test('level 200 compiles the black hole, plasma, burning cast and nuclear tear b
   const passes = await fightShaders(page);
   const options = await openStop(page, 199, 1);
   const ready = await passes();
-  const shot = recordFury(options, perfectBot, (s) => s.step >= 4000);
+  // Keep the player offline through the sixth AUTO. The boss can delay the laser.
+  const shot = recordFury(
+    options,
+    perfectBot,
+    (s) =>
+      s.phase === 'clear' ||
+      (s.step >= 4000 && s.meter.used >= 6 && s.time >= s.meter.sweep.until),
+  );
   const files = await playOffline(page, shot);
   const state = await furyState(page);
   expect(state.meter.used).toBe(6);
+  expect([state.phase, state.meter.weapon]).toEqual(['boss', 'ufo']);
   expect([...files]).toEqual([]);
   expect(await passes()).toEqual([
     'beam',

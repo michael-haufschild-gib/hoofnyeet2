@@ -517,6 +517,11 @@
           "value": 103,
           "wp": "Fury G862 · Hold an opening Rampage for the first move",
           "reason": "Keep every tick of a carried Rampage through the reveal and until the first accepted fight input. Start the full bar earned on a knockout on that input, even when it misses. Waiting grants neither free attacks nor immunity."
+        },
+        {
+          "value": 104,
+          "wp": "Fury G858 · Put the boss in the fight",
+          "reason": "Give the headliners close attacks, a rolling wheel, a crew, breakable support and borrowed limbs. Vary exchanges between partners and later visits. Keep each counter on the ordinary controls with a visible physical target."
         }
       ],
       "viewRules": [

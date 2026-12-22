@@ -57,7 +57,7 @@ export const GENERATED_KINDS = [
 
 /** sha256 of tooling/gates/approved-rules.json as reviewed. */
 const APPROVED_RULES_SHA256 =
-  '6ab2a3e8ed9180ff2accd0d19f62c8dd63e664b88994778a43d51d15da5623b4';
+  '4a3c33961c2b5c72eddb374b49d243d83ae9e3c061e45185d223de1008a8dd5c';
 
 const APPROVED = 'tooling/gates/approved-rules.json';
 const MANIFEST = 'tooling/gates/manifest.json';

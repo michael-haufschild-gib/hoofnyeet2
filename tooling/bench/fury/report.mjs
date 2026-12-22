@@ -60,7 +60,7 @@ function openingLimits(out, sample, net, period) {
     firstFarm(out, sample);
 }
 
-function pacingLimits(out, sample, hz, period) {
+function pacingLimits(out, sample, { hz, displayHz = hz }, period) {
   const { all, first10 } = sample.frames;
   if (all.frames > 1) {
     limit(out, 'raf95Ms', all.intervalMs.p95, 1.1 * period);
@@ -72,7 +72,12 @@ function pacingLimits(out, sample, hz, period) {
   if (!first10.complete) out.reasons.push('first ten seconds');
   if (hz < 60) out.reasons.push('below 60 Hz');
   if (sample.source === 'live')
-    limit(out, 'input95Ms', sample.input.live.nextFrameMs.p95, 3 * period);
+    limit(
+      out,
+      'input95Ms',
+      sample.input.live.nextFrameMs.p95,
+      3000 / displayHz,
+    );
   limit(out, 'music95Ms', sample.clock.errorMs.p95, 15);
 }
 
@@ -80,7 +85,7 @@ function inspect(sample, options) {
   const out = { checks: [], reasons: [] };
   const period = 1000 / options.hz;
   openingLimits(out, sample, options.net, period);
-  pacingLimits(out, sample, options.hz, period);
+  pacingLimits(out, sample, options, period);
   if (
     !Number.isFinite(sample.ms.scheduled) ||
     !Number.isFinite(sample.ms.onsetEstimate)
@@ -124,6 +129,7 @@ function aggregateChecks(limits) {
       failed: missed && !stretch,
     };
   }
+  if (checks.input95Ms) checks.input95Ms.proxy = 'event-to-next-stage-start';
   return checks;
 }
 

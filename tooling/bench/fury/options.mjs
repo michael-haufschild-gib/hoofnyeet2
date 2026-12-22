@@ -16,6 +16,7 @@ const FLAGS = [
   'screen',
   'runs',
   'hz',
+  'display-hz',
   'device',
   'power-mode',
   'cpu',
@@ -33,6 +34,7 @@ export function benchHelp(mode) {
       ' --device dev-machine --power-mode normal',
     '  --screen phone|mini|side|tablet|desktop  --engine chromium|firefox|webkit',
     '  --cache pair|cold|warm  --runs 1  --hz 60  --seconds 10',
+    '  --display-hz 120  Display rate for the next-stage input proxy. Defaults to --hz.',
     '  --net local|fast|slow  --cpu 1  --graphics default|metal  --trace  --check',
     '  --reference path/to/scenarios.json  Require a matching input log and opening.',
     '  --recovery  Check cancellation and a failed picture download in separate cold tabs.',
@@ -122,6 +124,9 @@ export function profileOptions(mode, argv) {
   });
   const launch = mode === 'launch';
   const names = selectedPaths(v.scenario, launch);
+  const hz = positive(v.hz ?? 60, 'hz', 1000);
+  const displayHz = positive(v['display-hz'] ?? hz, 'display-hz', 1000);
+  if (displayHz < hz) throw new Error('--display-hz cannot be below --hz');
   return {
     mode,
     reference:
@@ -137,7 +142,8 @@ export function profileOptions(mode, argv) {
       'cache',
     ),
     runs: positive(v.runs ?? 1, 'runs', 1000),
-    hz: positive(v.hz ?? 60, 'hz', 1000),
+    hz,
+    displayHz,
     recovery: Boolean(v.recovery),
     trace: Boolean(v.trace),
     check: Boolean(v.check),

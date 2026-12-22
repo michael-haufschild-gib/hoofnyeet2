@@ -14,6 +14,7 @@ const CONDITIONS = [
   'brightnessPercent',
   'volumePercent',
   'hz',
+  'displayHz',
 ];
 const HIDDEN = ['frames', 'audio', 'requests'];
 const MINUTES = 20;
@@ -38,9 +39,17 @@ function name(key, value) {
   return value.trim();
 }
 
+function setting(key, value) {
+  if (key === 'hz') return HZ;
+  if (key === 'displayHz') return numeric(key, value, HZ, 1000);
+  return key.endsWith('Percent') ? percent(key, value) : name(key, value);
+}
+
 function controls(record) {
-  if (record?.version !== 1)
-    throw new Error('Expected a version 1 power capture');
+  if (record?.version !== 2)
+    throw new Error(
+      'Expected a version 2 power capture with measured displayHz',
+    );
   if (record.profiling !== false)
     throw new Error('Disable profiling before measuring energy');
   if (record.hz !== HZ) throw new Error('Use hz 60 for the matched power test');
@@ -50,14 +59,7 @@ function controls(record) {
     throw new Error('Unrecognized target');
   name('build', record.build);
   return Object.fromEntries(
-    CONDITIONS.map((key) => {
-      const value = record[key];
-      if (key === 'hz') return [key, HZ];
-      return [
-        key,
-        key.endsWith('Percent') ? percent(key, value) : name(key, value),
-      ];
-    }),
+    CONDITIONS.map((key) => [key, setting(key, record[key])]),
   );
 }
 
@@ -65,7 +67,7 @@ function minute(row, base) {
   if (typeof row?.throttled !== 'boolean')
     throw new Error('Report throttled for each minute');
   return {
-    joulesAboveStatic: numeric('joules', row.joules) - base,
+    joulesAboveStatic: row.joules - base,
     frames: count('frames', row.frames),
     missed: count('missed', row.missed),
     cpuPercent: percent('cpuPercent', row.cpuPercent),
@@ -75,9 +77,63 @@ function minute(row, base) {
   };
 }
 
-function perMinute(label, record) {
-  const duration = numeric(label + '.seconds', record?.seconds, Number.EPSILON);
-  return (numeric(label + '.joules', record.joules) * 60) / duration;
+function interval(label, record) {
+  return [
+    numeric(label + '.joules', record?.joules, Number.EPSILON),
+    numeric(label + '.seconds', record?.seconds, Number.EPSILON),
+  ];
+}
+
+// Put the recorded decimal readings on one integer scale per trial. Keep
+// rates as fractions through subtraction, ordering and the two limit checks.
+function scaled(values) {
+  const terms = values.map((value) => {
+    const [coefficient, exponent] = value.toExponential().split('e');
+    const digits = coefficient.replace('.', '');
+    return {
+      units: BigInt(digits),
+      power: Number(exponent) + 1 - digits.length,
+    };
+  });
+  const lowest = Math.min(...terms.map((term) => term.power));
+  return terms.map(({ units, power }) => units * 10n ** BigInt(power - lowest));
+}
+
+function fraction([n, d]) {
+  return Number(n / d) + Number(n % d) / Number(d);
+}
+
+function ratesFor(trial) {
+  const [one, baseJ, baseS, titleJ, titleS, ...play] = scaled([
+    1,
+    ...interval('staticScreen', trial.staticScreen),
+    ...interval('settledTitle', trial.settledTitle),
+    ...trial.minutes.map((row) =>
+      numeric('joules', row?.joules, Number.EPSILON),
+    ),
+  ]);
+  const net = (joules, seconds) => [
+    60n * (joules * baseS - baseJ * seconds),
+    seconds * baseS,
+  ];
+  const sum = play.reduce((a, b) => a + b);
+  return {
+    base: fraction([60n * baseJ, baseS]),
+    title: net(titleJ, titleS),
+    game: net(sum, 60n * BigInt(MINUTES) * one),
+  };
+}
+
+function middleRate(trials, key) {
+  return trials
+    .map((trial) => trial.rates[key])
+    .sort(([a, b], [c, d]) => Number(a * d - b * c))[1];
+}
+
+function share([a, b], [c, d], limit) {
+  const part = 100n * a * d;
+  const whole = b * c;
+  return { percent: fraction([part, whole]), over: part > limit * whole };
 }
 
 const total = (rows, key) => rows.reduce((sum, row) => sum + row[key], 0);
@@ -115,11 +171,9 @@ function summarizeTrial(trial) {
   const id = name('id', trial?.id);
   if (!Array.isArray(trial.minutes) || trial.minutes.length !== MINUTES)
     throw new Error(id + ' needs 20 complete minutes');
-  const base = perMinute('staticScreen', trial.staticScreen);
-  const title = perMinute('settledTitle', trial.settledTitle);
-  const minutes = trial.minutes.map((row) => minute(row, base));
-  const joulesPerMinute = total(minutes, 'joulesAboveStatic') / MINUTES;
-  if (joulesPerMinute <= 0)
+  const rates = ratesFor(trial);
+  const minutes = trial.minutes.map((row) => minute(row, rates.base));
+  if (rates.game[0] <= 0n)
     throw new Error(id + ' gameplay does not exceed the static baseline');
   numeric('hidden.seconds', trial.hidden?.seconds, Number.EPSILON);
   for (const key of HIDDEN) count('hidden.' + key, trial.hidden[key]);
@@ -139,9 +193,10 @@ function summarizeTrial(trial) {
     first: utilization(minutes.slice(0, 5)),
     last: utilization(minutes.slice(-5)),
     firstThrottledMinute: throttle < 0 ? null : throttle + 1,
-    staticJoulesPerMinute: base,
-    titleJoulesPerMinute: title - base,
-    joulesPerMinute,
+    rates,
+    staticJoulesPerMinute: rates.base,
+    titleJoulesPerMinute: fraction(rates.title),
+    joulesPerMinute: fraction(rates.game),
     fps: frames / (60 * MINUTES),
     unmatchedMinutes,
     cadence:
@@ -177,7 +232,11 @@ function summarizePower(input) {
     throw new Error('Do not repeat a trial id');
   return {
     build: input.build.trim(),
-    trials,
+    rates: {
+      game: middleRate(trials, 'game'),
+      title: middleRate(trials, 'title'),
+    },
+    trials: trials.map(({ rates: _rates, ...trial }) => trial),
     sustained: sustained(trials),
     belowStatic: trials
       .filter((row) => row.titleJoulesPerMinute < 0)
@@ -202,18 +261,18 @@ function matchedConditions(original, current) {
 /** Analyze measurements from the same physical setup. Keep individual failures alongside the medians. */
 export function comparePower(original, current) {
   const conditions = matchedConditions(original, current);
-  const baseline = summarizePower(original);
-  const candidate = summarizePower(current);
+  const { rates: previous, ...baseline } = summarizePower(original);
+  const { rates: next, ...candidate } = summarizePower(current);
   if (baseline.build === candidate.build)
     throw new Error('Identify two distinct builds');
-  const reductionPercent =
-    (100 * (baseline.joulesPerMinute - candidate.joulesPerMinute)) /
-    baseline.joulesPerMinute;
-  const titlePercent =
-    (100 * candidate.titleJoulesPerMinute) / candidate.joulesPerMinute;
+  const gameplay = share(next.game, previous.game, 80n);
+  const title = share(next.title, next.game, 15n);
   const failures = [];
-  if (reductionPercent < 20) failures.push('reduction');
-  if (titlePercent > 15) failures.push('title');
+  if (gameplay.over) failures.push('reduction');
+  if (title.over) failures.push('title');
+  if (baseline.titleJoulesPerMinute < 0) failures.push('baseline.belowStatic');
+  if (candidate.titleJoulesPerMinute < 0)
+    failures.push('candidate.belowStatic');
   if (baseline.trials.some((t) => !t.cadence))
     failures.push('baseline.cadence');
   if (candidate.trials.some((t) => !t.cadence))
@@ -225,8 +284,8 @@ export function comparePower(original, current) {
     conditions,
     baseline,
     candidate,
-    reductionPercent,
-    titlePercent,
+    reductionPercent: 100 - gameplay.percent,
+    titlePercent: title.percent,
     failures,
   };
 }

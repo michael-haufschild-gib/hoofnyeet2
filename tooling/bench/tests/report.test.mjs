@@ -185,3 +185,45 @@ void test('profile options preserve the observed power mode and reject a blank d
   assert.equal(options.powerMode, 'low');
   assert.throws(() => profileOptions('play', ['--device', '  ']), /device/);
 });
+
+void test('a 120 Hz display halves the live input proxy budget while gameplay still targets 60 fps', () => {
+  const row = sample(1);
+  row.name = 'live';
+  row.source = 'live';
+  row.ms.resume = 100;
+  row.input.live.nextFrameMs = { n: 2, p95: 33 };
+  const run = (...flags) => {
+    const options = profileOptions('launch', [
+      '--scenario',
+      'live',
+      '--cache',
+      'cold',
+      '--hz',
+      '60',
+      ...flags,
+    ]);
+    return profileSummary([row], options)['live/cold'];
+  };
+  const normal = run();
+  assert.equal(normal.checks.input95Ms.budget, 50);
+  assert.deepEqual(normal.above, []);
+  const capped = run('--display-hz', '120');
+  assert.equal(capped.checks.input95Ms.budget, 25);
+  assert.equal(capped.checks.input95Ms.proxy, 'event-to-next-stage-start');
+  assert.deepEqual(capped.above, ['input95Ms']);
+  assert.equal(capped.missing, 0);
+  const { input95Ms: _before, ...before } = normal.checks;
+  const { input95Ms: _after, ...after } = capped.checks;
+  assert.deepEqual(after, before);
+  row.input.live.nextFrameMs.p95 = 25;
+  assert.deepEqual(run('--display-hz', '120').above, []);
+});
+
+void test('the display rate defaults to the gameplay rate and rejects an impossible split', () => {
+  assert.equal(profileOptions('play', ['--hz', '90']).displayHz, 90);
+  for (const rate of ['0', 'NaN', '30'])
+    assert.throws(
+      () => profileOptions('play', ['--display-hz', rate]),
+      /display-hz/,
+    );
+});

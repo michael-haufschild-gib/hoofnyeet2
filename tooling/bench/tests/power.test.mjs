@@ -16,7 +16,7 @@ import { comparePower } from '../fury/power.mjs';
 // Exact numbers for testing the arithmetic only. No lab result ships in a fixture.
 function fixture(build, net) {
   return {
-    version: 1,
+    version: 2,
     build,
     target: 'android',
     device: 'fixture',
@@ -25,6 +25,7 @@ function fixture(build, net) {
     powerMode: 'normal',
     log: 'fixture-replay',
     hz: 60,
+    displayHz: 120,
     brightnessPercent: 60,
     volumePercent: 45,
     network: 'offline',
@@ -87,6 +88,11 @@ void test('the phone power command keeps a single overheated trial and below-sta
   const results = JSON.parse(
     readFileSync(join(dir, entries[0], 'summary.json'), 'utf8'),
   );
+  assert.equal(results.conditions.hz, 60);
+  assert.equal(results.conditions.displayHz, 120);
+  assert.equal(results.reductionPercent, 20);
+  assert.equal(results.titlePercent, 15);
+  assert.deepEqual(results.failures, []);
   assert.equal(results.candidate.trials[1].firstThrottledMinute, 18);
   assert.equal(results.candidate.sustained.peakC, 46);
 });
@@ -287,4 +293,65 @@ void test('power comparison rejects two spellings of one build and reports title
   );
   b.trials[0].settledTitle.joules = 10;
   assert.deepEqual(comparePower(a, b).candidate.belowStatic, ['candidate-0']);
+});
+
+void test('60 fps trials require a matching physical panel rate even when both games cap at 60', () => {
+  const [a, b] = pair();
+  const { conditions, candidate } = comparePower(a, b);
+  assert.equal(conditions.hz, 60);
+  assert.equal(conditions.displayHz, 120);
+  assert.equal(candidate.trials[0].cadence, true);
+  for (const displayHz of [60, undefined, '120', 30, 0])
+    assert.throws(() => comparePower(a, { ...b, displayHz }), /displayHz/);
+  for (const displayHz of [30, undefined])
+    assert.throws(
+      () => comparePower({ ...a, displayHz }, { ...b, displayHz }),
+      /displayHz/,
+    );
+  assert.throws(
+    () => comparePower(a, { ...b, version: 1 }),
+    /version 2.*displayHz/,
+  );
+});
+
+void test('a meter reporting no energy on a lit screen cannot produce a win', () => {
+  for (const source of ['staticScreen', 'settledTitle', 'minutes']) {
+    const [a, b] = pair();
+    const trial = b.trials[0];
+    const row = source === 'minutes' ? trial.minutes[0] : trial[source];
+    row.joules = 0;
+    assert.throws(() => comparePower(a, b), /joules/);
+  }
+});
+
+void test('one below-static title reading warns but a negative median fails on either build', () => {
+  for (const [index, side] of ['baseline', 'candidate'].entries()) {
+    const builds = pair();
+    const [first, second] = builds[index].trials;
+    first.settledTitle.joules = 59;
+    assert.deepEqual(comparePower(...builds).failures, []);
+    second.settledTitle.joules = 58;
+    const result = comparePower(...builds);
+    assert.deepEqual(result.failures, [side + '.belowStatic']);
+    assert.deepEqual(result[side].belowStatic, [first.id, second.id]);
+  }
+});
+
+void test('fractional joules pass both inclusive boundaries but a small excess fails before rounding', () => {
+  const [a, b] = pair();
+  for (const trial of a.trials)
+    for (const row of trial.minutes) row.joules = 130.5;
+  for (const trial of b.trials) {
+    trial.settledTitle = { joules: 63.09, seconds: 90 };
+    for (const row of trial.minutes) row.joules = 110.4;
+  }
+  const exact = comparePower(a, b);
+  assert.equal(exact.reductionPercent, 20);
+  assert.equal(exact.titlePercent, 15);
+  assert.deepEqual(exact.failures, []);
+  for (const trial of b.trials) {
+    trial.settledTitle.joules = 63.090000000001;
+    trial.minutes[0].joules = 110.400000000001;
+  }
+  assert.deepEqual(comparePower(a, b).failures, ['reduction', 'title']);
 });

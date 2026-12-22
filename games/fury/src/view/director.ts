@@ -1,3 +1,4 @@
+import { pianoLesson } from './supers/piano-rain';
 import { stageKnockout, stageSplinters } from './players/knockout';
 import { laneDepth, laneRise } from './players/runway';
 import { sunStop } from '../sim/content/realms';
@@ -156,10 +157,16 @@ function labelHit(show: Show, s: FuryState, ev: Of<'hit'>) {
   return x;
 }
 
-function onBlast(show: Show, ev: Of<'blast'>) {
+function onBlast(
+  show: Show,
+  s: FuryState,
+  ev: Of<'blast'>,
+  volley?: readonly FuryEvent[],
+) {
   const depth = laneDepth(show.stage.layout.span, Math.abs(ev.x));
   const x = ev.x - Math.sign(ev.x) * depth;
-  const y = -ev.y - laneRise(depth);
+  const floor = -laneRise(depth);
+  const y = floor - ev.y;
   stageSplinters(show, show.arena.props.smash(x, ev.r + 60, 0));
   show.arena.crowd.cheer(x);
   show.arena.crowd.splash(x, 0x35323d, 0.5);
@@ -170,6 +177,15 @@ function onBlast(show: Show, ev: Of<'blast'>) {
   show.ink.flash(0.25);
   show.stage.shake(0.6);
   show.stage.zoomPunch(0.05);
+  // Only the first blast belongs to the upright. A chained bomb or an echo can hit the very same spot.
+  if (
+    s.mods.pianoEvery > 0 &&
+    volley?.[volley.indexOf(ev) - 1]?.type === 'piano'
+  ) {
+    if (s.phase !== 'clear')
+      pianoLesson(show.extras, show.art, x, floor, show.roll());
+    return;
+  }
   show.cues.play('blast', show.roll());
   popAt(show, 'BOOM', x, y - 90, 0xffa53a, 34, BOOM);
 }
@@ -338,7 +354,7 @@ export function directCombat(
     case 'scatter':
       return onScatter(show, s, ev);
     case 'blast':
-      return onBlast(show, ev);
+      return onBlast(show, s, ev, volley);
     case 'hurt':
       return onHurt(show, s, ev);
     case 'vip':

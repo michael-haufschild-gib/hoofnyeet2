@@ -179,13 +179,14 @@ export class Gizmos {
     if (this.dispersed && s.phase === 'dead') return;
     this.dispersed = s.phase === 'dead';
     this.rolling.clear();
+    const rubber = s.mods.rubber ? this.cast.motion : null;
     let index = 0;
     for (const m of s.missiles) {
       if (m.kind === 'gas') this.rollGas(m, dt);
       if (m.cause !== 'gadget' || m.kind !== 'drive' || this.dispersed)
         continue;
       const ewe = (this.flock[index] ??= new Ewe(this.on.art, this.view));
-      ewe.launch(this.outfit, this.view, m, this.on.stage.layout.span);
+      ewe.launch(this.outfit, this.view, m, this.on.stage.layout.span, rubber);
       index++;
     }
     for (; index < this.flock.length; index++) this.flock[index]?.park();

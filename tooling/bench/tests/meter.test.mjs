@@ -269,6 +269,11 @@ void test('the benchmark instruments the live pause and every required producer 
   const ui = (name) => changed.get(join(root, 'games/fury/src/ui', name));
   const host = (name) => changed.get(join(root, 'packages/host/src', name));
   const media = changed.get(join(root, 'packages/assets/src/fetch-entry.ts'));
+  const pictures = changed.get(join(root, 'packages/render/src/pictures.ts'));
+  assert.match(
+    pictures,
+    /finally \{\s*if \(bitmap\) \{globalThis\.__furyBench\.bitmap\(bitmap,-1\);bitmap\.close\(\);\}/,
+  );
   assert.match(
     ui('fury-app.tsx'),
     /const ticket = loadingTicket\([^;]+, 'launch'\);/,

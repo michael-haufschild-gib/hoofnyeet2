@@ -6,6 +6,7 @@ import { pooledBytes } from '../src/meter.ts';
 import {
   advance,
   filePicture,
+  flush,
   mockTimers,
   openHost,
   openPhoneHost,
@@ -158,4 +159,61 @@ void test('dispose() with groups resident frees their pictures and makes no plac
   host.dispose();
   const after = new Texture().uid;
   assert.deepEqual([after - before, faces.destroyed], [1, true]);
+});
+
+void test('a failed phone upload closes the decoded picture even when there is no replacement GPU', async (t) => {
+  const rig = await openPhoneHost(t);
+  const { host, page } = rig;
+  const file = await filePicture(
+    rig,
+    '/cast.webp',
+    512,
+    512,
+    host.uploads.stageOpening,
+  );
+  t.after(() => file.release());
+  rig.gl().afterUpload = () => {
+    page.driver.webgl2 = false;
+    throw new Error('upload failed');
+  };
+  mockTimers(t);
+  await outage(t, rig);
+  assert.deepEqual(rig.events, ['lost', 'failed']);
+  assert.equal(host.failure, 'the new canvas got no WebGL2 context');
+  assert.deepEqual(
+    file.media.bitmaps.map((bitmap) => bitmap.open),
+    [false, false],
+  );
+  assert.equal(file.files.cpuBytes, 8);
+});
+
+void test('a phone losing context inside an upload closes its picture and starts the next decode only on restore', async (t) => {
+  const rig = await openPhoneHost(t);
+  const { host } = rig;
+  const stage = host.uploads.stageOpening;
+  const first = await filePicture(rig, '/first.webp', 512, 512, stage);
+  const next = await filePicture(rig, '/next.webp', 1368, 912, stage);
+  t.after(() => first.release());
+  t.after(() => next.release());
+  const gl = rig.gl();
+  next.media.holdDecodes();
+  gl.afterUpload = () => {
+    gl.afterUpload = null;
+    gl.lose();
+  };
+  mockTimers(t);
+  await outage(t, rig);
+  assert.deepEqual([host.state, next.media.heldDecodes], ['lost', 0]);
+  assert.equal(first.files.cpuBytes + next.files.cpuBytes, 16);
+  gl.restore();
+  await advance(t);
+  assert.equal(next.media.heldDecodes, 1);
+  next.media.finishDecodes();
+  await flush();
+  assert.equal(host.state, 'ready');
+  assert.equal(first.files.cpuBytes + next.files.cpuBytes, 16);
+  assert.deepEqual(
+    [first.media.bitmaps.length, next.media.bitmaps.length],
+    [3, 2],
+  );
 });

@@ -400,23 +400,23 @@ export class PictureBank<Id extends string, G extends string> {
     const source = typeof id === 'string' ? this.picture(id).source : id.source;
     if (!source) return;
     this.interrupted = id;
-    let bitmap: ImageBitmap;
+    let bitmap: ImageBitmap | undefined;
     try {
-      bitmap = await (typeof id === 'string'
+      const decoded = await (typeof id === 'string'
         ? this.art.redecode(id)
         : id.files.redecode(id.url));
-    } catch (error) {
-      // Leaving the run mid-restore releases the file while the decoder runs.
-      if (!source.destroyed) throw error;
-      return;
-    }
-    if (!alive()) return;
-    if (!source.destroyed) {
+      if (!alive()) return;
+      bitmap = decoded;
+      this.interrupted = undefined;
+      if (source.destroyed) return;
       source.resource = bitmap;
       renderer.texture.initSource(source);
+    } catch (error) {
+      // A departing run can cancel a decode. An upload failure always counts.
+      if (bitmap || !source.destroyed) throw error;
+    } finally {
+      if (bitmap) bitmap.close();
     }
-    bitmap.close();
-    this.interrupted = undefined;
   }
 
   /** Unloads every picture and destroys the stable textures. */

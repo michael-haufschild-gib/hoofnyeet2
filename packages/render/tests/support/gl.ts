@@ -7,6 +7,7 @@
  */
 
 import { defineCatalog } from '../../../assets/src/index.ts';
+import { FakeBitmap as FileBitmap } from '../../../testkit/src/index.ts';
 import { DOMAdapter } from 'pixi.js';
 import { type Fake2D, fake2D, FakeFonts } from './canvas2d.ts';
 
@@ -134,10 +135,10 @@ export class FakeGL {
   }
 
   private record(pixels: unknown): void {
-    if (pixels instanceof FakeBitmap) {
-      if (pixels.closed)
+    if (pixels instanceof FakeBitmap || pixels instanceof FileBitmap) {
+      if (pixels.width === 0)
         throw new Error('a closed bitmap was uploaded (InvalidStateError)');
-      this.uploads.push(pixels.w * pixels.h * 4);
+      this.uploads.push(pixels.width * pixels.height * 4);
       this.afterUpload?.(this.uploads.length);
     }
   }

@@ -1,4 +1,4 @@
-import { test } from '@playwright/test';
+import { test, type Page } from '@playwright/test';
 import {
   callFury,
   expect,
@@ -21,8 +21,11 @@ import {
   layoutOf,
   mediaRequests,
   effectStarts,
+  mashKeys,
+  type MashTrace,
   musicDrift,
   noteStarts,
+  recordedSwings,
   simMoved,
   simTime,
   stillPath,
@@ -131,15 +134,33 @@ test('a returning player kicks, pauses, kicks with sound again, dies, reads the 
   expect(unversioned(media)).toEqual([]);
 });
 
+function readMash(page: Page, final = false) {
+  return page.evaluate((finish) => {
+    const run = window.__kiln;
+    if (!run) throw new Error('Missing Fury run');
+    const mash: MashTrace = Reflect.get(window, '__mash');
+    if (finish) mash.stop();
+    const log = run.log();
+    return {
+      presses: mash.presses,
+      samples: mash.samples,
+      inputs: log.inputs,
+      raw: finish ? JSON.stringify(log) : '',
+      hash: finish ? run.hash() : '',
+      dropped: run.dropped(),
+    };
+  }, final);
+}
+
 /**
  * Fury is a button masher: every press counts, on its own leg, at once.
  * Forty presses alternate A and D 70 ms apart, so each leg is pressed every
- * 140 ms, past its whiff lock. A page script presses them, so they are 70
+ * 140 ms in page time. A page script presses them, so they are 70
  * ms apart however slow the test's round trips to a loaded browser are (at
  * one press per round trip the pony died before the fortieth), and samples
- * the state after every frame the host draws. Each press is followed to the
- * tick the log applied it at, which must show, with the pony's kick from
- * it (or from a later press both reached in one frame), within the first
+ * the state after every frame the host draws. Clock corrections can bring
+ * a press inside the previous whiff lock. Follow each actual kick, still
+ * measured from the original press. The kick must show within the first
  * three frames drawn after the press or within 50 ms of it: the next frame
  * steps the tick after the press's own time; a frame whose time was read
  * just before the press (Chromium's) adds one, and a display faster than
@@ -154,71 +175,29 @@ test('every one of forty alternating key presses 70 ms apart lands in order and 
   await prepare(context, { save: RETURNING });
   await page.goto('/');
   await startRun(page);
-  await page.evaluate(async () => {
-    const handle = window.__kiln;
-    /** Press times, and after each frame: when, the tick reached, the last kick's time and side. */
-    const mash: { presses: number[]; samples: number[][] } = {
-      presses: [],
-      samples: [],
-    };
-    Reflect.set(window, '__mash', mash);
-    const sample = () => {
-      const s: unknown = handle?.state();
-      const kick: unknown = Reflect.get(
-        Object(Reflect.get(Object(s), 'pony')),
-        'lastKick',
-      );
-      mash.samples.push([
-        performance.now(),
-        Number(Reflect.get(Object(s), 'step')),
-        Number(Reflect.get(Object(kick), 'at')),
-        Number(Reflect.get(Object(kick), 'side')),
-      ]);
-    };
-    const loop = () =>
-      requestAnimationFrame(() =>
-        setTimeout(() => {
-          sample();
-          loop();
-        }, 0),
-      );
-    loop();
-    for (let press = 0; press < 40; press += 1) {
-      const [code, key] = press % 2 === 0 ? ['KeyA', 'a'] : ['KeyD', 'd'];
-      mash.presses.push(performance.now());
-      window.dispatchEvent(new KeyboardEvent('keydown', { code, key }));
-      window.dispatchEvent(new KeyboardEvent('keyup', { code, key }));
-      await new Promise((next) => setTimeout(next, 70));
-    }
-  });
-  const read = () =>
-    page.evaluate(() => {
-      const mash: unknown = Reflect.get(window, '__mash');
-      const samples: number[][] = Array.from(
-        Reflect.get(Object(mash), 'samples') ?? [],
-      );
-      const presses: number[] = Array.from(
-        Reflect.get(Object(mash), 'presses') ?? [],
-      );
-      const inputs = window.__kiln?.log().inputs ?? [];
-      return { presses, samples, inputs };
-    });
+  await mashKeys(page);
   await expect
     .poll(async () => {
-      const { samples, inputs } = await read();
+      const { samples, inputs } = await readMash(page);
       return (
         inputs.length === 40 &&
         Number(samples.at(-1)?.[1]) >= Number(inputs[39]?.[0])
       );
     })
     .toBe(true);
-  const { presses, samples, inputs } = await read();
+  const { presses, samples, inputs, raw, hash, dropped } = await readMash(
+    page,
+    true,
+  );
+  expect(dropped).toBe(0);
   expect(presses).toHaveLength(40);
   expect(inputs.map(([, action]) => action)).toEqual(
     Array.from({ length: 40 }, (_, i) => (i % 2 === 0 ? 'L' : 'R')),
   );
-  const late = inputs.flatMap(([tick, action], i) => {
-    const after = samples.filter(([at]) => Number(at) > Number(presses[i]));
+  const swings = recordedSwings(raw, hash);
+  const late = swings.flatMap(({ tick, action }, i) => {
+    // A coarse page clock may give the press and its first submission the same ms.
+    const after = samples.filter((draw) => Number(draw[4]) > i);
     const frames = after.findIndex(([, step]) => Number(step) >= tick) + 1;
     const [at = 0, , kickAt = -1, side = 0] = after[frames - 1] ?? [];
     const waited = at - Number(presses[i]);
@@ -227,7 +206,20 @@ test('every one of forty alternating key presses 70 ms apart lands in order and 
       ? side === (action === 'L' ? -1 : 1)
       : kickAt > tick / 120;
     const prompt = frames >= 1 && (frames <= 3 || waited < 50);
-    return kicked && prompt ? [] : [{ press: i, frames, waited, kicked }];
+    return kicked && prompt
+      ? []
+      : [
+          {
+            press: i,
+            frames,
+            waited,
+            kicked,
+            at: presses[i],
+            input: inputs[i],
+            tick,
+            draws: after.slice(0, 4),
+          },
+        ];
   });
   expect(late).toEqual([]);
 });

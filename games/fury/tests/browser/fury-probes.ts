@@ -2,7 +2,15 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { BrowserContext, Page } from '@playwright/test';
+import {
+  type InputLog,
+  type Json,
+  replay,
+  stateHash,
+} from '../../../../packages/core/src/index';
 import type { RenderHost } from '../../../../packages/render/src/index';
+import { type FuryAction, furySim } from '../../src/sim/def';
+import type { FuryOptions } from '../../src/sim/fresh';
 import { STEP } from '../../src/sim/tuning';
 import type { Layout } from '../../src/view/stage';
 import { perfectBot, recordFury } from '../support/fury-bot';
@@ -107,10 +115,92 @@ export async function stampHeldInputs(page: Page) {
 }
 
 /** The actions the level on screen has applied, in order. */
-export function applied(page: Page) {
+export function applied(page: Page): Promise<Json[]> {
   return page.evaluate(() =>
     (window.__kiln?.log().inputs ?? []).map(([, action]) => action),
   );
+}
+
+/** Page ms for each down and each stage submission, with tick, last kick and number of downs seen. */
+export type MashTrace = {
+  presses: number[];
+  samples: number[][];
+  stop(): void;
+};
+
+/** Alternate A and D on the page clock until the fortieth press, sampling only the main stage. */
+export function mashKeys(page: Page) {
+  return page.evaluate(async () => {
+    const handle = window.__kiln;
+    const devices = Object(Reflect.get(Object(handle?.run), 'd'));
+    const host: RenderHost = Reflect.get(devices, 'render');
+    const { renderer } = host;
+    const mash: MashTrace = {
+      presses: [],
+      samples: [],
+      stop: () => renderer.runners.postrender.remove(observer),
+    };
+    Reflect.set(window, '__mash', mash);
+    const sample = () => {
+      const s: unknown = handle?.state();
+      const kick: unknown = Reflect.get(
+        Object(Reflect.get(Object(s), 'pony')),
+        'lastKick',
+      );
+      mash.samples.push([
+        performance.now(),
+        Number(Reflect.get(Object(s), 'step')),
+        Number(Reflect.get(Object(kick), 'at')),
+        Number(Reflect.get(Object(kick), 'side')),
+        mash.presses.length,
+      ]);
+    };
+    // A zero-delay timer can read an earlier frame after a press, or miss a draw entirely.
+    const observer = {
+      postrender({
+        container,
+        target,
+      }: {
+        container: unknown;
+        target: unknown;
+      }) {
+        if (container === host.stage && target === renderer.view.renderTarget)
+          sample();
+      },
+    };
+    renderer.runners.postrender.add(observer);
+    for (let press = 0; press < 40; press += 1) {
+      const [code, key] = press % 2 === 0 ? ['KeyA', 'a'] : ['KeyD', 'd'];
+      mash.presses.push(performance.now());
+      window.dispatchEvent(new KeyboardEvent('keydown', { code, key }));
+      window.dispatchEvent(new KeyboardEvent('keyup', { code, key }));
+      await new Promise((next) => setTimeout(next, 70));
+    }
+  });
+}
+
+/** Verify the live log and recover each alternating swing, including buffered kicks. */
+export function recordedSwings(raw: string, hash: string) {
+  const log: InputLog<FuryAction, FuryOptions> = JSON.parse(raw);
+  expect(log.header.rules).toBe(furySim.rules);
+  const checked = replay(furySim, log);
+  expect(checked.checks).toEqual(log.checks);
+  expect(stateHash(checked.state, furySim.hash)).toBe(hash);
+  const swings = checked.events.flatMap(([tick, event]) =>
+    event.type === 'kick' || event.type === 'super'
+      ? [{ tick, action: event.side === -1 ? 'L' : 'R' }]
+      : [],
+  );
+  expect(swings).toHaveLength(log.inputs.length);
+  expect(swings.map(({ action }) => action)).toEqual(
+    log.inputs.map(([, action]) => action),
+  );
+  for (const [i, { tick }] of swings.entries()) {
+    expect(tick).toBeGreaterThanOrEqual(Number(log.inputs[i]?.[0]));
+    const nextSame = log.inputs[i + 2];
+    if (nextSame) expect(tick).toBeLessThan(nextSame[0]);
+  }
+  return swings;
 }
 
 /** How the level on screen maps onto the canvas. */

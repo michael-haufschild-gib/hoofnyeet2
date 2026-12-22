@@ -1,5 +1,7 @@
 import { Container, Graphics } from 'pixi.js';
+import type { FuryArt } from '../../art';
 import { boardLine } from '../sign';
+import { AirFreight } from './freight';
 
 const INK = 0x271027;
 const PAPER = 0xfff3d6;
@@ -19,14 +21,27 @@ export class Pennant {
   private readonly cloth = new Container({ label: 'banner' });
   private readonly paper = new Graphics();
   readonly print = boardLine(16, INK, 0);
+  readonly freight = new AirFreight();
   width = 0;
 
   constructor() {
-    this.cloth.addChild(this.paper, this.print);
+    this.cloth.addChild(this.paper, this.print, this.freight.view);
     this.view.addChild(this.rope, this.lead, this.cloth);
   }
 
-  advert(line: string) {
+  unload() {
+    if (this.print.visible) this.print.unload();
+    this.freight.clear();
+  }
+
+  advert(line: string, art: FuryArt) {
+    const paper = !this.freight.load(art);
+    this.paper.visible = paper;
+    this.print.visible = paper;
+    if (!paper) {
+      this.width = this.freight.width;
+      return;
+    }
     this.print.text = line;
     this.width = this.print.width + 26;
     const half = this.width / 2;
@@ -39,6 +54,19 @@ export class Pennant {
       .rect(-half + 4, -12, 3, 24)
       .rect(half - 7, -12, 3, 24)
       .fill(0xe64236);
+  }
+
+  /** The leader takes up the hitch's vertical travel so tumbling cargo stays in its own lane. */
+  carry(x: number, y: number, dx: number) {
+    this.view.position.set(x, y);
+    this.lead.visible = false;
+    this.rope.rotation = Math.atan2(-y, dx * 33);
+    this.rope.scale.x = Math.hypot(33, y);
+    this.cloth.visible = true;
+    this.cloth.position.set(dx * (33 + this.width / 2), -y);
+    this.cloth.rotation = 0;
+    this.cloth.scale.set(1);
+    this.freight.view.scale.x = -dx;
   }
 
   /** World rotation is free. The sponsor insists the lettering always reads left to right. */
@@ -66,6 +94,7 @@ export class Pennant {
     const mid = (tow + span / 2) / distance;
     this.cloth.position.set(dx * mid, dy * mid);
     this.cloth.rotation = dx < 0 ? angle - Math.PI : angle;
+    this.freight.view.scale.x = dx < 0 ? 1 : -1;
     this.cloth.scale.set(span / this.width, Math.min(1, span / 23));
   }
 }

@@ -1,5 +1,6 @@
 import { Container, Graphics, Point } from 'pixi.js';
-import { ease } from '../../../../../packages/core/src/index';
+import { ease, type CapsPort } from '../../../../../packages/core/src/index';
+import type { RealmId } from '../../sim/content/realms';
 import type { Side } from '../../sim/types/types';
 import type { FuryArt } from '../art';
 import { BANNER_PILOT } from '../players/program';
@@ -65,9 +66,11 @@ function drum() {
   return coil;
 }
 
-/** Screen-space advertising. A snag keeps both ends fastened as the camera or phone turns. */
+/** Screen-space deliveries. A snag keeps both ends fastened as the camera or phone turns. */
 export class Flyby {
   readonly view = new Container({ label: 'pelican express', visible: false });
+  /** Reduced motion holds the load in its final travelling pose. */
+  motion: CapsPort['motion'] = 'full';
   private readonly art: FuryArt;
   private readonly roll: () => number;
   private readonly rag = new Pennant();
@@ -85,13 +88,22 @@ export class Flyby {
     this.view.addChild(this.rag.view);
   }
 
+  /** Drop both the old hitch and any borrowed scenery before booking the next flight. */
+  book(id: RealmId, level: number, seed: number, stop: number) {
+    this.clear();
+    this.rag.freight.book(id, level, seed, stop);
+  }
+
   private takeOff() {
     if (!this.pilot) {
       if (this.art.get(BANNER_PILOT).width <= 1) return;
       this.pilot = new TowPilot(this.art);
       this.view.addChild(this.pilot.view);
     }
-    this.rag.advert(ADS[Math.floor(this.roll() * ADS.length)] ?? 'HI MOM');
+    this.rag.advert(
+      ADS[Math.floor(this.roll() * ADS.length)] ?? 'HI MOM',
+      this.art,
+    );
     this.dir = this.roll() < 0.5 ? -1 : 1;
     this.across = 0;
   }
@@ -99,7 +111,7 @@ export class Flyby {
   /** Never take an old axle, a ticket or a disappearing horizon into another arena. */
   clear() {
     // A swallowed ad comes back. Only a new flight draws a new sponsor.
-    if (this.across >= 0) this.rag.print.unload();
+    if (this.across >= 0) this.rag.unload();
     this.wait = 7;
     this.across = -1;
     this.view.visible = false;
@@ -163,6 +175,11 @@ export class Flyby {
 
   private coast(layout: Layout, time: number) {
     const { flightY, flightScale } = layout.sky;
+    // Two cutouts can consume the entire strip. Keep flying behind the crop until rotation.
+    this.view.renderable =
+      this.flight.kind !== 'cruise' ||
+      !this.rag.freight.view.visible ||
+      layout.lane - ceiling(layout) >= 1;
     const margin = (this.rag.width + 80) * flightScale;
     const lead = this.across * (layout.width + 2 * margin) - margin;
     this.view.position.set(
@@ -183,6 +200,8 @@ export class Flyby {
     this.view.toLocal(ORIGIN, bird.rump, this.belt);
     const x = this.belt.x,
       y = this.belt.y;
+    if (this.flight.kind === 'cruise' && this.rag.freight.view.visible)
+      return this.rag.carry(x, y, dx);
     const free = x + dx * (this.rag.width + 33);
     const endX = (this.hub.x - this.view.x) / this.view.scale.x;
     const endY = (this.hub.y - this.view.y) / this.view.scale.y;
@@ -311,7 +330,17 @@ export class Flyby {
     this.coast(layout, time);
     if (link.kind === 'cruise') {
       bird.view.scale.set(-0.48 * this.dir, 0.48);
-      this.flap(bird, dt, 0.051 * Math.sin(time * 5.6), 0);
+      const tug = this.rag.freight.play(
+        (this.across - 0.57) * CROSSING,
+        this.motion === 'reduced',
+      );
+      this.view.x -= this.dir * tug * 27 * layout.sky.flightScale;
+      this.flap(
+        bird,
+        dt,
+        0.051 * Math.sin(time * 5.6) + this.dir * 0.22 * tug,
+        tug,
+      );
       this.harness(bird, -this.dir, Math.sin(time * 2.3) * 4, 0);
       if (this.across >= 1) this.end();
       return;

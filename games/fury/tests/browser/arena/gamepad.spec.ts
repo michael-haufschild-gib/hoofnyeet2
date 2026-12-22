@@ -17,6 +17,7 @@ import { applied } from '../fury-probes';
 import {
   mountStandardPad as controller,
   sampleFramePad as sample,
+  sampleDrillPad as drill,
   keepKickingWithPad,
 } from './controller';
 test('a controller alone starts on the title, kicks both ways, pauses, resumes and retries with no held presses leaking', async ({
@@ -209,6 +210,7 @@ test('a controller earns two acts without focus changes and exits with B while a
     save: { run, tutorialDone: true },
     boot: { seed: 11 },
   });
+  await page.clock.install();
   await controller(page);
   await page.goto('/');
   const moves = page.getByRole('button', { name: 'Moves', exact: true });
@@ -237,27 +239,31 @@ test('a controller earns two acts without focus changes and exits with B while a
   await sample(page, 0);
   await expect(floor.locator('[data-result="wrong"]')).toContainText('POWER');
   await sample(page);
+  // Protocol round trips between HOOFs must not spend the player's 350 ms.
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  const presses = floor.locator('.fury-steps i');
+  const stage = floor.locator('.fury-practice-window');
   for (let i = 0; i < 2; i++) {
-    await sample(page, 4);
-    await sample(page, 4);
-    await expect(floor.locator('.fury-steps i')).toHaveText(['←']);
-    await sample(page);
-    await sample(page, 4);
-    await sample(page);
-    await sample(page, 6);
-    // Leave a clear gap between the trigger and the solo SPECIAL.
-    for (let frame = 0; frame < 4; frame++) await sample(page);
-    await sample(page, 0);
+    await drill(page, 4);
+    await drill(page, 4);
+    await expect(presses).toHaveText(['←']);
+    await expect(stage).toHaveAttribute('data-playing', 'false');
+    await drill(page);
+    await drill(page, 4);
+    await expect(presses).toHaveText(['←', '←']);
+    await drill(page);
+    await drill(page, 6);
+    await drill(page);
+    await drill(page, 0);
+    await expect(presses).toHaveText(['←', '←', '↓', '↑']);
     await expect(floor.locator('[data-result="complete"]')).toContainText(
       'Nailed it!',
     );
-    await expect(floor.locator('.fury-practice-window')).toHaveAttribute(
-      'data-playing',
-      'true',
-    );
+    await expect(stage).toHaveAttribute('data-playing', 'true');
     await expect(title).toBeFocused();
-    await sample(page);
+    await drill(page);
   }
+  await page.clock.resume();
   await sample(page, 4);
   await expect(floor.locator('.fury-steps i')).toHaveText(['←']);
   await sample(page, 4, 1);

@@ -31,16 +31,28 @@ export async function mountStandardPad(page: Page) {
   });
 }
 
-/** Wait for the real platform to consume a sample before changing the held buttons. */
-export async function sampleFramePad(page: Page, ...down: number[]) {
-  const previous = await page.evaluate((buttons) => {
+function setButtons(page: Page, down: number[]) {
+  return page.evaluate((buttons) => {
     window.furyTestPad.down = buttons;
     return window.furyTestPad.reads;
   }, down);
+}
+
+/** Wait for the real platform to consume a sample before changing the held buttons. */
+export async function sampleFramePad(page: Page, ...down: number[]) {
+  const previous = await setButtons(page, down);
   await page.waitForFunction(
     (reads) => window.furyTestPad.reads > reads,
     previous,
   );
+}
+
+/** Give every hold and lift four display frames on the paused Playwright clock. */
+export async function sampleDrillPad(page: Page, ...down: number[]) {
+  const previous = await setButtons(page, down);
+  await page.clock.runFor(64);
+  const reads = await page.evaluate(() => window.furyTestPad.reads);
+  expect(reads).toBeGreaterThan(previous);
 }
 
 /** Resume the saved tour with A and return the pad to neutral before any kick. */

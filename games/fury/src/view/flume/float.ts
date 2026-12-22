@@ -41,10 +41,10 @@ export class Breaststroke {
     const rise = Math.cos(angle);
     this.uid = e.uid;
     view.visible = true;
-    view.position.set(m.x, m.y + (1 - wet) * m.def.h * e.size * 0.38);
+    view.position.set(m.x, m.y + (1 - wet) * m.standingHeight * 0.38);
     view.rotation = m.sprite.rotation * 0.45;
     view.zIndex = m.sprite.zIndex + 0.08;
-    const scale = wet * Math.min(1.44, (m.def.h * e.size) / 98);
+    const scale = wet * Math.min(1.44, m.standingHeight / 98);
     view.scale.set(scale * e.side, scale);
     view.alpha = m.sprite.alpha * ease.smoothstep((wet - 0.05) / 0.31);
     arm.position.set(10 + 11 * pull, 8 + 8 * rise);

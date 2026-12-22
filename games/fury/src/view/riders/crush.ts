@@ -59,7 +59,7 @@ function shoeScale(e: Enemy, m: CastMember) {
   }
   if (e.kind === 'boss')
     return Math.max(1.14, Math.min(1.66, (m.def.h * m.sprite.scale.y) / 108));
-  return Math.min(1.25, Math.max(0.78, (m.def.h * e.size) / 106));
+  return Math.min(1.25, Math.max(0.78, m.standingHeight / 106));
 }
 
 /** A pair of hot iron teeth follows the loaded foot, behind the wearer and clear of the target ring. */

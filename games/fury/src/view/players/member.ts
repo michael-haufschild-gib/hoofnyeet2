@@ -27,12 +27,18 @@ import { sealHeart } from '../headliners/collector';
 import { fitHeadliner, perchPull, seatHeadliner } from '../headliners/dais';
 import { SunDisc } from '../fx/sun';
 import { alleyRise, alleyScale } from './alley';
-import { cloakAlpha, flightTurn, gaitPose, tintFor } from './motion';
+import {
+  cloakAlpha,
+  entranceHeight,
+  flightTurn,
+  gaitPose,
+  tintFor,
+} from './motion';
 import { carryLob, Pitch, type Release } from './pitch';
 import { Player } from './player';
 import { performer } from './roles';
 import { approachDepth, approachFloor, approachLane } from './runway';
-import { type FaceCover, wearMask } from '../ward/fittings';
+import { type FaceCover, dressPatient } from '../ward/fittings';
 
 type Picture = Sprite | SunDisc['view'];
 
@@ -78,14 +84,6 @@ function picture(e: Enemy, art: FuryArt, s: FuryState, undead: boolean) {
   return new Sprite({ texture: art.actor(actor), anchor: 0.5 });
 }
 
-function patient(s: FuryState, actor: ActorId, art: FuryArt, body: Container) {
-  if (venueAt(s.route, s.stop).level !== 16) return;
-  const who = shootsHoops(s.stop, actor) ? 'hogball' : actor;
-  if (who === 'frostbite') wearMask(art, body, 'goose');
-  if (who === 'popcorn') wearMask(art, body, 'smooch');
-  return wearMask(art, body, who);
-}
-
 /** One ticket owns one costume. Its centre is the pivot used for hits, shadows and exits. */
 export class CastMember {
   readonly sprite: Container;
@@ -100,6 +98,7 @@ export class CastMember {
   readonly shadow: Graphics;
   readonly def: ActorDef;
   readonly lane: number;
+  readonly standingHeight: number;
   readonly kind: Enemy['kind'];
   readonly undead: boolean;
   readonly cover?: FaceCover;
@@ -132,7 +131,8 @@ export class CastMember {
     if (e.kind === 'shot')
       this.lob = { owner: e.owner, through: Math.round(e.born / STEP) + 12 };
     this.def = actorDef(e.actor);
-    this.h = this.def.h * e.size;
+    this.standingHeight = entranceHeight(s.enemies, e, this.def.h);
+    this.h = this.standingHeight;
     this.undead = undead;
     this.disc = e.actor === 'sun' && e.kind === 'shot' ? new SunDisc() : null;
     const player = held ?? this.disc?.view ?? picture(e, art, s, undead);
@@ -143,7 +143,7 @@ export class CastMember {
     this.lane = approachLane(s, e);
     this.sprite.label = e.actor;
     this.sprite.zIndex = e.kind === 'boss' ? 3 : this.lane;
-    this.cover = patient(s, this.actor, art, this.sprite);
+    this.cover = dressPatient(s, this.actor, art, this.sprite);
     const load = loadFor(s, e);
     this.pitch =
       load && player instanceof Player
@@ -237,7 +237,7 @@ export class CastMember {
     const gait =
       e.kind === 'shot' ? { lift: 0, tilt: 0 } : gaitPose(def, e, at, time);
     const grow = e.kind === 'shot' ? 1 : Math.min(1, (time - e.born) / 0.18);
-    const tall = def.h * e.size * fitHeadliner(e, at, span);
+    const tall = this.standingHeight * fitHeadliner(e, at, span);
     this.h = tall * grow;
     const scale = (tall / Math.max(1, image.texture.height)) * grow;
     const faceTo: Side = at.side === 1 ? -1 : 1;
@@ -268,12 +268,11 @@ export class CastMember {
     span: number,
     beat: number,
   ) {
-    const { sprite, shadow, def, at } = this;
+    const { sprite, shadow, at } = this;
     const rolling = e.actor === 'gutterBall' || e.actor === 'pulletPin';
     const depth = approachDepth(e, span, at.d);
     const tall =
-      def.h *
-      e.size *
+      this.standingHeight *
       (rolling ? alleyScale(depth) : fitHeadliner(e, at, span));
     this.h = tall;
     const scale = tall / 100;
@@ -330,7 +329,7 @@ export class CastMember {
     spot.y = this.y;
     // The last plate is full size at either perch, even on a narrow phone.
     spot.tall =
-      e.kind === 'boss' ? this.h / (1 - perchPull(span)) : this.def.h * e.size;
+      e.kind === 'boss' ? this.h / (1 - perchPull(span)) : this.standingHeight;
     spot.side = e.side;
     spot.lean = sprite.rotation;
     spot.alpha = sprite.alpha;

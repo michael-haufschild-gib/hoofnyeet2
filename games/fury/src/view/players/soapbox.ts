@@ -83,7 +83,7 @@ class Balloon {
     const x = Math.min(span - 95 * fit, Math.abs(member.x) - 59 * scale);
     const headroom =
       e.actor === 'podfather' || e.actor === 'moderator' ? 0.86 : 0.53;
-    const y = member.y - member.def.h * e.size * headroom - hat - 38 * scale;
+    const y = member.y - member.standingHeight * headroom - hat - 38 * scale;
     this.view.visible = true;
     this.view.position.set(side * x, y);
     this.view.rotation = side * 0.046;

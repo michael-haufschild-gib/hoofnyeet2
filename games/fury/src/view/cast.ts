@@ -281,7 +281,7 @@ export class CastView {
 
   private ignite(e: Enemy, member: CastMember) {
     this.lit.add(e.uid);
-    const tall = member.def.h * e.size;
+    const tall = member.standingHeight;
     const top = member.y - tall * 0.2;
     // A linked pair's fire sits behind the rope so it never hides the connection.
     const lane = e.link === undefined ? member.sprite.zIndex : -1;

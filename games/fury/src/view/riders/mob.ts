@@ -43,7 +43,7 @@ class Pile implements Saddle {
 
   constructor(e: Enemy, member: CastMember, count: number) {
     this.member = member;
-    const tall = member.def.h * e.size;
+    const tall = member.standingHeight;
     const rig =
       member.player instanceof Player ? booking(member.actor).rig : null;
     const pin = RIDER_SEATS[member.actor] ?? 28;

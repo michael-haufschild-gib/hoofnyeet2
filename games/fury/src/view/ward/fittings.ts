@@ -1,3 +1,6 @@
+import { venueAt } from '../../sim/content/venues';
+import type { FuryState } from '../../sim/types/types';
+import { shootsHoops } from '../halftime/hogball';
 import { type Container, Sprite } from 'pixi.js';
 import type { ActorId } from '../../sim/content/roster';
 import type { FuryArt } from '../art';
@@ -127,4 +130,18 @@ export function wearMask(art: FuryArt, body: Container, who: Patient) {
   const current = joint.getChildByLabel('ward mask');
   if (current instanceof FaceCover) return current;
   return joint.addChild(new FaceCover(art, shape));
+}
+
+/** Fit both faces of a two-headed costume on the quarantine stop. */
+export function dressPatient(
+  s: FuryState,
+  actor: ActorId,
+  art: FuryArt,
+  body: Container,
+) {
+  if (venueAt(s.route, s.stop).level !== 16) return;
+  const who = shootsHoops(s.stop, actor) ? 'hogball' : actor;
+  if (who === 'frostbite') wearMask(art, body, 'goose');
+  if (who === 'popcorn') wearMask(art, body, 'smooch');
+  return wearMask(art, body, who);
 }

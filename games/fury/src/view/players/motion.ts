@@ -1,7 +1,23 @@
 import { ease } from '../../../../../packages/core/src/index';
 import type { EnemyPlacement } from '../../sim/combat/paths';
-import type { ActorDef } from '../../sim/content/roster';
+import { actorDef, type ActorDef } from '../../sim/content/roster';
 import type { Enemy } from '../../sim/types/types';
+
+function fillsLane(e: Enemy) {
+  return e.kind === 'tank'
+    ? actorDef(e.actor).h >= 140
+    : e.kind === 'grunt' && e.size > 1;
+}
+
+/** Keep one outsized lead per pack. Lock each arrival's silhouette so a kill can't inflate its neighbours. @hot */
+export function entranceHeight(cast: readonly Enemy[], e: Enemy, h: number) {
+  if (e.kind === 'grunt' && e.size > 1) {
+    for (const other of cast)
+      if (other.uid < e.uid && fillsLane(other))
+        return h * Math.min(e.size, 1.2);
+  }
+  return h * e.size;
+}
 
 /** Vertical lift and tilt a gait adds on top of where the attacker stands (`at`). */
 export function gaitPose(

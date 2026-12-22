@@ -102,3 +102,44 @@ void test('the Postmaster’s next ordinary throw stays bare from windup through
   assert.equal(round?.hard, undefined);
   assert.deepEqual(hats(host.side), prior);
 });
+
+void test('a loose front helmet sails behind Buttercup while live and upstage helmets stay on their planes', (t) => {
+  const { s } = bossBout(27);
+  const { cast, pony, lane } = sparringRing(t, 290);
+  lane.sortableChildren = true;
+  pony.update(s, s.time, STEP, 1);
+  const eye = pony.eye;
+  if (!eye) assert.fail('An unhurt pony needs an eye');
+  const plate = {
+    x: eye.x,
+    y: eye.y,
+    tall: 121,
+    side: 1,
+    lean: 0,
+    alpha: 1,
+    lane: 13,
+  } as const;
+  const tins = cast.tins;
+  tins.hold(186, plate, 1);
+  tins.hold(187, { ...plate, x: 220 }, 1);
+  tins.hold(188, { ...plate, x: -220, lane: 0 }, 1);
+  const [freed, live, far] = lane.getChildrenByLabel('tin helmet');
+  if (!freed || !live || !far) assert.fail('Missing front or rear tin');
+  assert.equal(freed.zIndex, 13.5);
+  const prior = freed.rotation;
+  const worn = new Set([187]);
+  tins.update(worn, 0);
+  lane.sortChildren();
+  assert.deepEqual([freed.x, freed.y], [eye.x, eye.y]);
+  assert.ok(lane.getChildIndex(freed) < lane.getChildIndex(pony.view));
+  assert.ok(lane.getChildIndex(live) > lane.getChildIndex(pony.view));
+  assert.equal(far.zIndex, 0.5);
+  tins.update(worn, 0.1);
+  assert.notEqual(freed.rotation, prior);
+  assert.ok(freed.y < eye.y);
+  assert.equal(freed.alpha, 1);
+  tins.update(worn, 0.81);
+  assert.equal(freed.destroyed, true);
+  assert.equal(far.destroyed, true);
+  assert.equal(live.destroyed, false);
+});

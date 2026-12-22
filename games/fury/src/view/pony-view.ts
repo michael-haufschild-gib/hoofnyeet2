@@ -36,6 +36,7 @@ import { PonySpatter } from './pony/spatter';
 import {
   CONTACT_LANE,
   CONTACT_TIME,
+  PONY_LANE,
   HoofMark,
   StrikingHoof,
   winningDelay,
@@ -205,10 +206,7 @@ export class PonyView {
   /** The planted heel on the impact clock, including a late first draw and the slowed knockout. */
   heelAt(side: Side, time: number): Pin | undefined {
     const mark = this.marks[side];
-    const age = time - mark.plantedAt;
-    return mark.locked && age >= 0 && age <= CONTACT_TIME + 1e-7
-      ? mark
-      : undefined;
+    return mark.heldAt(time) ? mark : undefined;
   }
 
   /** The original hip of this lane's hind leg, in the rig's own axes. */
@@ -377,7 +375,7 @@ export class PonyView {
     const b = this.feet[1].apply(this.pose, time, far, face, split);
     if (!a) this.gag.whip(this.pose, this.feet[-1]);
     // The routine holds centre stage under the guard badge until a real heel lands.
-    const stage = this.moves.attacks.command.active ? CONTACT_LANE : 7;
+    const stage = this.moves.attacks.command.active ? CONTACT_LANE : PONY_LANE;
     const hit = this.spatter.reel(time, this.hitAt, this.localHit());
     this.view.zIndex = a || b || hit ? CONTACT_LANE + 1 : stage;
   }

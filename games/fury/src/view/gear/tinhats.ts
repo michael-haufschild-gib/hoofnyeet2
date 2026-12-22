@@ -2,6 +2,7 @@ import { Graphics, Sprite, type Container, type Texture } from 'pixi.js';
 import type { ActorId } from '../../sim/content/roster';
 import { braceHits, tinGuard } from '../../sim/combat/carry';
 import type { Enemy, FuryState, Side } from '../../sim/types/types';
+import { PONY_LANE } from '../pony/strike';
 
 /** Where a helmet sits and how it is drawn, in world units. */
 export class HatSpot {
@@ -152,6 +153,8 @@ export class TinHats {
     for (const [uid, hat] of this.worn) {
       if (alive.has(uid)) continue;
       this.worn.delete(uid);
+      // A live visor covers its owner. Spent tin can cross Buttercup's eyes on the way down.
+      hat.zIndex = Math.min(hat.zIndex, PONY_LANE - 0.25);
       const way = scatter(uid, 1) < 0.5 ? -1 : 1;
       this.loose.push({
         hat,

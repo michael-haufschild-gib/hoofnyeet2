@@ -19,6 +19,8 @@ export function winningDelay(s: FuryState) {
   return loaded * (1 - ease.smoothstep((age - 0.16) / 0.29));
 }
 
+/** Buttercup's resting depth between the front and back rows of attackers. */
+export const PONY_LANE = 7;
 /** Six ticks of loaded contact, then roughly nine to hand the leg back to its clip. */
 export const CONTACT_TIME = 0.05;
 /** Even the closest passing lane and its loose helmet stay behind the impact. */
@@ -147,6 +149,12 @@ export class HoofMark {
   private at = -1;
   plantedAt = -1;
   locked = false;
+
+  /** The hoof stays pinned through the last tick of compression, then recoils. */
+  heldAt(time: number) {
+    const age = time - this.plantedAt;
+    return this.locked && age >= 0 && age <= CONTACT_TIME + 1e-7;
+  }
 
   /** Resample the same impact as the victim deforms, without resetting the clock. */
   strike(x: number, y: number, at: number, plantedAt: number) {

@@ -4,7 +4,7 @@ import { fitLayout } from '../../src/view/stage';
 import { knockoutScreen } from '../interval/knockout';
 import { findPerformer } from '../headliners/rehearsal';
 import { playButtons } from '../combat/entrants';
-import { pressStage } from './press-stage';
+import { pressStage, returnStage } from './press-stage';
 
 void test('a missed double lunge sends both bosses back from their compressed poses without skipping the first stride', (t) => {
   for (const span of [290, 500]) {
@@ -65,7 +65,7 @@ void test('every 12 Hz draw offset catches the cart and the cuckoo clamped toget
 
 type Press = ReturnType<typeof pressStage>;
 
-function checkArms(stage: Press, side: -1 | 1) {
+function checkArms(stage: Pick<Press, 'lane'>, side: -1 | 1) {
   const { lane } = stage;
   const jaw = lane.getChildrenByLabel('meat press').find((j) => j.x * side > 0);
   const lock = lane.getChildByLabel('press lock');
@@ -119,7 +119,7 @@ void test('an instant double knockout leaves both costumes clear for the crash w
 });
 
 void test('the first return crosses the field before the press locks on and death releases both arms', (t) => {
-  const stage = pressStage(t);
+  const stage = returnStage(t);
   const { s, a, lane } = stage;
   const shot = s.enemies.find((e) => e.kind === 'shot' && e.owner === a.uid);
   if (!shot) assert.fail('missing round');

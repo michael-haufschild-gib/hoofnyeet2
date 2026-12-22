@@ -1,22 +1,9 @@
+import { mountBout } from './bout/fight';
+import { wheelShift } from './bout/wheel';
 import type { Container } from 'pixi.js';
 import type { BossActor } from '../../sim/content/bosses';
 import type { FuryArt } from '../art';
-import type { HeadlinerPlan } from '../../rigs/headliners/joints';
-import { SWEET_TOOTH } from '../../rigs/headliners/jawbreaker';
-import { PIANOMANCER } from '../../rigs/headliners/piano';
-import { BARRISTER } from '../../rigs/headliners/judge';
-import { MOTHERSHIP } from '../../rigs/headliners/saucer';
-import { LIFE_GUARD } from '../../rigs/headliners/lifeguard';
-import { BIDET } from '../../rigs/headliners/bidet';
-import { ROAST } from '../../rigs/headliners/turkey';
-import { TUSKS } from '../../rigs/headliners/truffle';
-import { SINGER } from '../../rigs/headliners/diva';
-import { BISHOP } from '../../rigs/headliners/pontiff';
-import { ALARM } from '../../rigs/headliners/bird';
-import { BREAKFAST } from '../../rigs/headliners/breakfast';
-import { MATINEE } from '../../rigs/matinee/acts';
-import { MIDNIGHT } from '../../rigs/midnight/index';
-
+import { BOSS_PLANS } from './plans';
 import { chopShop, rabbitSolo, smallClaims } from './first/recital';
 import { wholeMilk, tillDeath, royalFlush } from './first/honeymoon';
 import { longLunch, fossilFuel, highNote } from './first/banquet';
@@ -88,26 +75,11 @@ const OPENINGS: Readonly<Record<Exclude<BossActor, 'baler'>, Overture>> = {
   brenda: bloodMoney,
 };
 
-const PLANS: Readonly<Record<Exclude<BossActor, 'baler'>, HeadlinerPlan>> = {
-  jaws: SWEET_TOOTH,
-  piano: PIANOMANCER,
-  officeGoose: BARRISTER,
-  mothership: MOTHERSHIP,
-  reaper: LIFE_GUARD,
-  lobster: BIDET,
-  turkey: ROAST,
-  boar: TUSKS,
-  diva: SINGER,
-  appendix: BISHOP,
-  cuckoo: ALARM,
-  sun: BREAKFAST,
-  ...MATINEE,
-  ...MIDNIGHT,
-};
-
 /** Every booked boss comes with an articulated rig and an opening gag. */
 export const ROAD_CAST = {
-  plans: PLANS,
+  mountBout,
+  wheelShift,
+  plans: BOSS_PLANS,
   entrances: OPENINGS,
   climate: candyFloss,
   AlarmFace,

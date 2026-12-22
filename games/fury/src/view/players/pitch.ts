@@ -1,12 +1,21 @@
+import { realmAt } from '../../sim/content/realms';
+import { partnerOf } from '../../sim/content/venues';
 import { ease } from '../../../../../packages/core/src/index';
 import { lobSpan } from '../../sim/combat/scripts';
 import { THROW_FROM } from '../../sim/chart/compose';
 import { laneDepth, laneRise } from './runway';
 import { actorDef, type ActorId } from '../../sim/content/roster';
-import type { Enemy } from '../../sim/types/types';
+import type { Enemy, FuryState } from '../../sim/types/types';
 import type { FuryArt } from '../art';
 import { Player } from './player';
 import { wearMask } from '../ward/fittings';
+
+/** Only armed throwers and porters carry separate passenger tickets. */
+export function pitchLoad(s: FuryState, e: Enemy) {
+  if (e.kind === 'thrower') return realmAt(s.route, s.stop).shot;
+  if (e.kind === 'bearer' || e.kind === 'spring') return partnerOf(e.actor);
+  return null;
+}
 
 const HANG = 0.04;
 const RELEASE = 0.2;

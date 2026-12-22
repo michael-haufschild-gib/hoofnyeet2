@@ -292,11 +292,13 @@ void test('a prop timeout and a Continue skip exactly the same intermission on a
   for (let t = 0; t < 425 + 5400 + 540; t++) stepOnce(s);
   assert.equal(s.phase, 'intro');
   const ticks = saved.run?.rampage?.ticks;
-  assert.equal(ticks, 510);
+  assert.equal(ticks, 582);
+  assert.equal(saved.run?.rampage?.passenger, 'rigor');
   assert.equal(Math.round((s.meter.until - s.time) / STEP), ticks);
   assert.equal(cold.meter.until, ticks * STEP);
   assert.equal(cold.meter.stretch, 4);
-  assert.equal(cold.tally.combo, 15);
+  assert.equal(cold.tally.combo, 14);
+  assert.equal(cold.tally.combo, s.tally.combo);
   assert.deepEqual(cold.tape, [1]);
   assert.deepEqual(cold.checkpoint, saved.run);
   assert.deepEqual(s.checkpoint, afterBonus(saved, 5400).run);

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { planCue } from '../../../../packages/audio/src/index';
 import { stream } from '../../../../packages/core/src/index';
 import { FURY_CUES } from '../../src/audio/cues';
-import { bossBout, bossLaunch } from '../combat/late-cast';
+import { armedLead, bossBout, bossLaunch } from '../combat/late-cast';
 import { ENTRANCE_SOUNDS } from '../../src/audio/entrances';
 import { hasAct } from '../../src/sim/content/bosses';
 import { STEP } from '../../src/sim/tuning';
@@ -11,7 +11,7 @@ import { findPerformer, rehearseOpening } from './rehearsal';
 import { furySoundPage } from '../support/sound-page';
 
 function toss(stop: number) {
-  const { s, host } = bossBout(stop);
+  const { s, host } = stop === 0 ? bossBout(stop) : armedLead(stop);
   const shot = bossLaunch(s, host);
   const ev = { type: 'shot', uid: shot.uid, owner: host.uid } as const;
   const rule = FURY_CUES.on.shot;
@@ -21,7 +21,7 @@ function toss(stop: number) {
   return { host, plan };
 }
 
-void test('the baler sneezes a sheep and the office goose stamps its mail, while a side act keeps its ordinary lob', () => {
+void test('the baler sneezes a sheep and the staged office goose stamps its mail, while a side act keeps its ordinary lob', () => {
   const first = toss(0);
   assert.equal(first.plan()?.sound, 'hay-sneeze');
   assert.equal(toss(3).plan()?.sound, 'stamp');
@@ -29,7 +29,7 @@ void test('the baler sneezes a sheep and the office goose stamps its mail, while
   assert.equal(first.plan()?.sound, 'jump');
 });
 
-void test('six late launch sounds distinguish a roll, sling, glide, ricochet, pop and plunge by ear', () => {
+void test('six staged launch sounds distinguish a roll, sling, glide, ricochet, pop and plunge by ear', () => {
   const shots = [12, 13, 14, 15, 17, 21].map((stop) => toss(stop).plan());
   assert.deepEqual(
     shots.map((shot) => shot?.sound),

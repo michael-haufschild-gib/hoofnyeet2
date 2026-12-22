@@ -9,7 +9,7 @@ import { COUNTER_FLIGHT } from '../../src/view/headliners/counter';
 import { headlinerPath } from '../../src/view/players/program';
 import { CONTACT_TIME } from '../../src/view/pony/strike';
 import { playButtons } from '../combat/entrants';
-import { bossBout, bossLaunch } from '../combat/late-cast';
+import { bossBout, bossLaunch, firstExchange } from '../combat/late-cast';
 import { findPerformer, sparringRing } from '../headliners/rehearsal';
 import { stepOnce } from '../support/fury-bot';
 import { isPaintedSprite, theatre } from '../support/theatre';
@@ -90,7 +90,7 @@ void test('a perfect return crossing half health waits for the cake before the r
 void test('one burst at half knocks the judge’s wig off and reseats it before further hits and the finishing blow', (t) => {
   const { cast, lane } = sparringRing(t, 580);
   const { s, host } = bossBout(3);
-  bossLaunch(s, host);
+  firstExchange(s, host);
   const draw = () => cast.update(s, s.time, STEP, 580);
   draw();
   const actor = findPerformer(lane, host.actor);
@@ -132,7 +132,7 @@ void test('all 37 headliners toss one readable costume piece inside the phone wi
   lane.scale.set(320 / 580);
   for (let stop = 0; stop <= 36; stop++) {
     const { s, host } = booking(stop);
-    bossLaunch(s, host);
+    firstExchange(s, host);
     cast.update(s, s.time, STEP, 290);
     const actor = findPerformer(lane, host.actor);
     const shot = findPerformer(actor, 'loaded');
@@ -168,7 +168,7 @@ void test('a half-spent boss seen late and a lethal first blow both leave the or
   for (const late of [false, true]) {
     const { cast, lane } = sparringRing(t, 290);
     const { s, host } = bossBout(3);
-    bossLaunch(s, host);
+    firstExchange(s, host);
     if (late) host.hp = 1;
     cast.update(s, s.time, STEP, 290);
     const layer = findPerformer(lane, 'wardrobe malfunction');
@@ -187,7 +187,7 @@ void test('a half-spent boss seen late and a lethal first blow both leave the or
 void test('reduced motion lifts the loose wheel ten units without spin lines and restores the live assembly', (t) => {
   const { cast, lane } = sparringRing(t, 290);
   const { s, host } = bossBout(0);
-  bossLaunch(s, host);
+  firstExchange(s, host);
   cast.motion = 'reduced';
   cast.update(s, s.time, STEP, 290);
   const layer = findPerformer(lane, 'wardrobe malfunction');

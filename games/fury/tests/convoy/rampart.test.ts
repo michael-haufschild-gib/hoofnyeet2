@@ -44,7 +44,7 @@ void test('tiered walls start on ordinary pairs and skip duels, solo suns and ac
 
 void test('a perched boss behind a rolling panel deflects machinery but takes a return, a trick and a nuclear blast', () => {
   const { s, host } = bossBout(39);
-  advance(s, 140);
+  advance(s, 320);
   assert.equal(host.path.type, 'hold');
   const hp = host.hp;
   s.meter.sweep.side = host.side;
@@ -165,7 +165,11 @@ function fireRack(offset: number) {
 void test('all three surviving panels use visible owner pitches with the same clocks after Continue', () => {
   const pitches = fireRack(0);
   assert.equal(pitches.length, 3);
-  assert.deepEqual(pitches[0], [716, 'cornEye', -1]);
+  assert.deepEqual(pitches, [
+    [714, 'toeTeeth', 1],
+    [790, 'toeTeeth', 1],
+    [863, 'cornEye', -1],
+  ]);
   assert.deepEqual(fireRack(151557), pitches);
 });
 
@@ -173,7 +177,7 @@ void test('the first surviving panel can be kicked back to the shooter or cause 
   const { s } = bossBout(39);
   s.pony.invuln = s.time + 30;
   advance(s, 845);
-  const round = s.enemies.find((e) => e.actor === 'cornEye' && e.hard);
+  const round = s.enemies.find((e) => e.actor === 'toeTeeth' && e.hard);
   if (!round) assert.fail('missing first panel');
   assert.equal(kickable(s, round, round.side), true);
   s.pony.invuln = 0;

@@ -14,6 +14,7 @@ import { costumePath, stopArt } from '../../src/view/players/program';
 import { before, type TestContext } from 'node:test';
 import { checkpointOf } from '../../src/sim/fresh';
 import {
+  bossAmmo,
   bossAt,
   WAVES,
   standardRoute,
@@ -22,7 +23,9 @@ import {
 import { createFury } from '../../src/sim/sim';
 import { FuryArt } from '../../src/view/art';
 import { Headliner } from '../../src/view/headliners/headliner';
-import { CastMember } from '../../src/view/players/member';
+import { CastingOffice } from '../../src/view/openers/bout/company';
+import type { Enemy, FuryState } from '../../src/sim/types/types';
+import { STEP } from '../../src/sim/tuning';
 import { stepOnce } from '../support/fury-bot';
 import { shaderCanvas } from '../support/shader-canvas';
 import { bookCompany } from '../../src/view/openers/booking';
@@ -34,6 +37,86 @@ export function findPerformer(body: Headliner['view'], name: string) {
   const part = body.getChildByLabel(name, true);
   if (!part) throw new Error('Missing ' + name + ' on ' + body.label);
   return part;
+}
+
+const PITCHERS = new Set<ActorId>([
+  'jaws',
+  'piano',
+  'sun',
+  'blueSun',
+  'sugar',
+  'claw',
+  'postmaster',
+]);
+
+/** Only actual throwers should show a round after disposing of the captive. */
+export function checkOpeningLoad(e: Enemy, body: Headliner['view']) {
+  const armed = PITCHERS.has(e.actor);
+  assert.equal(e.ammo > 0, armed, e.actor);
+  const load = findPerformer(body, 'loaded');
+  assert.equal(load.visible, armed, e.actor);
+  return load;
+}
+
+/** Follow the same mounted joints through the first legal shot or windup. */
+export function openingLead(
+  t: TestContext,
+  art: FuryArt,
+  s: FuryState,
+  e: Enemy,
+  span: number,
+) {
+  const desk = new CastingOffice();
+  const ticket = desk.cast(art, s, e);
+  const player = ticket.player;
+  if (!(player instanceof Headliner)) assert.fail('Missing puppet ' + e.actor);
+  const body = ticket.sprite;
+  t.after(() => {
+    if (!body.destroyed) player.dispose();
+    ticket.shadow.destroy();
+    desk.shade.destroy();
+  });
+  const place = (time: number) => ticket.place(s, e, time, span);
+  const due = e.next;
+  const release = () => {
+    while ((s.step + 1) * STEP < due) stepOnce(s);
+    place(s.time);
+    assert.equal(e.next, due);
+    assert.equal(e.count, 0);
+    const load = checkOpeningLoad(e, body);
+    const events = stepOnce(s);
+    const shots = events.filter(
+      (ev) => ev.type === 'shot' && ev.owner === e.uid,
+    );
+    assert.equal(e.count, 1, e.actor);
+    if (e.bout) {
+      assert.equal(shots.length, 0, e.actor);
+      assert.deepEqual(
+        events.filter((ev) => ev.type === 'windup' && ev.uid === e.uid),
+        [{ type: 'windup', uid: e.uid, at: e.at }],
+      );
+      assert.equal(e.path.type, 'lunge', e.actor);
+      place(s.time);
+      const start = body.toGlobal(player.contact);
+      const at = e.at;
+      while ((s.step + 1) * STEP < at && s.phase === 'boss') stepOnce(s);
+      place(s.time);
+      const tip = body.toGlobal(player.contact);
+      assert.ok((start.x - tip.x) * e.side > 50, e.actor);
+      assert.ok(Math.abs(tip.x * e.side - e.d) < 0.01, e.actor);
+      assert.ok(tip.y < -30 && tip.y > -110, e.actor);
+    } else {
+      assert.deepEqual([load.x, load.y], [player.muzzle.x, player.muzzle.y]);
+      const round = s.enemies.find((a) => a.owner === e.uid);
+      assert.equal(round?.actor, bossAmmo(e.actor));
+      assert.deepEqual(shots, [
+        { type: 'shot', owner: e.uid, uid: round?.uid },
+      ]);
+      player.fire(s.time);
+    }
+    assert.equal(load.visible, false, e.actor);
+  };
+  return { player, body, place, release };
 }
 
 function booking(
@@ -55,18 +138,10 @@ function booking(
   const e = s.enemies.find((a) => a.kind === 'boss' && a.actor === actor);
   if (!e || e.path.type !== 'arc')
     throw new Error('Missing entrance for ' + actor);
-  const ticket = new CastMember(art, s, e, false);
-  const player = ticket.player;
-  if (!(player instanceof Headliner))
-    throw new Error('Missing puppet ' + actor);
-  const body = ticket.sprite,
-    arc = e.path;
-  const play = (p: number) => ticket.place(s, e, arc.at + arc.span * p, span);
-  t.after(() => {
-    if (!body.destroyed) player.dispose();
-    ticket.shadow.destroy({ context: true });
-  });
-  return { s, e, player, body, play, arc };
+  const lead = openingLead(t, art, s, e, span);
+  const arc = e.path;
+  const play = (p: number) => lead.place(arc.at + arc.span * p);
+  return { s, e, ...lead, play, arc };
 }
 
 /** Place each real actor on its own release arc with the same art and canvas. */

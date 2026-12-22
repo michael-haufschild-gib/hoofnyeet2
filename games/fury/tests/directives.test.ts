@@ -4,7 +4,7 @@ import test from 'node:test';
 import { entryTime, latestEntry } from '../src/sim/chart/compose';
 import { applyFury, type FuryAction } from '../src/sim/def';
 import type { FuryOptions } from '../src/sim/fresh';
-import { WAVES } from '../src/sim/content/realms';
+import { bossAt, WAVES } from '../src/sim/content/realms';
 import { createFury, stepFury } from '../src/sim/sim';
 import { RULES, SPAWN, STEP } from '../src/sim/tuning';
 import type {
@@ -13,6 +13,7 @@ import type {
   FuryState,
   Note,
 } from '../src/sim/types/types';
+import { bossBout, firstExchange } from './combat/late-cast';
 import { perfectBot } from './support/fury-bot';
 
 /** The level starts the resumed goldens begin at: late laps, every mutator. */
@@ -55,13 +56,64 @@ function play(
   return s;
 }
 
+function runway(e: Enemy, boss: Enemy) {
+  if (e.job === 'union' && boss.bout?.kind === 'hatch') {
+    const rear = e.path.type === 'arc' && e.path.span === 0.56 - 0.18;
+    return {
+      x: 205,
+      y: 75,
+      apex: 112,
+      wait: rear ? 0.18 : 0,
+      span: rear ? 0.56 - 0.18 : 0.34,
+      lane: 1,
+    };
+  }
+  if (e.job === 'support' && boss.bout?.kind === 'tower') {
+    if (e.path.type === 'arc' && e.path.from === 304 * boss.side)
+      return { x: 304, y: 48, apex: 180, wait: 0, span: 0.56, lane: -1 };
+    return { x: 196, y: 48, apex: 102, wait: 0, span: 0.34, lane: 1 };
+  }
+  return null;
+}
+
+// Unlike a shot, this is a real employee. Require both the authored origin
+// and the exact same position from the normal placement on its birth tick.
+function crewOrigin(s: FuryState, e: Enemy) {
+  const boss = s.enemies.find((owner) => owner.uid === e.owner);
+  if (!boss || boss.kind !== 'boss' || boss.d !== 250 || boss.hp <= 0)
+    return 'staff without a living boss at the perch';
+  if (boss.actor !== bossAt(s.route, s.stop).actor)
+    return 'staff sent out by the wrong boss';
+  if (e.kind !== 'grunt' && e.kind !== 'runner') return 'invalid staff';
+  const path = e.path;
+  if (path.type !== 'arc' || e.born !== s.time) return 'unannounced release';
+  const arc = runway(e, boss);
+  if (!arc) return 'wrong job for this boss';
+  if (path.from !== arc.x * boss.side || path.fromY !== arc.y)
+    return 'missed the physical door or support';
+  if (
+    path.at !== s.time + arc.wait ||
+    path.span !== arc.span ||
+    path.apex !== arc.apex
+  )
+    return 'wrong launch time or flight';
+  if (path.to * boss.side * arc.lane <= 0) return 'wrong landing lane';
+  return e.x === path.from &&
+    e.side === boss.side &&
+    e.y === arc.y &&
+    e.d === arc.x
+    ? null
+    : 'wrong launch position';
+}
+
 /**
  * Why an attacker that has just spawned would be unfair to meet, or null.
  * It must walk in from SPAWN, the edge of the world beyond every screen
- * Fury supports (at most one step's travel inside it), or be a shot lobbed by
- * an attacker already standing on the field.
+ * Fury supports (at most one step's travel inside it), or be launched by a
+ * visible attacker from the muzzle, hatch or shoulder.
  */
 function unfairEntry(s: FuryState, e: Enemy) {
+  if (e.job) return crewOrigin(s, e);
   if (e.kind === 'shot') {
     const owner = s.enemies.find((other) => other.uid === e.owner);
     return owner && owner.d < SPAWN ? null : 'a shot nobody on the field threw';
@@ -70,11 +122,17 @@ function unfairEntry(s: FuryState, e: Enemy) {
   return `a ${e.kind} on a ${e.path.type} path first seen ${e.d.toFixed(0)} out`;
 }
 
-void test('every attacker the perfect bot meets in 12 levels of seeds 11, 2024 and 90210 and from each resumed golden checkpoint walks in from beyond every screen or is lobbed by an attacker on the field', () => {
+void test('every entrant across six first tours and all resumed golden checkpoints walks on from outside the stage or launches from a real owner', () => {
   const unfair = new Map<string, number>();
   const kinds = new Set<string>();
   let lobs = 0;
-  for (const { options, levels } of RUNS)
+  let jobs = 0;
+  // More melee openers mean fewer shots. Keep the full flight sample as well as the crews.
+  const more = [820, 1007, 71933].map((seed) => ({
+    options: { seed },
+    levels: 12,
+  }));
+  for (const { options, levels } of [...RUNS, ...more])
     play(options, levels, (s) => {
       for (const ev of s.events) {
         const e =
@@ -82,6 +140,7 @@ void test('every attacker the perfect bot meets in 12 levels of seeds 11, 2024 a
         if (!e) continue;
         kinds.add(e.kind);
         if (e.kind === 'shot') lobs += 1;
+        if (e.job) jobs++;
         const why = unfairEntry(s, e);
         if (why) unfair.set(why, (unfair.get(why) ?? 0) + 1);
       }
@@ -105,6 +164,64 @@ void test('every attacker the perfect bot meets in 12 levels of seeds 11, 2024 a
     'vip',
   ]);
   assert.ok(lobs > 100, 'only ' + lobs + ' shots were lobbed');
+  assert.ok(jobs > 40, 'only ' + jobs + ' paid extras entered');
+});
+
+void test('only a paid runner or grunt leaving its living boss at the exact hatch or shoulder passes the entrance check', () => {
+  for (const stop of [3, 4]) {
+    const { s, host } = bossBout(stop);
+    firstExchange(s, host);
+    const crew = s.enemies.filter((e) => e.job);
+    assert.equal(crew.length, 2);
+    for (const worker of crew) {
+      const arc = worker.path;
+      if (arc.type !== 'arc' || !arc.fromY) assert.fail('Missing outgoing hop');
+      assert.equal(unfairEntry(s, worker), null);
+      const options: [Partial<Enemy>, string][] = [
+        [{ owner: host.uid + 5 }, 'staff without a living boss at the perch'],
+        [{ kind: 'tank' }, 'invalid staff'],
+        [
+          { job: worker.job === 'union' ? 'support' : 'union' },
+          'wrong job for this boss',
+        ],
+        [{ path: { type: 'march' } }, 'unannounced release'],
+        [
+          { path: { ...arc, at: arc.at - 0.01 } },
+          'wrong launch time or flight',
+        ],
+        [
+          { path: { ...arc, apex: arc.apex + 1 } },
+          'wrong launch time or flight',
+        ],
+        [
+          { path: { ...arc, span: arc.span - 0.01 } },
+          'wrong launch time or flight',
+        ],
+        [{ path: { ...arc, to: -arc.to } }, 'wrong landing lane'],
+        [{ side: host.side === 1 ? -1 : 1 }, 'wrong launch position'],
+        [
+          { path: { ...arc, from: arc.from - 1 } },
+          'missed the physical door or support',
+        ],
+        [
+          { path: { ...arc, fromY: arc.fromY + 1 } },
+          'missed the physical door or support',
+        ],
+        [{ x: worker.x + 1 }, 'wrong launch position'],
+        [{ y: worker.y - 1 }, 'wrong launch position'],
+        [{ d: worker.d - 1 }, 'wrong launch position'],
+        [{ born: worker.born - STEP }, 'unannounced release'],
+      ];
+      for (const [bad, reason] of options)
+        assert.equal(unfairEntry(s, { ...worker, ...bad }), reason);
+    }
+    host.hp = 0;
+    for (const worker of crew)
+      assert.equal(
+        unfairEntry(s, worker),
+        'staff without a living boss at the perch',
+      );
+  }
 });
 
 /** How a freshly charted attacker breaks the schedule's promise, or null. */

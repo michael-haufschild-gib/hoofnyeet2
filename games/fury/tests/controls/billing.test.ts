@@ -13,13 +13,18 @@ import type { Card } from '../../src/view/controls/headline';
 import { billWave } from '../../src/view/controls/billing';
 import type { Show } from '../../src/view/show';
 import { marchingSheep, playButtons } from '../combat/entrants';
-import { bossBout, bossLaunch } from '../combat/late-cast';
+import {
+  armedLead,
+  bossBout,
+  bossLaunch,
+  firstExchange,
+} from '../combat/late-cast';
 import { stepOnce } from '../support/fury-bot';
 import { letteringCanvas, posterLines } from '../support/lettering';
 import { standsLayout } from './stand-fixture';
 
-function opening(t: TestContext, stop: number) {
-  const { s, host } = bossBout(stop);
+function opening(t: TestContext, stop: number, battle = bossBout) {
+  const { s, host } = battle(stop);
   const art = new FuryArt();
   const banner = new Banner();
   t.after(() => {
@@ -89,9 +94,9 @@ void test('the pie instruction clears on a plain interception even though the Ja
   assert.deepEqual(text(), []);
 });
 
-void test('the second toast keeps the challenge live after the first toast is gone', (t) => {
+void test('the staged second toast keeps the challenge live after the first toast is gone', (t) => {
   letteringCanvas(t);
-  const { s, host, banner, block } = opening(t, 17);
+  const { s, host, banner, block } = opening(t, 17, armedLead);
   const shot = bossLaunch(s, host);
   block(shot);
   assert.equal(s.enemies.find((e) => e.owner === host.uid)?.actor, 'burntSoul');
@@ -159,7 +164,7 @@ void test('a juggled pig leaves the challenge and its return cue together outsid
       outsideBank(layout, bounds, away);
       assert.ok(bounds.minY > layout.board.numbersY + 10 * layout.ui);
     }
-    bossLaunch(s, host);
+    firstExchange(s, host);
     for (const layout of layouts) {
       banner.update(s, layout, 0.6);
       const lines = posterLines(banner.view.children);
@@ -199,14 +204,15 @@ void test('a tall phone keeps a full title above the bank even when the last cat
   }
 });
 
-void test('Turkey calls the broccoli on its plate while Piano keeps its heckler’s tomato', (t) => {
+void test('Turkey calls the wheel and its staged broccoli while Piano keeps its heckler’s tomato', (t) => {
   letteringCanvas(t);
-  assert.equal(opening(t, 7).card.sub, 'RETURN THE BROCCOLI');
+  assert.equal(opening(t, 7).card.sub, '3 KICKS TO REVERSE');
+  assert.equal(opening(t, 7, armedLead).card.sub, 'RETURN THE BROCCOLI');
   assert.equal(opening(t, 2).card.sub, 'RETURN THE TOMATO');
 });
 
 void test('both bosses take a tin hat once, bounce the next blast and lose their last point on an actual return each', () => {
-  const { s, host } = bossBout(24);
+  const { s, host } = bossBout(27);
   const guest = s.enemies[1];
   if (!guest) assert.fail('missing partner');
   const second = bossLaunch(s, guest);
@@ -243,7 +249,7 @@ void test('two shells on one beat or a few ticks apart ring just once, leaving t
     cues.length = 0;
     const guest = s.enemies[1];
     if (!guest) assert.fail('missing partner');
-    bossLaunch(s, guest);
+    firstExchange(s, guest);
     for (const e of [host, guest]) {
       wound(s, e, e.hp, 'blast', 'good');
       wound(s, e, 1, 'blast', 'good');

@@ -78,5 +78,5 @@ test('a failed trip banks the paid choice once through held Enter, hidden Retry 
 test('reading the tray and buying a keyboard reroll keep every earned Rampage tick until travel', async ({
   page,
 }) => {
-  expect(await shopWithRampage(page, 'keyboard')).toBe(451 - 216);
+  expect(await shopWithRampage(page, 'keyboard')).toBe(474 - 216);
 });

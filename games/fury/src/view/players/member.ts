@@ -10,8 +10,8 @@ import {
   sampleEnemy,
 } from '../../sim/combat/paths';
 import { hasAct } from '../../sim/content/bosses';
-import { bossAmmo, realmAt } from '../../sim/content/realms';
-import { isSprung, partnerOf, venueAt } from '../../sim/content/venues';
+import { bossAmmo } from '../../sim/content/realms';
+import { isSprung, venueAt } from '../../sim/content/venues';
 import {
   actorDef,
   isBank,
@@ -24,7 +24,8 @@ import type { FuryArt } from '../art';
 import { shootsHoops } from '../halftime/hogball';
 import { Headliner } from '../headliners/headliner';
 import { sealHeart } from '../headliners/collector';
-import { fitHeadliner, perchPull, seatHeadliner } from '../headliners/dais';
+import { fitHeadliner, leaveHatch, seatHeadliner } from '../headliners/dais';
+import { perchPull } from '../openers/perch';
 import { SunDisc } from '../fx/sun';
 import { alleyRise, alleyScale } from './alley';
 import {
@@ -34,19 +35,13 @@ import {
   gaitPose,
   tintFor,
 } from './motion';
-import { carryLob, Pitch, type Release } from './pitch';
+import { carryLob, pitchLoad, Pitch, type Release } from './pitch';
 import { Player } from './player';
 import { performer } from './roles';
 import { approachDepth, approachFloor, approachLane } from './runway';
 import { type FaceCover, dressPatient } from '../ward/fittings';
 
 type Picture = Sprite | SunDisc['view'];
-
-function loadFor(s: FuryState, e: Enemy) {
-  if (e.kind === 'thrower') return realmAt(s.route, s.stop).shot;
-  if (e.kind === 'bearer' || e.kind === 'spring') return partnerOf(e.actor);
-  return null;
-}
 
 function bossRound(actor: ActorId, art: FuryArt, smog: boolean) {
   if (smog) return new Player('smog', art);
@@ -57,9 +52,8 @@ function bossRound(actor: ActorId, art: FuryArt, smog: boolean) {
 
 function roleFor(s: FuryState, actor: ActorId, undead: boolean) {
   if (undead) return 'guest';
-  return climateRole(venueAt(s.route, s.stop).level, actor)
-    ? 'climate'
-    : 'principal';
+  const { level } = venueAt(s.route, s.stop);
+  return climateRole(level, actor) ? 'climate' : 'principal';
 }
 
 function picture(e: Enemy, art: FuryArt, s: FuryState, undead: boolean) {
@@ -144,7 +138,7 @@ export class CastMember {
     this.sprite.label = e.actor;
     this.sprite.zIndex = e.kind === 'boss' ? 3 : this.lane;
     this.cover = dressPatient(s, this.actor, art, this.sprite);
-    const load = loadFor(s, e);
+    const load = pitchLoad(s, e);
     this.pitch =
       load && player instanceof Player
         ? new Pitch(player, art, load, !!this.cover)
@@ -236,12 +230,12 @@ export class CastMember {
     else if (image.texture.width <= 1) image.texture = this.art.actor(e.actor);
     const gait =
       e.kind === 'shot' ? { lift: 0, tilt: 0 } : gaitPose(def, e, at, time);
-    const grow = e.kind === 'shot' ? 1 : Math.min(1, (time - e.born) / 0.18);
+    const grow =
+      e.kind === 'shot' || e.job ? 1 : Math.min(1, (time - e.born) / 0.18);
     const tall = this.standingHeight * fitHeadliner(e, at, span);
     this.h = tall * grow;
     const scale = (tall / Math.max(1, image.texture.height)) * grow;
-    const faceTo: Side = at.side === 1 ? -1 : 1;
-    const flip = def.face !== 0 && def.face !== faceTo ? -1 : 1;
+    const flip = def.face === at.side ? -1 : 1;
     sprite.scale.set(scale * flip, scale);
     const depth = approachDepth(e, span, at.d);
     const floor = approachFloor(e, this.lane, depth, at.d, span);
@@ -379,9 +373,10 @@ export class CastMember {
     if (player instanceof Player)
       this.perform(e, time, player, span, s.grid.beat);
     else if (player instanceof Headliner) {
-      player.update(s, e, time);
+      player.update(s, e, time, span);
       this.headline(e, player, span, room);
     } else this.pose(s, e, time, player, span);
+    leaveHatch(e, time, span, this);
     sprite.position.set(this.x, this.y);
     this.foreground(e, first);
     sprite.alpha = cloakAlpha(e, this.at.d);

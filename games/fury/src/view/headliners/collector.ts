@@ -78,6 +78,24 @@ export function sealHeart(
     : round;
 }
 
+// One turn of the linked crank and canopy, even if the underlying fight
+// switches from a spared load into its next windup underneath the belt.
+function axis(link: Container) {
+  return link.rotation + link.skew.y + (link.scale.x < 0 ? Math.PI : 0);
+}
+
+const LET_GO = 0.59;
+
+function shortest(turn: number) {
+  return Math.atan2(Math.sin(turn), Math.cos(turn));
+}
+
+function ratchet(link: Container, angle: number, grip: number) {
+  const offset = shortest(angle - axis(link));
+  link.rotation += offset * grip;
+  return offset;
+}
+
 /** Brenda collects when the hoof returns the signed heart. The feed and the contact sockets keep their live poses. */
 export class DebtCollector {
   private readonly blinds;
@@ -89,6 +107,9 @@ export class DebtCollector {
   private readonly origin = { x: 0, y: 0 };
   private readonly pin = { x: 0, y: 0 };
   private wax?: Container;
+  private wrist = 0;
+  private offset = 0;
+  private canopy = 0;
   private at = 0;
   private now = 0;
 
@@ -113,6 +134,8 @@ export class DebtCollector {
     if (!wax || this.wax) return;
     this.at = time;
     this.wax = wax;
+    this.wrist = axis(this.crank);
+    this.canopy = axis(this.blinds);
     this.grin.toLocal(this.origin, wax, this.mouth);
     this.pose(this.now);
   }
@@ -159,19 +182,43 @@ export class DebtCollector {
     belt.setSize(Math.hypot(dx, dy) * stretch, 20 * stretch);
   }
 
+  // Catch the moving axle at the release instant, even between two draws.
+  // Once the charge is driving it forward, let the ratchet unwind that way.
+  // Choosing the nearest turn every frame flips the handle at half a turn.
+  private unwind(previous: number, t: number, grip: number) {
+    const { crank } = this;
+    if (t <= LET_GO) {
+      this.offset = ratchet(crank, this.wrist, grip);
+      return;
+    }
+    if (previous <= LET_GO) {
+      const travel = shortest(this.wrist - axis(crank) - this.offset);
+      const latch = (LET_GO - previous) / (t - previous);
+      this.offset = shortest(this.offset + travel * latch);
+      const side = Math.sign(crank.scale.x);
+      if (travel * side < 0 && this.offset * side < 0)
+        this.offset += side * 2 * Math.PI;
+    }
+    crank.rotation += this.offset * grip;
+  }
+
   /** The turning mechanism lets go before the next pitch. A settled seal rides the blindfold. @hot */
   pose(time: number) {
+    const previous = this.now - this.at;
     this.now = time;
     const wax = this.wax;
     if (!wax || wax.destroyed || time < this.at) return;
     if (wax.parent !== this.blinds) this.blinds.addChild(wax);
     const t = time - this.at;
+    const grip = smoothstep(t / 0.072) * (1 - smoothstep((t - LET_GO) / 0.17));
+    this.unwind(previous, t, grip);
+    ratchet(this.blinds, this.canopy, grip);
     const slip = smoothstep((t - 0.415) / 0.122);
     const drop = Math.max(0, this.grin.y - 73 - this.blinds.y);
     this.blinds.y += drop * smoothstep(t / 0.078) * (1 - slip);
     this.stick(wax, t, slip);
     this.wind(wax, t);
-    if (t >= 0.537) this.wax = undefined;
+    if (t >= 0.76) this.wax = undefined;
   }
 }
 

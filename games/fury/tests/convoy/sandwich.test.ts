@@ -7,7 +7,7 @@ import { bossAct } from '../../src/sim/content/bosses';
 import { STEP } from '../../src/sim/tuning';
 import type { FuryState } from '../../src/sim/types/types';
 import { marchingSheep, playButtons } from '../combat/entrants';
-import { bossBout } from '../combat/late-cast';
+import { bossBout, expectedRunUp } from '../combat/late-cast';
 import { stepOnce } from '../support/fury-bot';
 
 const FEATURES = [37, 42, 47, 52, 57, 62, 67];
@@ -21,7 +21,7 @@ function opening(level: number, clock = 0) {
 function firstCharge(s: FuryState) {
   for (let tick = 0; tick < 440; tick++) {
     const warnings = stepOnce(s).filter((ev) => ev.type === 'windup');
-    if (!warnings.length) continue;
+    if (!warnings.length || !s.duel) continue;
     assert.equal(warnings.length, 2);
     const [first, last] = s.enemies.filter((e) => e.kind === 'boss');
     if (!first || !last) assert.fail('missing headliners');
@@ -49,7 +49,7 @@ function score(level: number, clock: number) {
       if (ev.type !== 'windup') continue;
       const e = s.enemies.find((n) => n.uid === ev.uid);
       if (!e || e.path.type !== 'lunge') assert.fail('unplanted charge');
-      assert.equal(e.path.span, 0.45);
+      assert.equal(e.path.span, expectedRunUp(e));
       assert.ok(ev.at - s.time - e.path.span >= 0.22 - 1e-7);
       assert.equal(kickable(s, e, e.side), false);
       cues.push([i, ev.uid, Math.round((ev.at - s.time) * 1e6)]);
@@ -78,7 +78,11 @@ void test('an ordinary two-foot kick sends both bosses back from their real cont
       2,
     );
     for (const boss of [first, last]) {
-      assert.equal(boss.path.type, 'hold');
+      if (boss.bout?.kind === 'wheel') {
+        assert.equal(boss.bout.move, 'slow');
+        assert.equal(boss.bout.taps, 1);
+        assert.equal(boss.path.type, 'lunge');
+      } else assert.equal(boss.path.type, 'hold');
       assert.equal(boss.shove?.from, boss.d);
     }
   }
@@ -107,10 +111,19 @@ void test('only a second barrel reloads after the opening shove and the next cha
 void test('two unanswered charges on the same tick cost exactly one heart', () => {
   for (const level of FEATURES) {
     const s = opening(level);
-    onTheBeat(s);
+    const { first, last } = onTheBeat(s);
     const hearts = s.pony.hearts;
+    assert.equal(first.v, last.v);
+    const slow = first.v * 0.3 < 85;
+    const due = Math.ceil(
+      (first.at + 24 / Math.min(90, first.v * 0.3) - s.time) / STEP - 1e-7,
+    );
     s.pony.invuln = 0;
     for (let i = 0; i < 36; i++) stepOnce(s);
+    if (slow) {
+      assert.equal(s.pony.hearts, hearts);
+      for (let i = 36; i < due; i++) stepOnce(s);
+    }
     assert.equal(s.pony.hearts, hearts - 1);
   }
 });
@@ -186,21 +199,26 @@ void test('a pig between knocks cashes out once and the original clear ends afte
   }
 });
 
-void test('a lethal opening super preserves its backfire and the surviving boss plays its own routine', () => {
+void test('a lethal opening super bursts only a loaded barrel and the surviving boss plays its own routine', () => {
   for (const level of FEATURES) {
     const { s } = bossBout(level - 1, 11, 0, ['auditor']);
     s.pony.invuln = s.time + 15;
     const first = s.enemies[0];
-    if (!first) assert.fail('missing first barrel');
+    if (!first) assert.fail('missing first boss');
+    const armed = first.ammo > 0;
     s.meter.armed = true;
     s.meter.meter = 1;
     s.meter.weapon = 'nuke';
     const events = playButtons(s, first.side === 1 ? 'R' : 'L');
     for (let i = 0; i < 320; i++) events.push(...stepOnce(s));
     const kills = events.filter(
-      (e) => e.type === 'kill' && e.backfire && e.uid === first.uid,
+      (e) => e.type === 'kill' && e.uid === first.uid,
     );
     assert.equal(kills.length, 1);
+    assert.equal(
+      kills.some((ev) => ev.type === 'kill' && ev.backfire !== undefined),
+      armed,
+    );
     assert.equal(s.duel, undefined);
     assert.equal(s.enemies.filter((e) => e.kind === 'boss').length, 1);
   }
@@ -231,7 +249,7 @@ function duetBarrages(level: number, clock: number) {
   for (let tick = 0; tick < 2700 && charges < 7; tick++) {
     const events = stepOnce(s);
     const warnings = events.filter((e) => e.type === 'windup');
-    if (warnings.length) {
+    if (warnings.length && s.duel) {
       assert.deepEqual(
         warnings.map((e) => e.uid),
         bill,
@@ -263,37 +281,42 @@ void test('every third joint charge earns a two-way volley that trades the lead 
 });
 
 void test('the surviving duellist returns to its own attacks without invading the pressed partner’s lane', () => {
-  for (const slot of [0, 1]) {
-    const s = opening(102);
-    const { first, last } = firstCharge(s);
-    const trapped = slot === 0 ? last : first;
-    const solo = slot === 0 ? first : last;
-    const lane = solo.side;
-    assert.equal(wound(s, trapped, trapped.hp, 'kick', 'perfect'), true);
-    let shots = 0;
-    let warnings = 0;
-    for (let tick = 0; tick < 1360; tick++) {
-      for (const ev of stepOnce(s)) {
-        if (ev.type === 'shot') {
-          assert.equal(ev.owner, solo.uid);
-          shots++;
+  for (const level of [52, 102])
+    for (const slot of [0, 1]) {
+      const s = opening(level);
+      const { first, last } = firstCharge(s);
+      const trapped = slot === 0 ? last : first;
+      const solo = slot === 0 ? first : last;
+      const lane = solo.side;
+      assert.equal(wound(s, trapped, trapped.hp, 'kick', 'perfect'), true);
+      let shots = 0;
+      let warnings = 0;
+      for (let tick = 0; tick < 1360; tick++) {
+        for (const ev of stepOnce(s)) {
+          if (ev.type === 'shot') {
+            assert.equal(ev.owner, solo.uid);
+            shots++;
+          }
+          if (ev.type === 'windup') {
+            assert.equal(ev.uid, solo.uid);
+            warnings++;
+          }
         }
-        if (ev.type === 'windup') {
-          assert.equal(ev.uid, solo.uid);
-          warnings++;
-        }
+        assert.equal(solo.side, lane);
+        assert.equal(s.chart.length, 0);
       }
-      assert.equal(solo.side, lane);
-      assert.equal(s.chart.length, 0);
+      if (level === 52) assert.ok(shots >= 2, solo.actor + ' stopped firing');
+      else {
+        assert.equal(shots, 0, 'a stranded physical fighter grew a cannon');
+        assert.ok(warnings >= 4, solo.actor + ' abandoned the rail');
+      }
+      assert.ok(warnings >= 2, solo.actor + ' stopped charging');
+      assert.equal(wound(s, solo, solo.hp, 'return', 'perfect'), true);
+      const kill = stepOnce(s).find(
+        (ev) => ev.type === 'kill' && ev.uid === solo.uid,
+      );
+      if (kill?.type !== 'kill') assert.fail('missing release');
+      assert.equal(kill.duel?.stage, 'clash');
+      assert.equal(s.phase, 'clear');
     }
-    assert.ok(shots >= 2, solo.actor + ' stopped reloading');
-    assert.ok(warnings >= 2, solo.actor + ' stopped charging');
-    assert.equal(wound(s, solo, solo.hp, 'return', 'perfect'), true);
-    const kill = stepOnce(s).find(
-      (ev) => ev.type === 'kill' && ev.uid === solo.uid,
-    );
-    if (kill?.type !== 'kill') assert.fail('missing release');
-    assert.equal(kill.duel?.stage, 'clash');
-    assert.equal(s.phase, 'clear');
-  }
 });

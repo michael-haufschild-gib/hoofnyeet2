@@ -1,3 +1,11 @@
+import {
+  closeOpening,
+  counterPitch,
+  reachSpan,
+  setAttack,
+  tradesRails,
+} from './boss/replies';
+import { hireEscort } from './boss/staff';
 import { CIRCUIT, circuitLength } from '../content/worlds';
 import { loadPanel, firePanel } from '../chart/rampart';
 import { openingHelmet } from './carry';
@@ -152,6 +160,8 @@ function makeWay(s: FuryState, boss: Enemy, at: number) {
 
 function blocksAttack(e: Enemy, boss: Enemy, at: number) {
   if (e === boss || e.parade) return false;
+  if (e.job && e.path.type === 'arc')
+    return e.path.to * boss.side > 0 && Math.abs(e.at - at) < BOOKING_GAP;
   if (near(e, boss.side, at)) return true;
   // The next barrel or charge cannot pass a shot still flying down its lane.
   return (
@@ -178,14 +188,19 @@ function quietBeat(s: FuryState, boss: Enemy, after: number) {
   return at;
 }
 
+function interrupted(s: FuryState, e: Enemy) {
+  const hit = e.intercepted;
+  if (!hit) return false;
+  if (wound(s, e, hit.damage, hit.cause, hit.grade, hit.chain)) return true;
+  delete e.intercepted;
+  return false;
+}
+
 /** Each round is booked separately, including the second of a pair. */
 function pitch(s: FuryState, e: Enemy) {
   if (e.count === 0) e.count = 1;
   const hit = e.intercepted;
-  if (hit) {
-    if (wound(s, e, hit.damage, hit.cause, hit.grade, hit.chain)) return;
-    delete e.intercepted;
-  }
+  if (interrupted(s, e)) return;
   const beat = s.grid.beat;
   const at = quietBeat(s, e, s.time + lobSpan(beat));
   if (s.stop >= circuitLength(s.route)) e.at = at;
@@ -205,7 +220,7 @@ function hop(s: FuryState, e: Enemy, hurry: boolean) {
 
 /** Hurrying shortens recovery, never a charge's tell or the charge itself. */
 function lunge(s: FuryState, e: Enemy, rest: number, at?: number) {
-  const span = lungeSpan(s.stop);
+  const span = reachSpan(e, lungeSpan(s.stop));
   e.at = at ?? quietBeat(s, e, s.time + span + WINDUP_LEAD);
   e.v = (PERCH - STRIKE) / span;
   e.path = { type: 'lunge', d: PERCH, span };
@@ -225,10 +240,50 @@ function readyAtPerch(s: FuryState, e: Enemy) {
   return !e.shove || e.d === PERCH;
 }
 
+function sendCrew(s: FuryState, e: Enemy, due: number, pace: number) {
+  const front = hireEscort(s, e, false, due, pace);
+  if (!front) return false;
+  enlist(s, front);
+  const rear = hireEscort(s, e, true, due, pace);
+  if (rear) enlist(s, rear);
+  return true;
+}
+
+function firstAttack(s: FuryState, e: Enemy) {
+  const beat = s.grid.beat;
+  const theft = e.bout?.move === 'steal' && e.actor === 'organCart';
+  const lead = lobSpan(beat) + (theft ? 2 * beat : 0);
+  return quietBeat(s, e, s.time + lead);
+}
+
+function physical(s: FuryState, e: Enemy) {
+  const first = e.count === 0;
+  e.count++;
+  if (first && interrupted(s, e)) return;
+  const opening = first ? firstAttack(s, e) : undefined;
+  const due = opening ?? s.time + 0.9;
+  const approach = PERCH - bossAct(e.actor).muzzle.inset - STRIKE;
+  const pace = approach / (due - s.time);
+  const front = sendCrew(s, e, due, pace);
+  setAttack(s, e);
+  const after = front ? quietBeat(s, e, due + 0.64) : opening;
+  const hurry = s.stop > 0 && e.hp <= e.maxHp / 2;
+  lunge(s, e, hurry ? 0.4 : 0.8, after);
+  // A lunge overruns at 30% and a lob at 60%. Give the opening
+  // contact its old final speed all the way to the pony's heels.
+  if (first && !front) e.v = pace * 2;
+}
+
 function stepBoss(s: FuryState, e: Enemy) {
   if (!readyAtPerch(s, e)) return;
   if (e.ammo > 0) return pitch(s, e);
-  if (!loadPanel(s, e)) nextAct(s, e);
+  if (e.count && loadPanel(s, e)) return;
+  if (otherPerchFree(s, e) && tradesRails(e, s.time)) return hop(s, e, true);
+  if (e.bout) {
+    if (!counterPitch(s, e)) physical(s, e);
+    return;
+  }
+  nextAct(s, e);
 }
 
 function nextAct(s: FuryState, e: Enemy) {
@@ -286,15 +341,27 @@ function backAtRail(s: FuryState, e: Enemy) {
 }
 
 function chargeTogether(s: FuryState, cast: Enemy[]) {
-  let after = s.time + lungeSpan(s.stop) + WINDUP_LEAD;
-  for (const e of cast) after = Math.max(after, e.at + BOOKING_GAP);
+  let after = s.time;
+  let longest = 0;
+  for (const e of cast) {
+    e.count++;
+    setAttack(s, e);
+    longest = Math.max(longest, reachSpan(e, lungeSpan(s.stop)));
+    after = Math.max(after, s.time + longest + WINDUP_LEAD, e.at + BOOKING_GAP);
+  }
   let at = nextBeat(s.grid, after);
   while (cast.some((e) => s.enemies.some((n) => blocksAttack(n, e, at))))
     at += s.grid.beat;
   for (const e of cast) {
-    e.count++;
     lunge(s, e, 0.18, at);
+    // Keep both windups. After the mark the press closes at the slower jaw's speed.
+    e.v = (PERCH - STRIKE) / longest;
   }
+}
+
+function loadDuel(s: FuryState, cast: Enemy[], lead: Enemy) {
+  if (s.duel === 'opening') return cast.some((e) => counterPitch(s, e));
+  return s.duel === 'reload' && reloadDuel(s, cast, lead.count - 1);
 }
 
 // Five stops walk the feature around the twelve-stop bill.
@@ -306,9 +373,9 @@ function stepDuel(s: FuryState, live: Enemy[]) {
   const lead = cast[0];
   if (!lead || cast.length !== 2) return false;
   if (!cast.every((e) => backAtRail(s, e))) return true;
-  // The opening shots account for the first count. Only joint charges
+  // The opening exchange accounts for the first count. Only joint charges
   // advance it while both are in the press.
-  if (s.duel === 'reload' && reloadDuel(s, cast, lead.count - 1)) return true;
+  if (loadDuel(s, cast, lead)) return true;
   if (s.duel === 'opening' || lead.count % CHARGES_PER_VOLLEY === 0)
     s.duel = 'reload';
   chargeTogether(s, cast);
@@ -321,6 +388,9 @@ export function stepScripts(s: FuryState) {
   const pairing = stepDuel(s, live);
   for (const e of live) {
     if (e.kind === 'thrower') stepThrower(s, e);
-    else if (e.kind === 'boss' && (!pairing || e.ammo > 0)) stepBoss(s, e);
+    else if (e.kind === 'boss') {
+      closeOpening(s, e, PERCH);
+      if (!pairing || e.ammo > 0 || e.count === 0) stepBoss(s, e);
+    }
   }
 }

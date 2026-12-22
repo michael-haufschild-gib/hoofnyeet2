@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { bossAmmo } from '../../src/sim/content/realms';
-import { STEP } from '../../src/sim/tuning';
-import { stepOnce } from '../support/fury-bot';
-import { findPerformer, rehearseOpening, packedVictims } from './rehearsal';
+import {
+  checkOpeningLoad,
+  findPerformer,
+  rehearseOpening,
+  packedVictims,
+} from './rehearsal';
 
 const CAST = [
   ['rent', 5, 'key', 'panicEgg', 'gape', 'keyring'],
@@ -20,7 +22,7 @@ const CAST = [
   ['brenda', 7, 'fling', 'sheep', 'face', 'wax seal'],
 ] as const;
 
-void test('midnight acts bring struggling captives in from the edge and hold the first round until the victim is gone', (t) => {
+void test('midnight acts bring struggling captives in from the edge and leave their trophies before the first weapon appears', (t) => {
   const mount = rehearseOpening(t);
   for (const [
     i,
@@ -58,7 +60,7 @@ void test('midnight acts bring struggling captives in from the edge and hold the
       play(0.71);
       assert.equal(guest.visible, false, actor);
       play(0.96);
-      assert.equal(loaded.visible, true, actor);
+      checkOpeningLoad(e, body);
       assert.equal(s.tally.kills, 0);
       player.dispose();
       assert.equal(trophy.destroyed, true);
@@ -72,34 +74,18 @@ void test('midnight acts bring struggling captives in from the edge and hold the
   }
 });
 
-void test('missing all three beats on a wide stage leaves one real loaded round and no stranded captive', (t) => {
+void test('missing all three beats on a wide stage leaves one live attack and no stranded captive', (t) => {
   const mount = rehearseOpening(t);
   for (const [i, [actor, , , role]] of CAST.entries()) {
-    const { s, e, body, play, player } = mount(i + 24, 11, 580);
-    const due = e.next;
+    const { s, e, body, play, player, release } = mount(i + 24, 11, 580);
     play(0.29);
     const guest = findPerformer(body, role);
-    const loaded = findPerformer(body, 'loaded');
     assert.equal(guest.visible, true, actor);
     play(1.001);
     assert.equal(player.entrance, 1);
     assert.equal(guest.parent?.visible, false, actor);
-    assert.equal(loaded.visible, true);
-    while ((s.step + 1) * STEP < due) stepOnce(s);
-    player.update(s, e, s.time);
-    assert.equal(e.next, due);
-    assert.deepEqual([loaded.x, loaded.y], [player.muzzle.x, player.muzzle.y]);
-    const events = stepOnce(s);
-    const fired = events.filter(
-      (ev) => ev.type === 'shot' && ev.owner === e.uid,
-    );
-    assert.equal(fired.length, 1, actor);
-    assert.equal(
-      s.enemies.find((a) => a.owner === e.uid)?.actor,
-      bossAmmo(actor),
-    );
-    player.fire(s.time);
-    assert.equal(loaded.visible, false);
+    checkOpeningLoad(e, body);
+    release();
     player.finish(s.time + 0.1);
     assert.equal(guest.parent?.visible, false, actor);
     assert.equal(s.tally.kills, 0);

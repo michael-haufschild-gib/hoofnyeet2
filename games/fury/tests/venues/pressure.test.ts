@@ -15,7 +15,27 @@ import { perfectBot } from '../support/fury-bot';
 import { shaderCanvas } from '../support/shader-canvas';
 import { theatre } from '../support/theatre';
 
-type Taps = Partial<Record<number, 'L' | 'R'>>;
+type Taps = Partial<Record<number, 'L' | 'R' | 'both'>>;
+
+// Both actual rounds share the first reload after three joint charges.
+// The spare kick at 460 draws Sheepish early. Otherwise Cod stops Sugar
+// on +775 before either projectile can be hit.
+function reload(orb: number, lock: number, rescue?: 'L' | 'R', mirror = false) {
+  const sugar = mirror ? 'L' : 'R';
+  const rent = mirror ? 'R' : 'L';
+  const plan: Taps = {
+    224: sugar,
+    271: rent,
+    414: 'both',
+    460: sugar,
+    521: 'both',
+    629: 'both',
+    [orb]: sugar,
+    [lock]: rent,
+  };
+  if (rescue) plan[915] = rescue;
+  return plan;
+}
 
 async function plant(t: TestContext, stop = 121) {
   shaderCanvas(t);
@@ -40,7 +60,12 @@ async function plant(t: TestContext, stop = 121) {
       while (s.step < start + tick) {
         const i = s.step - start + 1;
         const tap = plan[i];
-        const events = tap ? playButtons(s, tap) : playButtons(s);
+        const events =
+          tap === 'both'
+            ? playButtons(s, 'L', 'R')
+            : tap
+              ? playButtons(s, tap)
+              : playButtons(s);
         paper.read(s, events);
         for (const ev of events) {
           if (ev.type === 'hurt') wounds.push(i * ev.side);
@@ -58,12 +83,27 @@ async function plant(t: TestContext, stop = 121) {
   };
 }
 
+void test('Rent charges bare while Sugar’s first orb comes back, then both valves rearm', async (t) => {
+  const duet = await plant(t);
+  const pair = duet({ 224: 'R', 271: 'L' });
+  pair.at(216);
+  assert.deepEqual(pair.jaws(), [true, false]);
+  pair.at(260);
+  assert.deepEqual(pair.returns, [224]);
+  assert.deepEqual(pair.jaws(), [true, false]);
+  pair.at(288);
+  assert.deepEqual(pair.jaws(), [false, false]);
+  pair.at(330);
+  assert.deepEqual(pair.jaws(), [true, true]);
+  assert.deepEqual(pair.wounds, []);
+});
+
 void test('breaking the lock leaves Rent driving the left piston while a real return vents it', async (t) => {
   const duet = await plant(t);
   for (const stride of [4, 8]) {
-    const live = duet({ 224: 'R', 244: 'L' }, stride);
-    const safe = duet({ 224: 'R', 260: 'L' }, stride);
-    for (const pair of [live, safe]) pair.at(296);
+    const live = duet(reload(827, 847), stride);
+    const safe = duet(reload(827, 862), stride);
+    for (const pair of [live, safe]) pair.at(903);
     const reach = (pair: typeof live) =>
       pair.works.left.mouth.getGlobalPosition().x;
     assert.ok(
@@ -72,39 +112,39 @@ void test('breaking the lock leaves Rent driving the left piston while a real re
     );
     assert.deepEqual(live.jaws(), [true, false]);
     assert.deepEqual(safe.jaws(), [false, false]);
-    assert.deepEqual(live.returns, [224]);
-    assert.deepEqual(safe.returns, [224, -260]);
-    // The clean tape books its next real pair at +316.
-    safe.at(320);
+    assert.deepEqual(live.returns, [224, 827]);
+    assert.deepEqual(safe.returns, [224, 827, -862]);
+    // The clean tape books its next real pair at +923.
+    safe.at(927);
     assert.deepEqual(safe.jaws(), [true, true]);
-    for (const pair of [live, safe]) pair.at(345);
-    assert.deepEqual(live.wounds, [-342]);
+    for (const pair of [live, safe]) pair.at(952);
+    assert.deepEqual(live.wounds, [-949]);
     assert.deepEqual(safe.wounds, []);
   }
 });
 
 void test('either side can rescue the live lane after the other return without venting both stacks', async (t) => {
   const duet = await plant(t);
-  const left = duet({ 224: 'R', 244: 'L', 308: 'L' });
-  const right = duet({ 208: 'R', 260: 'L', 308: 'R' });
-  const missed = duet({ 208: 'R', 260: 'L' });
+  const left = duet(reload(827, 847, 'L'));
+  const right = duet(reload(810, 862, 'R'));
+  const missed = duet(reload(810, 862));
   for (const pair of [left, right, missed]) {
-    pair.at(216);
+    pair.at(823);
     assert.deepEqual(pair.jaws(), [true, true]);
-    pair.at(304);
+    pair.at(911);
     assert.deepEqual(pair.jaws(), [pair === left, pair !== left]);
-    pair.at(320);
+    pair.at(927);
     assert.deepEqual(pair.jaws(), [false, pair === missed]);
-    pair.at(345);
+    pair.at(952);
   }
   assert.deepEqual(left.wounds, []);
   assert.deepEqual(right.wounds, []);
-  assert.deepEqual(missed.wounds, [342]);
+  assert.deepEqual(missed.wounds, [949]);
 });
 
 void test('a reversed duet raises Rent’s grate without crushing its metal and keeps the bite above the lane through rotation', async (t) => {
   const duet = await plant(t);
-  const pair = duet({ 224: 'L', 244: 'R' }, 4, 2);
+  const pair = duet(reload(827, 847, undefined, true), 4, 2);
   const { right } = pair.works;
   const lid = findPerformer(right.view, 'grate');
   const top = findPerformer(right.view, 'upper dentures');
@@ -113,20 +153,20 @@ void test('a reversed duet raises Rent’s grate without crushing its metal and 
     const mat = lid.getGlobalTransform();
     return Math.hypot(mat.c, mat.d);
   };
-  pair.at(192);
+  pair.at(799);
   const cold = thickness();
-  pair.at(208);
+  pair.at(815);
   assert.ok(Math.abs(thickness() - cold) < 0.0001);
-  pair.at(216);
+  pair.at(823);
   const tablet = pair.fit(768, 1024);
   pair.paint();
   assert.ok(lid.getBounds().minY > tablet.board.bottom);
-  pair.at(240);
+  pair.at(847);
   assert.deepEqual(pair.jaws(), [false, true]);
   const open = top.y;
-  pair.at(284);
+  pair.at(891);
   assert.ok(top.y > open + 8);
-  pair.at(304);
+  pair.at(911);
   assert.ok(top.y < open);
   for (const [w, h] of [
     [320, 480],
@@ -148,8 +188,8 @@ void test('a reversed duet raises Rent’s grate without crushing its metal and 
     assert.ok(tongue.getBounds().minX > cx && roof.maxX < w);
     assert.ok(tongue.getBounds().maxY < lane);
   }
-  pair.at(345);
-  assert.deepEqual(pair.wounds, [342]);
+  pair.at(952);
+  assert.deepEqual(pair.wounds, [949]);
 });
 
 void test('level 26 keeps its paired steam recoil without giving the visiting collector dentures', async (t) => {
@@ -171,9 +211,9 @@ void test('level 26 keeps its paired steam recoil without giving the visiting co
 
 void test('both charged flues reach past the corner heckles and leave a gap over Buttercup', async (t) => {
   const duet = await plant(t);
-  const live = duet({ 208: 'R', 244: 'L' });
+  const live = duet(reload(810, 847));
   const { left, right } = live.works;
-  for (const beat of [296, 320, 340]) {
+  for (const beat of [903, 927, 947]) {
     live.at(beat);
     assert.deepEqual(live.jaws(), [true, true]);
     for (const [w, h] of [
@@ -217,8 +257,8 @@ void test('both real knockout orders keep the surviving valve live but only Clim
     let witnessed = false;
     for (let n = 1; n < 7200 && s.phase === 'boss'; n++) {
       const taps: FuryAction[] = [];
-      if (!climateFirst) perfectBot(s, (button) => taps.push(button));
-      else if (n % 15 === 1) taps.push(n % 30 === 1 ? 'R' : 'L');
+      if (climateFirst) perfectBot(s, (button) => taps.push(button));
+      else if (n % 10 === 1) taps.push(n % 20 === 1 ? 'L' : 'R');
       const events = playButtons(s, ...taps);
       for (const ev of events) {
         if (ev.type !== 'kill' || ev.kind !== 'boss') continue;
@@ -256,28 +296,28 @@ void test('both real knockout orders keep the surviving valve live but only Clim
 
 void test('an eruption under a surviving rush throws the lid from its open jaw without jumping back to the pipe', async (t) => {
   const duet = await plant(t);
-  const live = duet({ 224: 'R', 244: 'L' });
+  const live = duet(reload(827, 847));
   const grate = findPerformer(live.works.left.view, 'grate');
-  live.at(296);
+  live.at(903);
   const launch = grate.getGlobalPosition();
   const angle = grate.rotation;
   live.works.erupt();
   live.paint();
   assert.deepEqual(grate.getGlobalPosition(), launch);
   assert.equal(grate.rotation, angle);
-  live.at(308);
+  live.at(915);
   assert.ok(grate.getGlobalPosition().y < launch.y - 6);
   assert.ok(grate.rotation > angle + 1);
   const before = grate.getGlobalPosition();
-  live.at(340);
+  live.at(947);
   const over = grate.getGlobalPosition();
-  live.at(348);
+  live.at(955);
   const after = grate.getGlobalPosition();
   assert.ok(over.x < before.x);
   assert.ok(over.x - after.x > 5 && over.x - after.x < 15);
   assert.deepEqual(live.jaws(), [true, false]);
-  live.at(356);
+  live.at(963);
   assert.deepEqual(live.jaws(), [false, false]);
-  live.at(384);
+  live.at(991);
   assert.equal(grate.visible, false);
 });

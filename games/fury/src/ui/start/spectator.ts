@@ -202,6 +202,20 @@ function otherLaneDue(s: State, kick: SideKey) {
   return false;
 }
 
+// Open on a real counter. A long follow-up has to fit inside the cover
+// already earned, even if each remaining press changes pads.
+function fitsExchange(
+  s: State,
+  page: FootFigure,
+  kick: SideKey | null,
+  cover: number,
+) {
+  if (s.phase !== 'boss') return true;
+  if (page.notes[0]?.key !== kick) return false;
+  if (cover < GUARD_TICKS) return page.beginner;
+  return cover >= (page.notes.length - 1) * REACH;
+}
+
 function crossing(e: Enemy) {
   return e.kind === 'vip' && !e.crossed;
 }
@@ -248,12 +262,14 @@ class Spectator {
   }
 
   private perform(s: State, kick: SideKey | null): Cue | null {
-    const covered = safeThrough(s) - s.step >= GUARD_TICKS;
+    const cover = safeThrough(s) - s.step;
+    const covered = cover >= GUARD_TICKS;
     if (!this.ready(s, covered)) return kick;
     if (!covered && (!kick || otherLaneDue(s, kick))) return kick;
     if (s.enemies.some(crossing) || !oppositionLeft(s)) return kick;
     const page = select(s, this.learned, covered ? null : kick);
-    if (!page || this.repeats(s, page)) return kick;
+    if (!page || this.repeats(s, page) || !fitsExchange(s, page, kick, cover))
+      return kick;
     this.page = page;
     this.slot = 0;
     this.lastAct = s.since;

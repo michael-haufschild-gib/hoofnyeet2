@@ -3,7 +3,7 @@ import test from 'node:test';
 import { wound } from '../../src/sim/combat/blast';
 import type { FuryState } from '../../src/sim/types/types';
 import { BossGauge, Gauge } from '../../src/view/controls/gauge';
-import { bossBout, bossLaunch } from '../combat/late-cast';
+import { bossBout, bossLaunch, firstExchange } from '../combat/late-cast';
 import { scoreboard, standsLayout } from '../controls/stand-fixture';
 import { playFury, stepOnce } from '../support/fury-bot';
 
@@ -85,7 +85,7 @@ for (const first of ['organCart', 'cuckoo']) {
     const { s, host } = bossBout(156);
     const guest = s.enemies[1];
     if (!guest) assert.fail('missing Cuckoo');
-    bossLaunch(s, guest);
+    firstExchange(s, guest);
     const { hud } = await scoreboard(t, s);
     const short = standsLayout(430, 235);
     const phone = standsLayout(320, 568);
@@ -141,7 +141,7 @@ for (const level of [2, 157]) {
   void test(`a delayed level ${level} draw keeps the final knockout on its original clock through rotation`, async (t) => {
     const { s, host } = bossBout(level - 1);
     const rivals = s.enemies.filter((e) => e.kind === 'boss');
-    bossLaunch(s, rivals[1] ?? host);
+    firstExchange(s, rivals[1] ?? host);
     const { hud, read } = await scoreboard(t, s);
     read(854, 480);
     const gauges = hud.view.children.filter(
@@ -180,22 +180,28 @@ void test('level 100 halves the Postmaster’s recovery on the hit that leaves f
   assert.ok(Math.abs(firstRecovery(50) - 0.4) < 1e-7);
 });
 
-void test('every boss in the capped duets and solo finale fires before a clean kick run wins', () => {
+void test('every boss in the capped duets and solo finale attacks in its own role before a clean kick run wins', () => {
   for (const [level, expected] of [
     [100, 2],
     [105, 2],
     [120, 1],
   ] as const) {
     const { s } = bossBout(level - 1);
+    const roles = s.enemies.map((e) => ({ uid: e.uid, armed: e.ammo > 0 }));
     const events = playFury(s, (run) => run.phase === 'clear', 120);
-    const shooters = new Set(
-      events.filter((e) => e.type === 'shot').map((e) => e.owner),
-    );
     const victims = events.flatMap((e) =>
       e.type === 'kill' && e.kind === 'boss' ? [e.uid] : [],
     );
     assert.equal(victims.length, expected);
-    for (const uid of victims) assert.equal(shooters.has(uid), true);
+    for (const { uid, armed } of roles) {
+      assert.ok(victims.includes(uid));
+      const committed = events.some((ev) =>
+        armed
+          ? ev.type === 'shot' && ev.owner === uid
+          : ev.type === 'windup' && ev.uid === uid,
+      );
+      assert.equal(committed, true);
+    }
     assert.equal(s.tally.bosses, expected);
     assert.equal(s.phase, 'clear');
   }

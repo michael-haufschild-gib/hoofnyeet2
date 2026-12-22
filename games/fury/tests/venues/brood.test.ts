@@ -41,7 +41,13 @@ async function trial(t: TestContext, level: number, seed: number) {
   function through(tick: number, rate = 4, waitForReturn = false) {
     while (s.step - origin < tick && s.phase === 'boss') {
       const actions: FuryAction[] = [];
-      perfectBot(s, (a) => actions.push(a));
+      // Give the first blow on the washer time to recover. Mashing again
+      // buffers a Good that breaks the egg before it can be sent back.
+      perfectBot(s, (a) => {
+        if (a === 'L' && s.pony.locks[-1] > s.time) return;
+        if (a === 'R' && s.pony.locks[1] > s.time) return;
+        actions.push(a);
+      });
       const ev = playButtons(s, ...actions);
       dispatch(ev);
       const now = s.step - origin;
@@ -71,8 +77,8 @@ async function trial(t: TestContext, level: number, seed: number) {
   };
 }
 
-void test('Brenda brings the signed farm into the narrow ring after the lamb and before the second egg', async (t) => {
-  const { through, deed, seal, signed, at, part, show } = await trial(
+void test('Brenda brings the signed farm into the narrow ring after the lamb and keeps it clear while winding up her dislodged egg', async (t) => {
+  const { through, deed, seal, signed, at, part, show, host } = await trial(
     t,
     84,
     11,
@@ -82,11 +88,17 @@ void test('Brenda brings the signed farm into the narrow ring after the lamb and
   assert.equal(signed.visible, true);
   assert.equal(seal.parent, deed);
   through(120);
-  assert.equal(part('loaded').visible, true);
+  assert.equal(part('loaded').visible, false);
   assert.ok(Math.abs(at().x) + 47 < show.stage.layout.span);
   const eye = part('beak').toGlobal({ x: -14, y: -40 });
   assert.ok(at().y - eye.y > 58);
   through(180);
+  assert.equal(host.bout?.kind, 'box');
+  assert.equal(part('loaded').visible, false);
+  assert.ok(Math.abs(at().x) + 47 < show.stage.layout.span);
+  through(320);
+  assert.equal(host.bout?.dislodged, true);
+  assert.equal(part('loaded').visible, true);
   assert.ok(Math.abs(at().x) + 47 < show.stage.layout.span);
   assert.equal(seal.x, -2);
   assert.equal(seal.y, 23);
@@ -100,9 +112,10 @@ async function inspectReturn(
 ) {
   const { through, seal, pin, deed, signed, returns, host, show, draw } =
     await trial(t, level, seed);
-  through(315, rate, true);
+  through(423, rate, true);
   const first = returns[0];
   if (!first) throw new Error('Missing reflected egg');
+  assert.equal(first, level === 84 ? 422 : 423);
   through(first + flight - 1, rate);
   assert.deepEqual([seal.x, seal.y, signed.visible], [-2, 23, true]);
   through(first + flight + 20, rate);

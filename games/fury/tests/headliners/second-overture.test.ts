@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { wound } from '../../src/sim/combat/blast';
-import { bossAmmo } from '../../src/sim/content/realms';
 import { STEP } from '../../src/sim/tuning';
 import { bossBout } from '../combat/late-cast';
-import { playFury, stepOnce } from '../support/fury-bot';
+import { playFury } from '../support/fury-bot';
 import {
+  checkOpeningLoad,
   findPerformer,
   rehearseOpening,
   packedVictims,
@@ -59,7 +59,7 @@ void test('a fast matinee on either side of a phone keeps every struggling victi
       assert.equal(guest.visible, false, name);
       play(0.97);
       assert.equal(guest.parent?.visible, false);
-      assert.equal(findPerformer(body, 'loaded').visible, true);
+      checkOpeningLoad(e, body);
       player.dispose();
       assert.equal(joint.destroyed, true);
     }
@@ -70,11 +70,11 @@ void test('a fast matinee on either side of a phone keeps every struggling victi
   }
 });
 
-void test('skipping the whole gag on a wide stage still hands the first round to its shooter on the original cue', (t) => {
+void test('skipping the whole gag on a wide stage still starts the first shot or charge on cue', (t) => {
   const mount = rehearseOpening(t);
   for (const [i, [actor, , , role]] of CAST.entries()) {
-    const { s, e, body, player, play, arc } = mount(i + 12, 11, 580);
-    const due = e.next;
+    const { s, e, body, player, play, arc, release } = mount(i + 12, 11, 580);
+    assert.equal(e.actor, actor);
     play(0.283);
     const guest = findPerformer(body, role);
     assert.equal(guest.visible, true);
@@ -82,19 +82,8 @@ void test('skipping the whole gag on a wide stage still hands the first round to
     assert.equal(player.entrance, 1);
     assert.equal(guest.parent?.visible, false);
     assert.equal(s.tally.kills, 0);
-    assert.equal(e.next, due);
-    assert.equal(findPerformer(body, 'loaded').visible, true);
-    while ((s.step + 1) * STEP < due) stepOnce(s);
-    const events = stepOnce(s);
-    assert.equal(
-      events.some((ev) => ev.type === 'shot' && ev.owner === e.uid),
-      true,
-      actor,
-    );
-    const round = s.enemies.find((a) => a.owner === e.uid);
-    assert.equal(round?.actor, bossAmmo(actor));
-    player.fire(due);
-    assert.equal(findPerformer(body, 'loaded').visible, false);
+    checkOpeningLoad(e, body);
+    release();
     player.finish(arc.at + arc.span * 0.41);
     assert.equal(guest.parent?.visible, false);
   }

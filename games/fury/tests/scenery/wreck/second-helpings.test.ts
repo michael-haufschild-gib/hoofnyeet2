@@ -16,7 +16,7 @@ import { GADGETS, PERK_IDS } from '../../../src/sim/types/perk-ids';
 import { venuePainting } from '../../../src/view/players/program';
 import { Painting } from '../../../src/view/scenery/painting';
 import { lessonWave, marchingSheep, playButtons } from '../../combat/entrants';
-import { bossBout, bossLaunch } from '../../combat/late-cast';
+import { bossBout, firstExchange } from '../../combat/late-cast';
 import { theatre } from '../../support/theatre';
 import { closeToPin, pieceOfShowground } from '../box-seat';
 import { hangPainting } from '../workshop';
@@ -180,7 +180,7 @@ void test('a Moon whiff leaves the cabin sealed and only landed changes of side 
 async function closing(t: TestContext, level: number) {
   const stage = await service(t, level);
   const { s, host } = bossBout(level - 1);
-  bossLaunch(s, host);
+  firstExchange(s, host);
   const { paper, draw } = stage;
   wound(s, host, 1, 'kick', 'perfect');
   paper.react(s);

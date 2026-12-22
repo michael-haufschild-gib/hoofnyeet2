@@ -1,5 +1,9 @@
+import type { BossBout } from '../../sim/types/fight';
+import type { mountBout } from '../openers/bout/fight';
+import { bookedBosses } from '../openers/booking';
+import { Gullet } from '../openers/first/gullet';
 import { Polluter } from '../scenery/climate/polluter';
-import { Container, Graphics, Matrix, Sprite, type Texture } from 'pixi.js';
+import { Container, Sprite, type Texture } from 'pixi.js';
 import { createScope } from '../../../../../packages/core/src/index';
 import {
   POSE_STRIDE,
@@ -46,58 +50,12 @@ function cel(parts: readonly Texture[], frame: string) {
   return texture;
 }
 
-function offset(rig: Rig, name: string) {
-  const index = rig.boneIndex.get(name);
-  if (index === undefined) throw new RangeError('Missing jaw ' + name);
-  return index * POSE_STRIDE;
-}
-
-function gum(w: Float64Array, axis: number, down: number) {
-  return (w[axis + 4] ?? 0) - 84 * (w[axis] ?? 0) + down * (w[axis + 2] ?? 0);
-}
-
 /** A dropped ticket, a finished exit and a full stage teardown all own the same props.
  * Pixi detaches children before emitting destroyed. Only its recursive pass may free them.
  */
 class BossBody extends Container {
   override destroy() {
     super.destroy({ children: true, context: true });
-  }
-}
-
-/** The gap between the two independently hinged gums expands in both axes. */
-class Gullet {
-  readonly view = new Graphics()
-    .roundRect(-82, -50, 164, 100, 31)
-    .fill(0x631032)
-    .ellipse(0, -3, 67, 40)
-    .fill(0x340c29);
-  private readonly m = new Matrix();
-  private readonly u: number;
-  private readonly l: number;
-
-  constructor(rig: Rig) {
-    this.u = offset(rig, 'upper');
-    this.l = offset(rig, 'lower');
-  }
-
-  /** Keep the dark lining tucked inside both candy rims through the snap. @hot */
-  close(w: Float64Array) {
-    const u = this.u,
-      l = this.l;
-    const tx = gum(w, u, -21),
-      ty = gum(w, u + 1, -21);
-    const bx = gum(w, l, 18),
-      by = gum(w, l + 1, 18);
-    this.m.set(
-      ((w[u] ?? 0) + (w[l] ?? 0)) * 0.5,
-      ((w[u + 1] ?? 0) + (w[l + 1] ?? 0)) * 0.5,
-      (bx - tx) / 100,
-      (by - ty) / 100,
-      (tx + bx) * 0.5,
-      (ty + by) * 0.5,
-    );
-    this.view.setFromMatrix(this.m);
   }
 }
 
@@ -164,7 +122,11 @@ export class Headliner {
   private readonly alarm;
   private readonly scale: number;
   private cold = 0;
+  /** Give a parked wheel room behind the axle before the first shove. */
+  axle = 0;
   private barrier?: Cowcatcher;
+  private bout?: ReturnType<typeof mountBout>;
+  private hinge?: Container;
 
   constructor(
     actor: BossActor,
@@ -210,6 +172,24 @@ export class Headliner {
       shot instanceof Player ? 100 : (this.child?.view.texture ?? shot).height;
     this.scale = this.performance.shotHeight / height;
     this.mount();
+  }
+
+  /** Reserve the real body and the borrowed masks together before either is visible. */
+  fight(art: FuryArt, bout: BossBout, left?: Texture, right?: Texture) {
+    const face = this.gullet?.view ?? this.disc?.view;
+    const rig = this.puppet.view;
+    const body = face ? this.view.addChildAt(new Container(), 0) : rig;
+    if (face) body.addChild(face, rig);
+    this.hinge = body;
+    this.bout = bookedBosses().mountBout(
+      bout.kind,
+      art,
+      this.view,
+      body,
+      this.actor,
+      left,
+      right,
+    );
   }
 
   /** Effects below the puppet, ammo above it. RigView owns the painted slots. */
@@ -261,6 +241,9 @@ export class Headliner {
   /** A point on the presented face or mechanism in this actor's local coordinates. */
   aim(out: { x: number; y: number }) {
     this.performance.aim(out);
+    if (!this.hinge) return;
+    this.hinge.updateLocalTransform();
+    this.hinge.localTransform.apply(out, out);
   }
 
   /** Progress of the first three beats. */
@@ -337,14 +320,23 @@ export class Headliner {
     this.child?.update(time, this.cold);
   }
 
+  private placeWeapon(s: FuryState, e: Enemy, time: number, span: number) {
+    if (!this.bout) return;
+    const d = this.performance.distance;
+    this.bout.pose(s, e, time, d, this.contact, span);
+    if (e.bout?.kind === 'wheel')
+      this.axle = bookedBosses().wheelShift(s, e, time, d);
+  }
+
   /** Draw the frame at the caller’s render time, including the live projectile before release. @hot */
-  update(s: FuryState, e: Enemy, time: number) {
+  update(s: FuryState, e: Enemy, time: number, span = 390) {
     const demonstration = this.performance.update(s, e, time);
     this.cold = s.stop >= SUN_LAP ? 1 : 0;
     this.draw(time);
     this.opening.update(demonstration, time - e.born);
     this.performance.claim?.pin(this.puppet.view, time);
     this.mounted?.pose(time, demonstration);
+    this.placeWeapon(s, e, time, span);
     this.fuse.update(s, e, this.performance, time);
     const { loaded, coffin } = this.performance;
     this.alarm?.play(e, time, loaded, this.costume.impact);
@@ -372,6 +364,11 @@ export class Headliner {
     this.shot.scale.set(face === e.side ? -scale : scale, scale);
   }
 
+  /** Announce the winning blow before the existing knockout takes over. */
+  finalHit(time: number) {
+    if (this.bout && 'serve' in this.bout) this.bout.serve(time);
+  }
+
   /** Carry a detached death pose through the hit before flinging its parts. */
   finish(time: number, age = 0) {
     this.costume.settle();
@@ -384,6 +381,7 @@ export class Headliner {
     this.draw(time);
     this.performance.claim?.pin(this.puppet.view, time);
     this.mounted?.pose(time, 1, age);
+    this.bout?.finish(time, age);
     this.grinder?.reverse(age);
   }
 

@@ -306,6 +306,11 @@ export class HeadlinerPerformance {
     return turn?.[0] === e.actor ? turnPortion(p, turn[2], turn[1]) : p;
   }
 
+  /** The contested weapon follows the same interpolated path as its wearer. */
+  get distance() {
+    return this.placement.d;
+  }
+
   /** Return the sampled debut for the mouthful attached to this pose. @hot */
   update(s: FuryState, e: Enemy, time: number) {
     if (this.debut) {
@@ -326,6 +331,7 @@ export class HeadlinerPerformance {
     this.flinch(s, e, time);
     this.react(e.hp, s.time);
     this.solve(time);
+    if (e.bout?.move === 'chin') this.aim(this.contact);
     if (carry > 0) this.carry(e, (e.next - time) / s.grid.beat);
     // Let the hand carry it in. Release into the real world-space trajectory
     // before the final tick, including a boss whose shoulder is still recoiling.

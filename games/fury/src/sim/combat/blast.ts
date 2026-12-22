@@ -1,3 +1,4 @@
+import { answerBout } from './boss/replies';
 import { hitsPanel } from '../chart/rampart';
 import { circuitLength } from '../content/worlds';
 import { bossAct, hasAct, isSolarBoss } from '../content/bosses';
@@ -21,6 +22,7 @@ export const PERCH = 250;
 /** Pushes a surviving heavy back: a boss to its perch, a tank a beat away. */
 export function rebuff(s: FuryState, e: Enemy) {
   if (e.kind === 'boss') {
+    if (e.bout) delete e.bout.free;
     retreat(e, s.time, PERCH);
     return;
   }
@@ -65,7 +67,7 @@ function hardBoiled(s: FuryState, e: Enemy, cause: Cause) {
 
 /** Opening ammunition is already loaded while its owner can still be offstage. */
 export function makingEntrance(e: Enemy) {
-  return e.kind === 'boss' && e.count === 0 && e.ammo > 0;
+  return e.kind === 'boss' && e.count === 0 && (e.ammo > 0 || !!e.bout);
 }
 
 /** Until they physically leave, even doomed bosses can have live shots to return. */
@@ -116,6 +118,17 @@ function impactDamage(s: FuryState, e: Enemy, amount: number, cause: Cause) {
   return contact && windedBoss(s, e) ? amount * 2 : amount;
 }
 
+function settleBlow(s: FuryState, e: Enemy, cause: Cause) {
+  // The queued damage still counts after a nuke expires. Only a loaded
+  // barrel can explode in its owner's hand at the ensuing knockout.
+  if (e.intercepted && !e.ammo) delete e.intercepted;
+  const answered = (e.bout || e.job) && answerBout(s, e, cause, PERCH);
+  if (e.hp <= 0) return false;
+  if (cause !== 'kick') excuse(s, e);
+  if (!answered) rebuff(s, e);
+  return true;
+}
+
 /**
  * Takes hit points off an attacker. Returns true when that killed it, so the
  * caller can decide what its body does next. A tin hat ignores it entirely.
@@ -137,11 +150,7 @@ export function wound(
   }
   if (crackShell(s, e, amount, cause)) return false;
   e.hp -= impactDamage(s, e, amount, cause);
-  if (e.hp > 0) {
-    if (cause !== 'kick') excuse(s, e);
-    rebuff(s, e);
-    return false;
-  }
+  if (settleBlow(s, e, cause)) return false;
   slay(s, e, cause, grade, chain);
   return true;
 }

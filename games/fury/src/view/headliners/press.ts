@@ -210,6 +210,12 @@ function drawback(e: Enemy | undefined, time: number) {
   return ease.smoothstep(1 - eta / 0.22) * (1 - ease.outCubic(-eta / 0.12));
 }
 
+// A planted fighter drives the weapon into the ring without moving its root.
+function pressDrive(live: Enemy | undefined) {
+  if (!live?.bout || live.ammo) return 0;
+  return ease.smoothstep((218 - live.d) / 126);
+}
+
 function ride(
   jaw: Graphics,
   side: Side,
@@ -315,13 +321,9 @@ export class MeatPress {
     const open = 1 - ease.outCubic((tick - this.opened) / 20);
     const grip = cinch(held, tick, this.close);
     ride(jaw, side, span, view, open, drawback(live, tick * STEP), grip);
-    this.bites[side]?.pose(
-      jaw,
-      view,
-      live,
-      tick * STEP,
-      show.cast.motion === 'reduced',
-    );
+    jaw.x += (side * 176 - jaw.x) * pressDrive(live);
+    const reduced = show.cast.motion === 'reduced';
+    this.bites[side]?.pose(jaw, view, live, tick * STEP, reduced);
     if (held?.ev.duel?.stage !== 'rail') return;
     if (grip > 0) this.lock ??= show.stage.actors.addChild(new PressLock());
     this.lock?.close(jaw, side, span, grip);

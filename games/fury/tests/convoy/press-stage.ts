@@ -225,12 +225,17 @@ export function pressStage(
   const rig = rehearseClimax(t, s, span);
   const { cast, dispatch, draw, advance } = rig;
   s.pony.invuln = s.time + 15;
+  let called = false;
   for (let i = 0; i < 440; i++) {
     const events = stepOnce(s);
     dispatch(events);
     if (s.duel) draw();
-    if (events.some((e) => e.type === 'windup')) break;
+    if (!s.duel || events.filter((e) => e.type === 'windup').length !== 2)
+      continue;
+    called = true;
+    break;
   }
+  assert.equal(called, true, 'missing shared windup on ' + level);
   const [a, b] = s.enemies.filter((e) => e.kind === 'boss');
   if (!a || !b) assert.fail('missing duet');
   const first = cast.headliner(a.uid);
@@ -254,4 +259,24 @@ export function pressStage(
     return events;
   };
   return { ...rig, first, last, a, b, strike };
+}
+
+/** The Cuckoo steals the wheel first. Counter the thief, then take the
+ * exposed cart before looking for the one signed round it knocks loose. */
+export function returnStage(t: TestContext) {
+  const { s, host: a } = bossBout(36);
+  const stage = rehearseClimax(t, s, 290);
+  stage.draw();
+  const first = stage.cast.headliner(a.uid);
+  if (!first) assert.fail('missing organ cart');
+  for (let tick = 1; tick <= 435; tick++) {
+    const keys: FuryAction[] = [];
+    if (tick === 284) keys.push('R');
+    if (tick === 345) keys.push('L');
+    stage.dispatch(playButtons(s, ...keys));
+    stage.draw();
+  }
+  assert.equal(s.duel, 'opening');
+  assert.equal(s.enemies.find((e) => e.kind === 'shot')?.actor, 'beatingHeart');
+  return { ...stage, a, first };
 }

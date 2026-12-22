@@ -342,5 +342,5 @@ for (const mk of [2, 3]) {
 test('reading, rerolling in portrait and choosing in landscape preserve the earned Rampage across travel', async ({
   page,
 }) => {
-  expect(await shopWithRampage(page, 'touch')).toBe(451 - 216);
+  expect(await shopWithRampage(page, 'touch')).toBe(474 - 216);
 });

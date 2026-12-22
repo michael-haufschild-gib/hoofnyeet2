@@ -107,6 +107,7 @@ export function curtainCall(
     return;
   }
   const { view } = actor;
+  actor.finalHit(time);
   if (shatter) lastBurst(show, view.x, view.y, ev.side);
   actor.hit(time, lastHit(ev));
   const { climate } = actor;

@@ -7,10 +7,10 @@ import { returnSupper } from '../../src/view/banquet/serving';
 import { stagePin } from '../../src/view/openers/first/cameo';
 import { Player } from '../../src/view/players/player';
 import { marchingSheep, playButtons } from '../combat/entrants';
-import { bossBout, bossLaunch } from '../combat/late-cast';
+import { bossBout, bossLaunch, dislodge } from '../combat/late-cast';
 import { shoeTip } from '../rigs/shoe-tip';
 import { sparringRing } from './rehearsal';
-import { stepOnce } from '../support/fury-bot';
+import { perfectBot, stepOnce } from '../support/fury-bot';
 
 void test('the femur reaches the brass horseshoe at mid-stride and the hoof strikes the moving lid on both sides', (t) => {
   for (const side of [-1, 1] as const) {
@@ -87,6 +87,7 @@ void test('the Turkey lifts the floret over both shoulders and lets go at the pr
   ] as const) {
     const { cast, lane } = sparringRing(t, span);
     const { s, host } = bossBout(7, seed);
+    dislodge(s, host);
     for (let i = 0; i < 210 && s.time < host.next - 0.188; i++) stepOnce(s);
     cast.update(s, s.time, STEP, span);
     const body = stagePin(lane, 'turkey');
@@ -112,8 +113,15 @@ function counter(t: TestContext, seed: number, span: number) {
   const show = sparringRing(t, span);
   const { lane, cast, pony } = show;
   const { s, host } = bossBout(7, seed);
+  dislodge(s, host);
   const shot = bossLaunch(s, host);
-  for (let i = 0; i < 180 && shot.d > 98; i++) stepOnce(s);
+  // Clear the escorts before returning the dislodged floret.
+  for (let i = 0; i < 240 && shot.d > 103; i++) {
+    const taps: Parameters<typeof playButtons>[1][] = [];
+    perfectBot(s, (key) => taps.push(key));
+    playButtons(s, ...taps);
+  }
+  assert.ok(s.enemies.includes(shot));
   cast.update(s, s.time, STEP, span);
   const plate = stagePin(lane, 'tomato');
   const boss = stagePin(lane, 'turkey');

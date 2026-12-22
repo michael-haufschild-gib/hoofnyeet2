@@ -10,7 +10,7 @@ import { fitLayout } from '../../../src/view/stage';
 import { venuePainting } from '../../../src/view/players/program';
 import { Painting } from '../../../src/view/scenery/painting';
 import { playButtons } from '../../combat/entrants';
-import { bossBout, bossLaunch } from '../../combat/late-cast';
+import { bossBout, firstExchange } from '../../combat/late-cast';
 import { theatre } from '../../support/theatre';
 import { closeToPin, pieceOfShowground } from '../box-seat';
 import { hangPainting } from '../workshop';
@@ -25,7 +25,7 @@ export async function observatory(t: TestContext) {
     const { s, host } = bossBout(level - 1, 11, 0, [], tries);
     const guest = s.enemies.find((e) => e.kind === 'boss' && e !== host);
     if (!guest) throw new Error('No second boss');
-    bossLaunch(s, host);
+    firstExchange(s, host);
     const venue = venueAt(s.route, s.stop);
     assert.equal(venue.level, 32);
     const paper = new Painting(art.get(venuePainting(venue)), art, venue, fade);

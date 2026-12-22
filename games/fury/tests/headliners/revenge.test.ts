@@ -7,7 +7,7 @@ import { Acts } from '../../src/view/gear/acts';
 import { curtainCall } from '../../src/view/headliners/exit';
 import type { Show } from '../../src/view/show';
 import { fitLayout } from '../../src/view/stage';
-import { bossBout, bossLaunch } from '../combat/late-cast';
+import { bossBout, firstExchange } from '../combat/late-cast';
 import { closeToPin } from '../scenery/box-seat';
 import { stepOnce } from '../support/fury-bot';
 import { findPerformer, sparringRing } from './rehearsal';
@@ -25,7 +25,7 @@ function exit(t: TestContext, stop: number, win: boolean, charging = true) {
   const ring = sparringRing(t, 290);
   const { cast, lane, extras } = ring;
   const { s, host } = bossBout(stop, win ? 11 : 1);
-  bossLaunch(s, host);
+  firstExchange(s, host);
   const other = s.enemies.find((e) => e.kind === 'boss' && e.uid !== host.uid);
   if (!other) throw new Error('No guest');
   if (charging) {
@@ -36,6 +36,9 @@ function exit(t: TestContext, stop: number, win: boolean, charging = true) {
     )
       stepOnce(s);
     assert.equal(host.path.type, 'lunge');
+  } else {
+    assert.equal(host.d, 250);
+    assert.equal(host.y, 0);
   }
   cast.update(s, s.time, 0, 290);
   const body = cast.headliner(host.uid);

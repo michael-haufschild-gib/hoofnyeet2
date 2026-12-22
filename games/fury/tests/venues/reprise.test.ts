@@ -60,7 +60,10 @@ async function rematch(t: TestContext, seed: number, stride: number) {
       if ((s.step - start) % stride === 0 || s.step === start + tick) draw();
     }
   }
-  to(180);
+  to(450);
+  const round = s.enemies.find((e) => e.actor === 'beatingHeart');
+  assert.equal(round?.hard, true);
+  assert.equal(round?.owner, s.enemies[0]?.uid);
   const pitch = findPerformer(lane, 'beatingHeart');
   const shot = pitch.children[0];
   assert.ok(isPaintedSprite(shot));
@@ -126,48 +129,50 @@ void test('the armored heart hangs on through a phone turn and runs the left cra
   const uid = s.enemies[0]?.uid;
   const cog = s.enemies[1]?.uid;
   assert.equal(s.enemies[0]?.side, -1);
-  to(249);
+  to(567);
   assert.deepEqual(returns, [uid]);
   assert.equal(cart.getChildByLabel('hitchhiker', true), null);
   const from = shot.toGlobal(zero);
-  to(250);
+  to(568);
   const hit = shot.toGlobal(zero);
   assert.ok(Math.hypot(from.x - hit.x, from.y - hit.y) < 15);
-  to(252);
+  to(570);
   const rider = findPerformer(crank, 'hitchhiker');
   assert.equal(rider.children[0]?.uid, shot.uid);
   const seal = findPerformer(rider, 'wax seal');
   let previous = crank.rotation;
   let turn = 0;
-  for (let tick = 254; tick <= 332; tick += 2) {
-    if (tick === 270) resize(430, 235);
+  for (let tick = 572; tick <= 650; tick += 2) {
+    if (tick === 588) resize(430, 235);
     to(tick);
     const change = crank.rotation - previous;
     turn += Math.atan2(Math.sin(change), Math.cos(change));
     previous = crank.rotation;
     faceInside(shot, show.stage.layout);
-    if (tick === 296) {
+    if (tick === 614) {
       const pose = shot.toGlobal(zero);
       draw();
       assert.deepEqual(shot.toGlobal(zero), pose);
     }
   }
   assert.ok(turn > 5.8 && turn < 7.7);
+  assert.deepEqual(returns, [uid]);
+  to(1079);
   assert.deepEqual(returns, [uid, cog]);
   assert.equal(lane.getChildrenByLabel('hitchhiker', true).length, 1);
-  to(1722);
+  to(1843);
   assert.deepEqual(exits, ['organCart']);
   assert.equal(rider.parent?.uid, crank.uid);
-  to(1727);
+  to(1848);
   assert.equal(rider.parent?.uid, crank.uid);
-  to(1756);
+  to(1877);
   bitten(jaw, bow, teeth, shot);
   faceInside(shot, show.stage.layout);
-  to(1860);
+  to(1981);
   assert.deepEqual(exits, ['organCart']);
   assert.equal(findPerformer(jaw, 'wax seal').uid, seal.uid);
   bitten(jaw, bow, teeth, shot);
-  to(1946);
+  to(2118);
   assert.deepEqual(exits, ['organCart', 'cuckoo']);
   assert.equal(shot.destroyed, true);
 });
@@ -176,44 +181,47 @@ void test('Cuckoo going into the press first leaves the right heart cranking unt
   const { to, crank, shot, resize, exits, jaw, bow, teeth, s, show } =
     await rematch(t, 15, 8);
   assert.equal(s.enemies[0]?.side, 1);
-  to(320);
+  to(638);
   const rider = findPerformer(crank, 'hitchhiker');
   assert.equal(rider.children[0]?.uid, shot.uid);
   faceInside(shot, show.stage.layout);
-  to(1500);
+  to(1960);
   assert.deepEqual(exits, ['cuckoo']);
   assert.equal(rider.parent?.uid, crank.uid);
   assert.equal(teeth.visible, false);
   resize(568, 320);
-  to(2424);
+  to(2164);
   assert.deepEqual(exits, ['cuckoo', 'organCart']);
   assert.equal(rider.parent?.uid, crank.uid);
-  to(2450);
+  to(2198);
   bitten(jaw, bow, teeth, shot);
   faceInside(shot, show.stage.layout);
-  to(2480);
+  to(2224);
   assert.equal(shot.destroyed, true);
 });
 
 void test('intercepting the first heart earns no second chance from the gear or unarmored reloads', async (t) => {
-  const { to, cart, pitch, teeth, s, returns, exits } = await rematch(t, 11, 4);
+  const { to, cart, pitch, teeth, s, returns, exits } = await rematch(t, 6, 4);
   const bird = s.enemies[1]?.uid;
   const stamp = findPerformer(pitch, 'wax seal');
-  to(320);
-  assert.deepEqual(returns, [bird]);
+  const principal = s.enemies[0]?.uid;
+  to(640);
+  assert.deepEqual(returns, []);
   assert.equal(stamp.destroyed, true);
-  to(2098);
+  to(1079);
+  assert.deepEqual(returns, [principal, bird]);
+  to(1820);
   assert.deepEqual(exits, ['cuckoo', 'organCart']);
   assert.equal(cart.getChildByLabel('hitchhiker', true), null);
   assert.equal(teeth.visible, false);
 });
 
 void test('the jaw can cross a full rotation during the throw without flipping the passenger', async (t) => {
-  const { to, exits, shot } = await rematch(t, 2, 4);
-  to(1758);
+  const { to, exits, shot } = await rematch(t, 10, 4);
+  to(2222);
   assert.deepEqual(exits, ['organCart']);
   let previous = 0;
-  for (let tick = 1765; tick <= 1790; tick++) {
+  for (let tick = 2229; tick <= 2254; tick++) {
     to(tick);
     const m = shot.getGlobalTransform();
     const tilt = Math.atan2(-m.c, m.d);

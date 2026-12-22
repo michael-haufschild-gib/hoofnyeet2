@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { redeemSpecial } from '../../src/sim/combat/charge';
 import { marchingSheep, playButtons } from '../combat/entrants';
-import { bossBout, bossLaunch } from '../combat/late-cast';
+import { armedLead, bossLaunch } from '../combat/late-cast';
 import { pairedStacks } from '../controls/stand-fixture';
 import { contactStage } from '../support/contacts';
 
@@ -113,9 +113,9 @@ void test('two crushing stacks keep their shoes beneath the tin through a real c
   }
 });
 
-void test('a post-century shot and its charging boss gain teeth together and a fresh paid POWER clears both', (t) => {
+void test('a staged post-century shot and its charging boss gain teeth together and a fresh paid POWER clears both', (t) => {
   const { cast, actors } = contactStage(t);
-  const { s, host } = bossBout(109);
+  const { s, host } = armedLead(109);
   const shot = bossLaunch(s, host);
   shot.hard = false;
   s.pony.hearts = s.pony.maxHearts = 3;

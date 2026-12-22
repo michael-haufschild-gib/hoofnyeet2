@@ -2,27 +2,19 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 103,
+    "rules": 104,
     "hz": 120,
     "options": { "seed": 777 },
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 103,
-      "from": 102,
-      "reason": "Keep every tick of a carried Rampage through the reveal and until the first accepted fight input. Start the full bar earned on a knockout on that input, even when it misses. Waiting grants neither free attacks nor immunity.",
-      "summary": {
-        "coins": [186, 187],
-        "end": [10522, 10461],
-        "levelSeconds": [
-          [24.916666666666668, 22.658333333333335, 24.358333333333334],
-          [24.916666666666668, 23.783333333333335, 22.725]
-        ],
-        "score": [141320, 195330]
-      },
+      "rules": 104,
+      "from": 103,
+      "reason": "Give the headliners close attacks, a rolling wheel, a crew, breakable support and borrowed limbs. Vary exchanges between partners and later visits. Keep each counter on the ordinary controls with a visible physical target.",
+      "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 102,
+        "baselineRules": 103,
         "rows": 72,
         "outside": []
       }

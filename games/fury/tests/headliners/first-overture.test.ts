@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict';
-import test, { before, type TestContext } from 'node:test';
+import test, { type TestContext } from 'node:test';
 import { FURY_CUES } from '../../src/audio/cues';
 import { CIRCUIT } from '../../src/sim/content/worlds';
 import type { BossActor } from '../../src/sim/content/bosses';
 import {
-  bossAmmo,
   bossAt,
   plusOneAt,
   standardRoute,
@@ -18,13 +17,16 @@ import { fitLayout } from '../../src/view/stage';
 import { FuryArt } from '../../src/view/art';
 import { PARTS } from '../../src/view/players/directory';
 import { costumePath, stopArt } from '../../src/view/players/program';
-import { CastMember } from '../../src/view/players/member';
+import { loadBarrel } from '../combat/late-cast';
+import {
+  checkOpeningLoad,
+  findPerformer as child,
+  openingLead,
+} from './rehearsal';
+import type { CastMember } from '../../src/view/players/member';
 import { stepOnce } from '../support/fury-bot';
 import { shaderCanvas } from '../support/shader-canvas';
 import { isPaintedSprite } from '../support/theatre';
-import { bookCompany } from '../../src/view/openers/booking';
-
-before(() => bookCompany());
 
 const CAST = [
   ['jaws', 'flexPig', 'curl', 'pork link'],
@@ -67,12 +69,6 @@ void test('a traveling opener can dress its witness on a cold stop with the page
   }
 });
 
-function child(owner: CastMember['sprite'], name: string) {
-  const part = owner.getChildByLabel(name, true);
-  if (!part) throw new Error('Missing ' + name + ' in ' + owner.label);
-  return part;
-}
-
 function opening(t: TestContext, actor: BossActor, seed: number, span: number) {
   shaderCanvas(t);
   const home = REALMS.find((realm) => realm.boss === actor);
@@ -85,22 +81,16 @@ function opening(t: TestContext, actor: BossActor, seed: number, span: number) {
   if (!host || host.path.type !== 'arc') throw new Error(actor);
   assert.equal(host.actor, actor);
   const art = new FuryArt();
-  const member = new CastMember(art, state, host, false);
-  const body = member.sprite;
+  const lead = openingLead(t, art, state, host, span);
   const path = host.path;
   function draw(p: number) {
-    if (!host) throw new Error(actor);
     const time = path.at + path.span * p;
     while ((state.step + 1) * STEP < time) stepOnce(state);
-    member.place(state, host, time, span);
+    lead.place(time);
   }
-  t.after(() => {
-    if (!body.destroyed) body.destroy({ children: true });
-    member.shadow.destroy({ context: true });
-    art.dispose();
-  });
+  t.after(() => art.dispose());
   draw(0);
-  return { state, host, body, draw };
+  return { state, host, ...lead, draw };
 }
 
 void test('both recorded hammer attacks coincide with the clock sparks when a phone skips over contact', (t) => {
@@ -142,9 +132,9 @@ void test('both perches bring every first-circuit boss from beyond the edge to t
   }
 });
 
-void test('each live victim struggles before the blow and leaves a distinct trace while the first shot emerges', (t) => {
+void test('each struggling victim leaves a distinct trace as the live shot or charge takes over', (t) => {
   for (const [actor, guest, limb, mark] of CAST) {
-    const { state, host, body, draw } = opening(t, actor, 11, 290);
+    const { state, host, body, draw, release } = opening(t, actor, 11, 290);
     draw(0.29);
     const player = child(body, guest);
     const arm = child(player, limb);
@@ -157,26 +147,21 @@ void test('each live victim struggles before the blow and leaves a distinct trac
     draw(0.73);
     assert.equal(player.visible, false, actor);
     assert.equal(trace.visible, true, actor);
-    assert.equal(child(body, 'loaded').visible, true, actor);
+    checkOpeningLoad(host, body);
     assert.equal(state.tally.kills, 0);
     assert.equal(state.enemies.length, 1);
     draw(1);
     assert.equal(child(body, 'overture').visible, false);
-    while ((state.step + 1) * STEP < host.next) stepOnce(state);
-    const shot = stepOnce(state).find((ev) => ev.type === 'shot');
-    assert.equal(shot?.owner, host.uid);
-    assert.equal(
-      state.enemies.find((e) => e.owner === host.uid)?.actor,
-      bossAmmo(actor),
-    );
+    release();
     body.destroy({ children: true });
     assert.equal(arm.destroyed, true, actor);
     assert.equal(trace.destroyed, true, actor);
   }
 });
 
-void test('the second note starts on the open mouth even if a frame skips straight to the loaded shot', (t) => {
-  const { body, draw } = opening(t, 'diva', 12, 290);
+void test('the Diva’s retained shot starts its second note on the open mouth after a skipped draw', (t) => {
+  const { host, body, draw } = opening(t, 'diva', 12, 290);
+  loadBarrel(host);
   const face = child(body, 'face');
   const wave = child(face, 'vibrato');
   draw(0.508);

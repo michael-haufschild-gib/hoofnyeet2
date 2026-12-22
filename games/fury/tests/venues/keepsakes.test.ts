@@ -10,7 +10,7 @@ import { directCombat } from '../../src/view/director';
 import type { Show } from '../../src/view/show';
 import { PonyView } from '../../src/view/pony-view';
 import { marchingSheep } from '../combat/entrants';
-import { bossBout, bossLaunch } from '../combat/late-cast';
+import { bossBout, bossLaunch, dislodge } from '../combat/late-cast';
 import { fenceSeats, standsLayout } from '../controls/stand-fixture';
 import { findPerformer } from '../headliners/rehearsal';
 import { stepOnce, perfectBot } from '../support/fury-bot';
@@ -115,6 +115,7 @@ void test('detached shots keep the live sheep or floret while the other red toma
         e.actor === (stop === 7 ? 'turkey' : stop === 2 ? 'piano' : 'sugar'),
     );
     if (!boss) throw new Error('Missing shooter');
+    if (stop === 7) dislodge(s, boss);
     const round = bossLaunch(s, boss);
     cast.update(s, s.time, STEP, 290);
     const expected =

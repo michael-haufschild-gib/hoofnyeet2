@@ -4,46 +4,16 @@ import { PERCH, wound } from '../../src/sim/combat/blast';
 import { kickable } from '../../src/sim/combat/kick';
 import { entryTime } from '../../src/sim/chart/compose';
 import { nextBeat, sampleEnemy } from '../../src/sim/combat/paths';
-import { REALMS } from '../../src/sim/content/realms';
 import { tapFury } from '../../src/sim/sim';
 import { STEP } from '../../src/sim/tuning';
-import type { Enemy, FuryState } from '../../src/sim/types/types';
 import { stepOnce } from '../support/fury-bot';
 
-import { bossBout as bout, bossLaunch as launch, ENCORES } from './late-cast';
-
-function openingShots(s: FuryState) {
-  const found = new Map<number, Enemy>();
-  for (let tick = 0; tick < 240; tick += 1) {
-    const events = stepOnce(s);
-    for (const event of events) {
-      if (event.type !== 'shot' || found.has(event.owner)) continue;
-      const shot = s.enemies.find((e) => e.uid === event.uid);
-      if (shot) found.set(event.owner, shot);
-    }
-  }
-  return found;
-}
-
-void test('all 37 bosses load their own ammunition, including the previous world’s guest at a duet', () => {
-  const seen = new Map<string, string | undefined>();
-  for (let stop = 0; stop <= 36; stop += 1) {
-    const { s } = bout(stop);
-    const bosses = s.enemies.slice();
-    const shots = openingShots(s);
-    for (const boss of bosses) {
-      const actor = shots.get(boss.uid)?.actor;
-      if (seen.has(boss.actor))
-        assert.equal(actor, seen.get(boss.actor), boss.actor);
-      seen.set(boss.actor, actor);
-    }
-  }
-  const cast = new Map<string, string>(REALMS.map((r) => [r.boss, r.shot]));
-  cast.set('sun', 'sun');
-  for (const [boss, ammo] of ENCORES) cast.set(boss, ammo);
-  assert.equal(cast.size, 37);
-  assert.deepEqual(seen, cast);
-});
+import {
+  loadBarrel,
+  bossBout as bout,
+  bossLaunch as launch,
+  firstExchange,
+} from './late-cast';
 
 void test('a lane sweep five ticks into the first Sun kills it in view and jams its opening shot', () => {
   const { s, host } = bout(11, 1007);
@@ -165,11 +135,15 @@ void test('the grinning moon pilot loses no opening damage to a sweep, then trie
   s.meter.meter = 1;
   tapFury(s, host.side);
   stepOnce(s);
-  const shot = launch(s, host);
-  assert.equal(shot.actor, 'wedge');
+  const opening = [];
+  for (let tick = 0; tick < 200 && !host.count; tick++)
+    opening.push(...stepOnce(s));
+  assert.equal(host.bout?.move, 'door');
+  assert.equal(opening.filter((e) => e.type === 'shot').length, 0);
+  assert.equal(s.enemies.filter((e) => e.job === 'union').length, 2);
   assert.equal(host.hp, host.maxHp - 5);
   assert.equal(host.intercepted, undefined);
-  const events = [];
+  const events = [...opening];
   for (let i = 0; i < 120; i += 1) events.push(...stepOnce(s));
   assert.equal(host.hp, host.maxHp - 5);
   assert.equal(
@@ -236,7 +210,7 @@ void test('the blue Suns keep one last crack for a hoof, a returned shot, a tric
       'special',
     ] as const) {
       const { s, host } = bout(stop);
-      launch(s, host);
+      firstExchange(s, host);
       assert.equal(wound(s, host, host.hp - 1, 'blast', 'good'), false);
       assert.equal(host.hard, undefined);
       assert.equal(wound(s, host, 99, 'super', 'perfect'), false);
@@ -258,7 +232,7 @@ void test('a third Sun caught in an incoming sweep at 17 HP survives on one, cha
   s.meter.meter = 1;
   for (let i = 0; i < 4; i += 1) stepOnce(s);
   tapFury(s, host.side);
-  launch(s, host);
+  firstExchange(s, host);
   assert.equal(host.hp, 1);
   assert.equal(host.hard, true);
   for (let i = 0; i < 420; i += 1) {
@@ -292,10 +266,11 @@ void test('the Baler plants both charges at its perch even after bouncing off an
   assert.equal(calls, 2);
 });
 
-void test('the Diva’s second shot reaches the same thumb after her first live shot', () => {
+void test('the staged Diva’s second shot reaches the same thumb after her first live shot', () => {
   const { s } = bout(10, 10);
   const guest = s.enemies[1];
   if (!guest) assert.fail('missing guest');
+  loadBarrel(guest);
   assert.equal(guest.actor, 'diva');
   s.pony.invuln = 40;
   for (let n = 0; n < 800; n++) {
@@ -311,10 +286,11 @@ void test('the Diva’s second shot reaches the same thumb after her first live 
   assert.fail('the pair never left the barrel');
 });
 
-void test('a burst opening shot leaves its beat free for the first Diva charge', () => {
+void test('a burst staged opening shot leaves its beat free for the first Diva charge', () => {
   const { s } = bout(10, 10);
   const guest = s.enemies[1];
   if (!guest) assert.fail('missing guest');
+  loadBarrel(guest);
   const shot = launch(s, guest);
   assert.equal(wound(s, shot, 1, 'blast', 'good'), true);
   for (let n = 0; n < 60; n++) {
@@ -328,7 +304,7 @@ void test('a burst opening shot leaves its beat free for the first Diva charge',
   assert.fail('missing Diva warning');
 });
 
-void test('an opening charge stays behind the live round of either dueling boss', () => {
+void test('an opening charge stays behind the staged live round of either dueling boss', () => {
   for (const [seed, index] of [
     [1, 0],
     [9, 1],
@@ -336,6 +312,7 @@ void test('an opening charge stays behind the live round of either dueling boss'
     const { s } = bout(10, seed);
     const boss = s.enemies[index];
     if (!boss) assert.fail('missing duelist');
+    loadBarrel(boss);
     const shot = launch(s, boss);
     for (let n = 0; n < 48; n++) stepOnce(s);
     assert.equal(boss.path.type, 'lunge');
@@ -357,7 +334,9 @@ void test('the second Cuckoo windup follows a returned charge on the same tick a
       const events = stepOnce(s);
       if (events.some((e) => e.type === 'windup' && e.uid === guest.uid))
         tells.push(tick);
+      if (tick === 308)
+        assert.equal(events.find((ev) => ev.type === 'hit')?.uid, guest.uid);
     }
-    assert.deepEqual(tells, [199, 338]);
+    assert.deepEqual(tells, [163, 330]);
   }
 });

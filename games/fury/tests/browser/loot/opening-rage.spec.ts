@@ -60,6 +60,6 @@ for (const method of ['mouse', 'pad'] as const) {
   test(`a fresh ${method} hoof starts the carried Rampage after a normal perk purchase and the entire reveal`, async ({
     page,
   }) => {
-    expect(await shopWithRampage(page, method)).toBe(235);
+    expect(await shopWithRampage(page, method)).toBe(474 - 216);
   });
 }

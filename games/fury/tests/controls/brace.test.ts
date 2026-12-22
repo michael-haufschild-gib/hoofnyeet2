@@ -67,11 +67,11 @@ void test('the last tick of mercy calls for two taps before a nearer helmet recl
 });
 
 void test('a tin egg shows two taps then gives the late arrow to the returning hoof beside the charging boss', async (t) => {
-  const { s, host } = bossBout(29);
+  const { s, host } = bossBout(27);
   const { read, cue } = await lane(t, s);
   while (s.step < 255) playButtons(s);
   playButtons(s, 'L');
-  while (s.step < 302) playButtons(s);
+  while (s.step < 305) playButtons(s);
   const egg = s.enemies.find((e) => e.owner === host.uid);
   if (!egg) assert.fail('Missing opening egg');
   assert.deepEqual(read(-1), [true, false]);
@@ -81,7 +81,7 @@ void test('a tin egg shows two taps then gives the late arrow to the returning h
     playButtons(s, 'L').find((e) => e.type === 'clang')?.uid,
     egg.uid,
   );
-  while (s.step < 340) playButtons(s);
+  while (s.step < 348) playButtons(s);
   playButtons(s, 'R');
   while (s.step < 355) playButtons(s);
   assert.equal(kickable(s, egg, -1), true);

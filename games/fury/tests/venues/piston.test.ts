@@ -1,20 +1,39 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
+import type { FuryAction } from '../../src/sim/def';
+import { bossAmmo } from '../../src/sim/content/realms';
+import type { ActorId } from '../../src/sim/content/roster';
 import { stageKnockout } from '../../src/view/players/knockout';
 import { playButtons } from '../combat/entrants';
-import { bossBout } from '../combat/late-cast';
+import { perfectBot } from '../support/fury-bot';
+import { bossBout, loadBarrel } from '../combat/late-cast';
 import { standsLayout } from '../controls/stand-fixture';
 import { rehearseClimax } from '../convoy/press-stage';
 import { findPerformer } from '../headliners/rehearsal';
 
+type Collision = {
+  first: number;
+  replies?: readonly number[];
+  weapons?: readonly [ActorId, ActorId];
+};
+
 function breakfast(
   t: TestContext,
-  first: number,
+  opening: Collision | 'live',
   stride: number,
   { level = 42, width = 320, height = 568, reduced = false } = {},
-  guest?: readonly number[],
 ) {
   const { s, host } = bossBout(level - 1, 11);
+  // Only the named weapon fixtures need both retained barrels at curtain-up.
+  const collision = opening === 'live' ? undefined : opening;
+  const weapons = collision?.weapons;
+  if (weapons) {
+    const peer = s.enemies[1];
+    if (peer?.kind !== 'boss') assert.fail('Missing duet');
+    assert.deepEqual([bossAmmo(host.actor), bossAmmo(peer.actor)], weapons);
+    loadBarrel(host);
+    loadBarrel(peer);
+  }
   const start = s.step;
   const layout = standsLayout(width, height);
   const ring = rehearseClimax(t, s, layout.span);
@@ -25,18 +44,29 @@ function breakfast(
   cast.motion = reduced ? 'reduced' : 'full';
   const returns: number[] = [];
   const hurt: number[] = [];
-  const inputs: Record<number, 'L' | 'R'> = guest
-    ? {}
-    : { 276: 'L', 316: 'R', 328: 'L' };
-  inputs[first] = host.side === 1 ? 'R' : 'L';
-  for (const tick of guest ?? []) inputs[tick] = host.side === 1 ? 'L' : 'R';
+  const inputs: Record<number, 'L' | 'R'> = {};
+  const fired: [number, ActorId][] = [];
+  if (collision) {
+    if (!collision.replies)
+      Object.assign(inputs, { 276: 'L', 316: 'R', 328: 'L' });
+    inputs[collision.first] = host.side === 1 ? 'R' : 'L';
+    for (const tick of collision.replies ?? [])
+      inputs[tick] = host.side === 1 ? 'L' : 'R';
+  }
   draw();
   function through(end: number) {
     for (let n = s.step - start + 1; n <= end; n++) {
       const side = inputs[n];
-      const events = side ? playButtons(s, side) : playButtons(s);
+      const keys: FuryAction[] = side ? [side] : [];
+      if (!collision) perfectBot(s, (key) => keys.push(key));
+      const events = playButtons(s, ...keys);
       dispatch(events);
       for (const ev of events) {
+        if (ev.type === 'shot') {
+          const shot = s.enemies.find((e) => e.uid === ev.uid);
+          if (!shot) assert.fail('Missing live round');
+          fired.push([n, shot.actor]);
+        }
         if (ev.type === 'hit' && ev.returned !== undefined)
           returns.push(ev.returned);
         if (ev.type === 'hurt') hurt.push(n * ev.side);
@@ -51,13 +81,79 @@ function breakfast(
       .getChildrenByLabel('piston bite')
       .find((part) => part.visible && part.x * side > 0);
   }
-  return { ...ring, host, inputs, returns, hurt, through, bite, layout };
+  return { ...ring, host, inputs, fired, returns, hurt, through, bite, layout };
 }
+
+function toast(first: number): Collision {
+  return { first, weapons: ['burntSoul', 'yolkEye'] };
+}
+
+void test('both live kitchen bills make the toaster and blender earn their shots after the physical opener', (t) => {
+  for (const [level, release, reply, again, egg] of [
+    [42, 346, 452, 571, 607],
+    [162, 330, 432, 547, 582],
+  ] as const) {
+    const ring = breakfast(t, 'live', 4, { level });
+    const side = ring.host.side;
+    ring.through(200);
+    assert.equal(ring.host.path.type, 'lunge');
+    ring.through(reply + 20);
+    assert.deepEqual(ring.returns, [3]);
+    assert.deepEqual(ring.fired, [[release, 'burntSoul']]);
+    assert.equal(ring.bite(side), undefined);
+    ring.through(reply + 28);
+    const jaw = ring.bite(side);
+    if (!jaw) assert.fail('Missing toaster recoil on level ' + level);
+    assert.equal(findPerformer(jaw, 'tongue').visible, true);
+    assert.ok(jaw.scale.x * side < 0);
+    ring.through(736);
+    assert.deepEqual(ring.fired, [
+      [release, 'burntSoul'],
+      [again, 'burntSoul'],
+      [egg, 'yolkEye'],
+    ]);
+    assert.deepEqual(ring.returns, [3, 5, 6]);
+    for (const edge of [-1, 1]) {
+      const bite = ring.bite(edge);
+      if (!bite) assert.fail('Missing kitchen reaction on level ' + level);
+      assert.equal(findPerformer(bite, 'tongue').visible, true);
+      assert.ok(bite.getBounds().bottom < ring.layout.pads.L.y);
+    }
+    ring.through(784);
+    assert.equal(ring.bite(), undefined);
+    assert.equal(ring.bite(-1), undefined);
+    assert.deepEqual(ring.hurt, []);
+  }
+});
+
+void test('the six other physical bills show a piston on a real earned return only for the toaster', (t) => {
+  for (const [level, shot, ammo, reply, uid] of [
+    [47, 564, 'glassTear', 695, 3],
+    [67, 547, 'burntSoul', 674, 5],
+    [112, 560, 'cornEye', 684, 4],
+    [152, 547, 'codSoap', 669, 3],
+    [167, 575, 'glassTear', 700, 3],
+    [187, 547, 'burntSoul', 674, 5],
+  ] as const) {
+    const phone = { level, width: 568, height: 320, reduced: true };
+    const ring = breakfast(t, 'live', 8, phone);
+    ring.through(200);
+    assert.equal(ring.host.path.type, 'lunge');
+    ring.through(reply + 16);
+    assert.deepEqual(ring.fired, [[shot, ammo]]);
+    assert.deepEqual(ring.returns, [uid]);
+    assert.equal(ring.bite(), undefined);
+    ring.through(reply + 40);
+    assert.deepEqual(ring.hurt, []);
+    assert.equal(ring.bite(-1), undefined);
+    assert.equal(!!ring.bite(), ammo === 'burntSoul', 'Level ' + level);
+  }
+});
 
 void test('two perfect toast returns one phone frame apart show teeth on the live piston and a limp tongue on the stopped one', (t) => {
   for (const stride of [4, 8]) {
-    const armed = breakfast(t, 236, stride);
-    const stopped = breakfast(t, 240, stride);
+    const armed = breakfast(t, toast(236), stride);
+    const stopped = breakfast(t, toast(240), stride);
     for (const ring of [armed, stopped]) {
       ring.through(256);
       assert.deepEqual(ring.returns, [3]);
@@ -97,7 +193,8 @@ void test('the kitchen teeth follow the lower rivet clear of both heels and the 
     [568, 320, 4],
     [430, 235, 8],
   ] as const) {
-    const ring = breakfast(t, 236, stride, { width, height, reduced: true });
+    const phone = { width, height, reduced: true };
+    const ring = breakfast(t, toast(236), stride, phone);
     const { layout, lane } = ring;
     for (let tick = 280; tick <= 344; tick += stride) {
       ring.through(tick);
@@ -119,7 +216,8 @@ void test('the kitchen teeth follow the lower rivet clear of both heels and the 
 
 void test('a follow-up YEET to the charging toaster disarms its piston while the blender stays stopped', (t) => {
   for (const stride of [4, 8]) {
-    const ring = breakfast(t, 236, stride, { width: 568, height: 320 });
+    const phone = { width: 568, height: 320 };
+    const ring = breakfast(t, toast(236), stride, phone);
     ring.inputs[352] = 'R';
     ring.through(344);
     assert.equal(ring.host.path.type, 'lunge');
@@ -138,14 +236,21 @@ void test('a follow-up YEET to the charging toaster disarms its piston while the
 });
 
 void test('a broken slice never bites and a live returned one reaches the press only when the toast lands', (t) => {
-  const broken = breakfast(t, 234, 4);
+  const real = breakfast(t, { first: 240, replies: [277] }, 4);
+  real.inputs[435] = 'R';
+  real.through(492);
+  assert.deepEqual(real.fired, [[346, 'burntSoul']]);
+  assert.deepEqual(real.returns, []);
+  assert.deepEqual(real.hurt, []);
+  assert.equal(real.lane.getChildrenByLabel('piston bite').length, 0);
+  const broken = breakfast(t, toast(234), 4);
   broken.through(288);
   assert.equal(broken.host.path.type, 'lunge');
   assert.equal(broken.host.hp, 28);
   assert.deepEqual(broken.returns, [4]);
   assert.equal(broken.lane.getChildrenByLabel('piston bite').length, 0);
 
-  const hot = breakfast(t, 239, 1);
+  const hot = breakfast(t, toast(239), 1);
   hot.through(262);
   assert.equal(hot.bite(), undefined);
   hot.through(264);
@@ -159,9 +264,9 @@ void test('a broken slice never bites and a live returned one reaches the press 
   assert.equal(hot.bite(), undefined);
 });
 
-void test('the level 162 rematch turns the same live bite and stopped tongue toward the pony from the left', (t) => {
+void test('the level 162 loaded guns turn the same live bite and stopped tongue toward the pony from the left', (t) => {
   for (const first of [228, 232]) {
-    const ring = breakfast(t, first, 8, { level: 162 });
+    const ring = breakfast(t, toast(first), 8, { level: 162 });
     ring.through(272);
     const bite = ring.bite(-1);
     if (!bite) assert.fail('Missing left piston');
@@ -174,20 +279,21 @@ void test('the level 162 rematch turns the same live bite and stopped tongue tow
   }
 });
 
-// Level, counter on the first joint windup, both guest replies and sided hurt tick.
+// Level, host counter, guest replies, sided hurt tick and optional weapon fixture.
+// Postmaster and Claw still play the original collision on both live bills.
 const RETURNS = [
-  [47, 236, 276, 312, -380],
-  [52, 235, 274, 309, 378],
-  [67, 229, 267, 337, -404],
-  [112, 235, 274, 309, 378],
-  [152, 229, 267, 337, -404],
-  [172, 235, 274, 309, 378],
-  [187, 229, 267, 337, -404],
+  [47, 236, 276, 312, -380, ['waxSeal', 'glassTear']],
+  [52, 235, 274, 309, 378, undefined],
+  [67, 229, 267, 337, -404, ['chainPlug', 'burntSoul']],
+  [112, 235, 274, 309, 378, ['toeTeeth', 'cornEye']],
+  [152, 229, 267, 337, -404, ['friedSibling', 'codSoap']],
+  [172, 235, 274, 309, 378, undefined],
+  [187, 229, 267, 337, -404, ['chainPlug', 'burntSoul']],
 ] as const;
 
 function checkReturn(
   t: TestContext,
-  [level, first, one, two]: (typeof RETURNS)[number],
+  [level, first, one, two, , weapons]: (typeof RETURNS)[number],
   late: boolean,
   reduced: boolean,
 ) {
@@ -196,10 +302,9 @@ function checkReturn(
   const kick = first + Number(late);
   const ring = breakfast(
     t,
-    kick,
+    { first: kick, replies: [one, two], weapons },
     reduced ? 8 : 4,
     { level, width, height, reduced },
-    [one, two],
   );
   const { side } = ring.host;
   ring.through(kick + 16);
@@ -223,7 +328,7 @@ function checkReturn(
   return ring.hurt;
 }
 
-void test('a one-tick shift of the first perfect return distinguishes a live rush from a stopped one in all seven close calls', (t) => {
+void test('a one-tick shift of the first perfect return distinguishes a live rush from a stopped one in two billed and five staged collisions', (t) => {
   for (const entry of RETURNS) {
     for (const reduced of [false, true]) {
       assert.deepEqual(checkReturn(t, entry, false, reduced), [entry[4]]);
@@ -233,7 +338,12 @@ void test('a one-tick shift of the first perfect return distinguishes a live rus
 });
 
 void test('a second HOOF stops the armed Commodore without leaving a bite on the rail', (t) => {
-  const ring = breakfast(t, 229, 8, { level: 67 }, [267, 337]);
+  const ring = breakfast(
+    t,
+    { first: 229, replies: [267, 337], weapons: ['chainPlug', 'burntSoul'] },
+    8,
+    { level: 67 },
+  );
   ring.inputs[376] = 'L';
   ring.through(368);
   assert.equal(ring.host.path.type, 'lunge');
@@ -245,8 +355,13 @@ void test('a second HOOF stops the armed Commodore without leaving a bite on the
   assert.deepEqual(ring.hurt, []);
 });
 
-void test('the same Rites and Dove bill with a full beat between the windup and seal needs no extra jaws', (t) => {
-  const ring = breakfast(t, 264, 4, { level: 167 }, []);
+void test('the staged Rites and Dove volley with a full beat between the windup and seal needs no extra jaws', (t) => {
+  const ring = breakfast(
+    t,
+    { first: 264, replies: [], weapons: ['waxSeal', 'glassTear'] },
+    4,
+    { level: 167 },
+  );
   ring.through(304);
   assert.deepEqual(ring.returns, [3]);
   assert.equal(ring.host.path.type, 'hold');

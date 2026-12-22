@@ -8,7 +8,7 @@ import { pressTicket } from '../../src/view/headliners/epitaph';
 import { marchingSheep, playButtons } from '../combat/entrants';
 import { findPerformer } from '../headliners/rehearsal';
 import { shoeTip } from '../rigs/shoe-tip';
-import { manualPair, pressStage } from './press-stage';
+import { manualPair, pressStage, returnStage } from './press-stage';
 
 function expectBreakup(stage: ReturnType<typeof pressStage>) {
   const { first, last } = stage;
@@ -38,7 +38,7 @@ void test('both pistons cock with the first charge and recoil behind the two sur
   assert.equal(cards[0]?.title, 'MEAT PRESS!');
   assert.equal(cards[0]?.sub, 'KICK BOTH SIDES');
   if (a.path.type !== 'lunge') assert.fail('missing charge');
-  stage.advance(Math.round((a.at - s.time - a.path.span) / STEP));
+  stage.advance(Math.floor((a.at - s.time - a.path.span) / STEP));
   assert.deepEqual(positions(), [-264, 264]);
   stage.strike('both', false);
   bothShoes(stage);
@@ -215,7 +215,7 @@ void test('a separated wide-stage winner takes the first boss off the live roste
 });
 
 void test('a perfect returning heart reaches the paid boss before the press takes it off the lane', (t) => {
-  const stage = pressStage(t);
+  const stage = returnStage(t);
   const { s, a, first, cast, lane } = stage;
   const shot = s.enemies.find((e) => e.kind === 'shot' && e.owner === a.uid);
   if (!shot) assert.fail('no opening volley');
@@ -334,13 +334,13 @@ void test('the second boss can still kill the pony and release both jaws without
 });
 
 void test('two ordinary manual kills with full health bosses settle the original purse with one finish', (t) => {
-  const clash = 1734;
+  const clash = 2244;
   const stage = manualPair(t, 42, 11, 500, clash);
   const { s, exits, sounds } = stage;
   assert.equal(s.phase, 'clear');
   assert.equal(s.tally.hurts, 0);
   assert.deepEqual(exits, [
-    ['blender', 'kick', 'rail', 1624],
+    ['blender', 'kick', 'rail', 2024],
     ['toasterBoss', 'kick', 'clash', clash],
   ]);
   stage.advance(60);

@@ -13,7 +13,7 @@ import {
 import { createFury, stepFury } from '../../src/sim/sim';
 import type { FuryState } from '../../src/sim/types/types';
 import { marchingSheep } from '../combat/entrants';
-import { bossBout } from '../combat/late-cast';
+import { bossBout, firstExchange } from '../combat/late-cast';
 
 function shift() {
   const s = createFury({ seed: 88, perks: ['fridge'] });
@@ -30,21 +30,19 @@ function later(s: FuryState, time: number) {
 
 void test('a coil can interrupt an exposed lunge but leaves the boss to show its attack from the perch', () => {
   const { s, host } = bossBout(6);
-  host.hp = 4;
-  host.d = 250;
-  host.x = host.side * host.d;
-  host.ammo = 0;
-  host.path = { type: 'hold', d: 250 };
+  const before = host.hp;
+  while (host.path.type === 'arc' && s.step < 240) stepFury(s);
+  assert.equal(host.path.type, 'hold');
+  assert.equal(host.d, 250);
   s.gadgets = [{ id: 'coil', level: 1, next: 0 }];
-  stepGadgets(s);
-  assert.equal(host.hp, 4);
-  host.path = { type: 'lunge', span: 0.45, d: 250 };
-  host.at = s.time + 0.39;
-  host.d = 229;
-  host.x = host.side * host.d;
-  s.gadgets = [{ id: 'coil', level: 1, next: 0 }];
-  stepGadgets(s);
-  assert.equal(host.hp, 3);
+  stepFury(s);
+  assert.equal(host.hp, before);
+  firstExchange(s, host);
+  assert.equal(host.path.type, 'lunge');
+  assert.equal(host.hp, before);
+  while (s.step < 240 && host.hp === before) stepFury(s);
+  assert.equal(host.hp, before - 1);
+  assert.equal(host.path.type, 'hold');
   assert.equal(s.events.find((ev) => ev.type === 'gadget')?.target, host.uid);
 });
 

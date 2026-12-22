@@ -5,13 +5,14 @@ import { furyControls } from '../../src/controls';
 import { venueAt } from '../../src/sim/content/venues';
 import { specialReady } from '../../src/sim/combat/charge';
 import { specialCost } from '../../src/sim/types/special';
+import type { FuryEvent } from '../../src/sim/types/types';
 import { STEP } from '../../src/sim/tuning';
 import { BeltGravity } from '../../src/view/controls/gravity';
 import { CastView } from '../../src/view/cast';
 import { PonyView } from '../../src/view/pony-view';
 import { TapeView } from '../../src/view/tape';
 import { playButtons } from '../combat/entrants';
-import { bossBout } from '../combat/late-cast';
+import { bossBout, loadBarrel } from '../combat/late-cast';
 import { knockoutScreen, knockoutStage } from '../interval/knockout';
 import { mountPainting, midwayScene } from '../scenery/workshop';
 import { stepOnce } from '../support/fury-bot';
@@ -30,13 +31,8 @@ function turn(width: number, height: number, inset = false) {
 
 async function ceilingCast(t: TestContext) {
   letteringCanvas(t);
-  const { s, host } = bossBout(28, 11, 0, [
-    'helmet',
-    'wig',
-    'honk',
-    'heavy',
-    'spikes',
-  ]);
+  const kit = ['helmet', 'wig', 'honk', 'heavy', 'spikes'] as const;
+  const { s, host } = bossBout(28, 11, 0, [...kit]);
   const { stage, art } = await knockoutStage(t, false);
   s.tally.style = s.checkpoint.tally.style = 30;
   await Promise.all([bookCompany(), art.prepareStop(s.route, s.stop, s.perks)]);
@@ -60,7 +56,18 @@ async function ceilingCast(t: TestContext) {
     assert.deepEqual(layout.pads, furyControls(v).pads);
     return layout;
   };
-  return { s, host, stage, art, pony, tape, resize, pose };
+  const cast = new CastView(stage.actors, stage.floor, art);
+  t.after(() => cast.clear());
+  function draw(fire?: { owner: number; uid: number }) {
+    const { layout } = stage;
+    if (fire) {
+      cast.fire(s, fire.owner, fire.uid);
+      cast.enter(s, fire.uid, layout.span);
+    }
+    cast.update(s, s.time, STEP, layout.span);
+    pose(STEP);
+  }
+  return { s, host, stage, art, pony, tape, resize, pose, cast, draw };
 }
 
 void test('ten hats stay on the moving head and clear POWER and SPECIAL throughout the Yolk Belt lift and a held rotation', async (t) => {
@@ -209,26 +216,31 @@ void test('the live hiccup catches the airborne shell with one spray rooted to t
   );
 });
 
-async function firingLine(t: TestContext) {
-  const rig = await ceilingCast(t);
-  const { stage, art, pose, s } = rig;
-  const cast = new CastView(stage.actors, stage.floor, art);
-  t.after(() => cast.clear());
-  function draw(fire?: { owner: number; uid: number }) {
-    const { layout } = stage;
-    if (fire) {
-      cast.fire(s, fire.owner, fire.uid);
-      cast.enter(s, fire.uid, layout.span);
-    }
-    cast.update(s, s.time, STEP, layout.span);
-    pose(STEP);
+void test('Ray rolls without a phantom round as the inverted Postmaster charges across a phone turn', async (t) => {
+  const { s, host, stage, resize, draw } = await ceilingCast(t);
+  resize(turn(320, 568));
+  for (let tick = 1; tick <= 225; tick++) {
+    if (tick === 148) resize(turn(568, 320, true));
+    const launched = stepOnce(s).some((e) => e.type === 'shot');
+    assert.equal(launched, false);
+    draw();
+    if (tick < 134) continue;
+    const wheel = stage.actors.getChildByLabel('rolling rind', true);
+    if (!wheel?.visible) assert.fail('Missing Ray');
+    const box = wheel.getBounds();
+    assert.ok(box.width > 32 && box.maxY < stage.layout.pads.L.y, 't=' + tick);
   }
-  return { ...rig, cast, draw };
-}
+  assert.equal(host.bout?.move, 'roll');
+  assert.equal(s.enemies[1]?.bout?.move, 'catch');
+});
 
-void test('Ray and the Postmaster hand off both plated rounds through the same inverted muzzle as the phone turns', async (t) => {
-  const { s, host, stage, resize, cast, draw } = await firingLine(t);
+void test('the staged lava and stamp hand off their plates at the inverted muzzles as the phone turns', async (t) => {
+  const { s, host, stage, resize, cast, draw } = await ceilingCast(t);
   assert.equal(host.actor, 'ray');
+  const post = s.enemies[1];
+  if (post?.actor !== 'postmaster') assert.fail('Missing Postmaster');
+  loadBarrel(host);
+  loadBarrel(post);
   const launches: string[] = [];
   resize(turn(320, 568));
   for (let i = 0; i < 200; i++) {
@@ -262,29 +274,25 @@ void test('Ray and the Postmaster hand off both plated rounds through the same i
   assert.deepEqual(launches, ['lavaYolk', 'stampEgg']);
 });
 
-void test('the whole opening lava yolk and its tin lip rise clear of the short phone controls', async (t) => {
-  const { s, stage, resize, draw } = await firingLine(t);
+void test('the whole staged lava yolk and its tin lip rise clear of the short phone controls', async (t) => {
+  const { s, host, stage, resize, draw } = await ceilingCast(t);
+  loadBarrel(host);
   const layout = resize(turn(568, 320));
   const edge = Math.min(layout.pads.P.y, layout.pads.S.y);
   let high = 0;
   for (let i = 0; i < 232; i++) {
-    const fire = stepOnce(s).find((ev) => ev.type === 'shot');
-    draw(fire);
+    draw(stepOnce(s).find((ev) => ev.type === 'shot'));
     const shot = stage.actors.getChildByLabel('lavaYolk');
     if (!shot?.visible) continue;
     const plate = stage.actors
       .getChildrenByLabel('tin helmet')
       .find((p) => p.x * shot.x > 0);
     if (!plate) assert.fail('The first shot needs its tin helmet');
-    high = Math.max(high, shot.getGlobalPosition().y);
-    assert.ok(
-      shot.getGlobalPosition().y + shot.height * layout.zoom * 0.38 < edge,
-      'the yolk leaves the power key visible',
-    );
-    assert.ok(
-      plate.getGlobalPosition().y + plate.height * layout.zoom * 0.45 < edge,
-      'the metal rim leaves both keys visible',
-    );
+    const y = shot.getGlobalPosition().y;
+    const rim = plate.getGlobalPosition().y;
+    high = Math.max(high, y);
+    assert.ok(y + shot.height * layout.zoom * 0.38 < edge, 'clear POWER');
+    assert.ok(rim + plate.height * layout.zoom * 0.45 < edge, 'clear both');
   }
   assert.ok(high > layout.roof + 250 * layout.zoom);
 });
@@ -323,6 +331,7 @@ void test('L L POWER SPECIAL across two phone turns fires once with a full bank 
   const hat = pony.view.getChildByLabel('helmet', true);
   const stack = pony.view.getChildByLabel('hats', true);
   if (!hat || !stack) assert.fail('Missing earned kit');
+  const fired = (ev: FuryEvent) => ev.type === 'special' && ev.stage === 'fire';
   const issue = (slot: number, key: 'P' | 'L' | 'sDown') => {
     while (s.step < start + slot * 19) {
       stepOnce(s);
@@ -330,8 +339,7 @@ void test('L L POWER SPECIAL across two phone turns fires once with a full bank 
     }
     const events = playButtons(s, key);
     for (const ev of events) if (ev.type === 'kick') pony.kick(s, ev);
-    return events.filter((ev) => ev.type === 'special' && ev.stage === 'fire')
-      .length;
+    return events.filter(fired).length;
   };
   const start = s.step;
   assert.equal(issue(0, 'L') + issue(1, 'L') + issue(2, 'P'), 0);
@@ -340,10 +348,7 @@ void test('L L POWER SPECIAL across two phone turns fires once with a full bank 
   const layout = resize(turn(480, 300, true));
   const pending = playButtons(s, 'sUp');
   for (let tick = 0; tick < 3; tick++) pending.push(...playButtons(s));
-  const fires = pending.filter(
-    (ev) => ev.type === 'special' && ev.stage === 'fire',
-  );
-  assert.equal(fires.length, 1);
+  assert.equal(pending.filter(fired).length, 1);
   assert.equal(specialReady(s), true);
   assert.deepEqual(s.meter.special?.footwork, { code: 'LLRR.LL', side: -1 });
   for (let i = 0; i < 90; i++) {
@@ -351,9 +356,6 @@ void test('L L POWER SPECIAL across two phone turns fires once with a full bank 
     assert.ok(hat.getBounds().maxY < layout.pads.P.y);
     assert.ok(stack.getBounds().maxY < layout.pads.S.y);
     assert.equal(hat.parent?.label, 'headstall');
-    assert.equal(
-      stepOnce(s).some((ev) => ev.type === 'special' && ev.stage === 'fire'),
-      false,
-    );
+    assert.equal(stepOnce(s).some(fired), false);
   }
 });

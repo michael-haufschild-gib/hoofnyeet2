@@ -5,17 +5,17 @@ import { wound } from '../../src/sim/combat/blast';
 import { stageKnockout } from '../../src/view/players/knockout';
 import type { Show } from '../../src/view/show';
 import { fitLayout } from '../../src/view/stage';
-import { bossBout, bossLaunch } from '../combat/late-cast';
+import { bossBout, firstExchange } from '../combat/late-cast';
 import { sparringRing } from '../headliners/rehearsal';
 import { stepOnce } from '../support/fury-bot';
 import { furySoundPage } from '../support/sound-page';
 
 function lastPlate(t: TestContext, level: number, nuke: boolean) {
   const { s, host } = bossBout(level - 1);
-  bossLaunch(s, host);
+  firstExchange(s, host);
   const guest = s.enemies.find((e) => e.kind === 'boss' && e.uid !== host.uid);
   if (guest) {
-    bossLaunch(s, guest);
+    firstExchange(s, guest);
     wound(s, guest, guest.hp, 'kick', 'perfect');
     stepOnce(s);
     assert.equal(s.phase, 'boss');

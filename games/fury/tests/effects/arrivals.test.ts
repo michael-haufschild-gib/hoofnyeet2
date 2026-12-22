@@ -17,7 +17,7 @@ import { Incoming, Pads } from '../../src/view/pads';
 import { fitLayout } from '../../src/view/stage';
 import { TapeView } from '../../src/view/tape';
 import { marchingSheep, playButtons } from '../combat/entrants';
-import { bossBout, bossLaunch } from '../combat/late-cast';
+import { armedLead, bossBout, bossLaunch } from '../combat/late-cast';
 import { playFury, stepOnce } from '../support/fury-bot';
 import { letteringCanvas } from '../support/lettering';
 import { bookCompany } from '../../src/view/openers/booking';
@@ -311,8 +311,8 @@ void test('a cake past the beat warns the correct thumb for both a perfect retur
   }
 });
 
-void test('the first toast keeps its warning on the small key while the next toast owns the timing ring', (t) => {
-  const { s, host } = bossBout(17, 820);
+void test('the first of two staged toasts keeps its warning on the small key while the next toast owns the timing ring', (t) => {
+  const { s, host } = armedLead(17, 820);
   const first = bossLaunch(s, host);
   while (s.time < first.at + 0.18) stepOnce(s);
   const { cast, draw, pads } = offstage(t, s);

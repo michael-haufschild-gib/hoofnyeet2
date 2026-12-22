@@ -323,6 +323,8 @@ export function callRetry(
 // An interception can clear a volley without costing its owner a tooth.
 function hasRound(s: FuryState, boss: Enemy) {
   if (boss.ammo > 0) return true;
+  if (boss.bout && !boss.count) return true;
+  if (boss.bout && boss.count === 1 && boss.path.type === 'lunge') return true;
   for (const e of s.enemies)
     if (e.kind === 'shot' && e.owner === boss.uid) return true;
   return false;

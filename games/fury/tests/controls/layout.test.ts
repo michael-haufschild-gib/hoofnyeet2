@@ -10,7 +10,7 @@ import { Banner } from '../../src/view/banner';
 import { FuryArt } from '../../src/view/art';
 import { CastMember } from '../../src/view/players/member';
 import { headlinerRoom } from '../../src/view/headliners/dais';
-import { bossBout, bossLaunch } from '../combat/late-cast';
+import { bossBout, bossLaunch, firstExchange } from '../combat/late-cast';
 import { stepOnce } from '../support/fury-bot';
 import { posterLines } from '../support/lettering';
 import { scoreboard } from './stand-fixture';
@@ -297,7 +297,7 @@ void test('both short-screen armour plates keep their own space as the nuke open
   s.tally.coins = 354687;
   s.tally.score = s.checkpoint.tally.score = 200635970;
   for (const call of ['NUKE · WAIT FOR 2', 'NUKE BOTH!']) {
-    if (call === 'NUKE BOTH!') bossLaunch(s, host);
+    if (call === 'NUKE BOTH!') firstExchange(s, host);
     for (const v of SHALLOW) {
       const layout = fitLayout(v);
       hud.update(s, layout, 0);

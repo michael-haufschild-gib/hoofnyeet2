@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { entryTime } from '../../src/sim/chart/compose';
 import { PERCH, wound } from '../../src/sim/combat/blast';
 import { oppositionLeft, specialReady } from '../../src/sim/combat/charge';
 import { kickable } from '../../src/sim/combat/kick';
@@ -15,7 +14,14 @@ import type {
   SuperId,
 } from '../../src/sim/types/types';
 import { stepOnce } from '../support/fury-bot';
-import { bossBout, bossLaunch } from './late-cast';
+import {
+  barrelBout,
+  bossBout,
+  expectedRunUp,
+  bossLaunch,
+  firstExchange,
+  loadBarrel,
+} from './late-cast';
 
 function grounded(actor: Enemy) {
   assert.equal(actor.d, PERCH, actor.actor + ' at ' + actor.x);
@@ -34,35 +40,48 @@ function pressAuto(s: FuryState, side: Side, weapon: SuperId = 'nuke') {
   );
 }
 
-void test('a Nuclear Option on two audited arrivals detonates the chosen ammunition and singes the other boss once', () => {
-  for (const side of [-1, 1] as const) {
-    const { s } = bossBout(55, 11, 0, ['auditor']);
-    const struck = s.enemies.find((e) => e.side === side);
-    const other = s.enemies.find((e) => e.side !== side);
-    if (!struck || !other) assert.fail('missing second barrel');
-    const start = other.hp;
-    pressAuto(s, side);
-    assert.equal(s.meter.sweep.side, 0);
-    assert.equal(struck.intercepted?.damage, 30);
-    assert.equal(other.intercepted?.damage, 2);
-    const events = [];
-    for (let t = 0; t < 180; t++) events.push(...stepOnce(s));
-    const killed = events.filter((e) => e.type === 'kill' && e.backfire);
-    assert.deepEqual(
-      killed.map((e) => e.type === 'kill' && e.uid),
-      [struck.uid],
-    );
-    assert.equal(
-      events.some((e) => e.type === 'shot' && e.owner === other.uid),
-      true,
-    );
-    assert.equal(other.hp, start - 2);
-    assert.equal(other.intercepted, undefined);
-  }
+void test('a Nuclear Option singes the other audited boss once and detonates the chosen round only when staged', () => {
+  for (const open of [bossBout, barrelBout])
+    for (const side of [-1, 1] as const) {
+      const { s } = open(55, 11, 0, ['auditor']);
+      const struck = s.enemies.find((e) => e.side === side);
+      const other = s.enemies.find((e) => e.side !== side);
+      if (!struck || !other) assert.fail('missing second barrel');
+      const start = other.hp;
+      pressAuto(s, side);
+      assert.equal(s.meter.sweep.side, 0);
+      assert.equal(struck.intercepted?.damage, 30);
+      assert.equal(other.intercepted?.damage, 2);
+      const events = [];
+      for (let t = 0; t < 180; t++) events.push(...stepOnce(s));
+      const killed = events.filter(
+        (e) => e.type === 'kill' && e.kind === 'boss',
+      );
+      const knocked = killed[0];
+      if (knocked?.type !== 'kill') assert.fail('missing audited kill');
+      assert.equal(
+        knocked.backfire,
+        open === bossBout ? undefined : bossAmmo(struck.actor),
+      );
+      assert.deepEqual(
+        killed.map((e) => e.type === 'kill' && e.uid),
+        [struck.uid],
+      );
+      assert.equal(
+        events.some((e) =>
+          open === bossBout
+            ? e.type === 'windup' && e.uid === other.uid
+            : e.type === 'shot' && e.owner === other.uid,
+        ),
+        true,
+      );
+      assert.equal(other.hp, start - 2);
+      assert.equal(other.intercepted, undefined);
+    }
 });
 
-void test('a special pressed after lethal hits on both barrels stays banked even before the first backfire plays', () => {
-  for (const stop of [19, 46, 55]) {
+void test('a special pressed after two lethal hits stays banked before either death or a live backfire', () => {
+  for (const stop of [19, 27, 46, 55]) {
     const { s, host } = bossBout(stop, 11, 0, stop === 19 ? [] : ['auditor']);
     if (host.path.type !== 'arc') assert.fail('opening leap');
     const ready = host.path.at + host.path.span * 0.72;
@@ -107,8 +126,8 @@ void test('a singed partner or a Sun that will survive its own blast keeps a rea
   assert.equal(specialReady(unprotected.s), false);
 });
 
-void test('waiting for both audited loads earns two backfires with one kick and a solo entrance takes full damage', () => {
-  const { s, host } = bossBout(55, 11, 0, ['auditor']);
+void test('waiting for both staged audited loads earns two backfires with one kick and a solo entrance takes full damage', () => {
+  const { s, host } = barrelBout(55, 11, 0, ['auditor']);
   if (host.path.type !== 'arc') assert.fail('opening leap');
   const reveal = host.path.at + host.path.span * 0.7;
   while (s.time + STEP < reveal) stepOnce(s);
@@ -145,7 +164,7 @@ void test('an ignored charge recoils completely before the next planted warning,
           assert.fail('missing charge at ' + stop);
         grounded(actor);
         assert.ok(ev.at - s.time - actor.path.span >= 0.22 - 1e-7);
-        assert.equal(actor.path.span, 0.45);
+        assert.equal(actor.path.span, expectedRunUp(actor));
         warnings++;
       }
       for (const e of s.enemies) {
@@ -177,13 +196,17 @@ void test('either member of a duet can be intercepted first, leaving a single li
       for (let i = 0; i < 215; i++) actions.push(...stepOnce(s));
       const kill = actions.find((e) => e.type === 'kill' && e.uid === out.uid);
       if (kill?.type !== 'kill') assert.fail(out.actor);
-      assert.equal(kill.backfire, bossAmmo(out.actor));
+      assert.equal(kill.backfire, out.bout ? undefined : bossAmmo(out.actor));
       assert.equal(
         actions.some((ev) => ev.type === 'shot' && ev.owner === out.uid),
         false,
       );
       assert.equal(
-        actions.some((ev) => ev.type === 'shot' && ev.owner === live.uid),
+        actions.some((ev) =>
+          live.bout
+            ? ev.type === 'windup' && ev.uid === live.uid
+            : ev.type === 'shot' && ev.owner === live.uid,
+        ),
         true,
       );
       assert.equal(s.phase, 'boss');
@@ -196,12 +219,13 @@ void test('either member of a duet can be intercepted first, leaving a single li
   }
 });
 
-void test('a clean kick on the last live guest’s scrambled eye grants one return and ends the duet', () => {
+void test('a clean kick on the last staged guest’s scrambled eye grants one return and ends the duet', () => {
   const { s, host } = bossBout(17);
   const other = s.enemies[1];
   if (!other) assert.fail('missing previous act');
   assert.equal(other.actor, 'blender');
   wound(s, host, host.hp, 'special', 'perfect');
+  loadBarrel(other);
   const shot = bossLaunch(s, other);
   assert.equal(shot.actor, 'yolkEye');
   assert.equal(wound(s, other, other.hp - 1, 'blast', 'good'), false);
@@ -256,25 +280,6 @@ void test('a long uninterrupted clock and a fresh checkpoint announce the same t
   }
 });
 
-void test('the first headliner gets to wind up and its first projectile reaches the pony before support arrives', () => {
-  for (const stop of [1, 2, 3, 7, 8, 19, 25, 46, 55]) {
-    const { s, host } = bossBout(stop);
-    const entrance = Math.min(...s.chart.map(entryTime));
-    const opening = bossLaunch(s, host);
-    assert.ok(opening.at < entrance, host.actor + ' gets the opening shot');
-    let windup = false;
-    while (s.time < entrance) {
-      const events = stepOnce(s);
-      if (events.some((ev) => ev.type === 'windup' && ev.uid === host.uid)) {
-        windup = true;
-        break;
-      }
-    }
-    assert.equal(windup, true, host.actor + ' winds up alone');
-    assert.ok(entrance < s.since + 6, host.actor + ' has timely backup');
-  }
-});
-
 void test('a woodchipper sunk into a fresh overtime headliner leaves the boss fighting and its partner untouched', () => {
   const { s, host } = bossBout(55);
   const guest = s.enemies[1];
@@ -293,7 +298,7 @@ void test('a woodchipper sunk into a fresh overtime headliner leaves the boss fi
   assert.equal(guest.hp, guest.maxHp);
 });
 
-void test('a lane sweep leaves armour for a return on late Suns both in the air and after the first shot', () => {
+void test('a lane sweep leaves armour for a return on late Suns both in the air and after the first attack', () => {
   for (const [stop, damage] of [
     [0, 3],
     [11, 8],
@@ -309,16 +314,16 @@ void test('a lane sweep leaves armour for a return on late Suns both in the air 
     pressAuto(opener.s, opener.host.side, 'chipper');
     assert.equal(opener.host.intercepted?.damage, damage, 'arrival ' + stop);
     const { s, host } = bossBout(stop);
-    bossLaunch(s, host);
+    firstExchange(s, host);
     pressAuto(s, host.side, 'vortex');
-    assert.equal(host.hp, host.maxHp - damage, 'after launch ' + stop);
+    assert.equal(host.hp, host.maxHp - damage, 'after opening ' + stop);
   }
 });
 
 void test('an audited Brenda survives a full-strength sweep and a nuclear hit still deals thirty-two', () => {
   const { s, host } = bossBout(59, 11, 0, ['auditor']);
   assert.equal(host.maxHp, 61);
-  bossLaunch(s, host);
+  firstExchange(s, host);
   pressAuto(s, host.side, 'laser');
   assert.equal(host.hp, 29);
   const bomb = bossBout(59, 11, 0, ['auditor']);
@@ -328,7 +333,7 @@ void test('an audited Brenda survives a full-strength sweep and a nuclear hit st
 
 void test('the final knockout gives the judges their full sitting after a second and a quarter of recoil', () => {
   const { s, host } = bossBout(1);
-  bossLaunch(s, host);
+  firstExchange(s, host);
   wound(s, host, host.hp, 'kick', 'perfect');
   stepOnce(s);
   assert.equal(s.phase, 'clear');
@@ -341,7 +346,7 @@ void test('the final knockout gives the judges their full sitting after a second
 void test('a third-tour boss keeps one plate against a chipper and a nuke can finish a damaged shell', () => {
   for (const stop of [22, 24]) {
     const { s, host } = bossBout(stop);
-    bossLaunch(s, host);
+    firstExchange(s, host);
     wound(s, host, host.hp - 1, 'return', 'perfect');
     pressAuto(s, host.side, 'chipper');
     assert.equal(s.enemies.includes(host), stop === 24);
@@ -352,7 +357,7 @@ void test('a third-tour boss keeps one plate against a chipper and a nuke can fi
     }
   }
   const { s, host } = bossBout(24);
-  bossLaunch(s, host);
+  firstExchange(s, host);
   pressAuto(s, host.side);
   assert.equal(s.enemies.includes(host), true);
   assert.equal(host.hp, 1);

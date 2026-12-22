@@ -127,15 +127,16 @@ void test('a paid performance still gets its live announcement at the crest', (t
 });
 
 void test('the Mothership crossing clears an old triple but keeps the live SPECIAL over a new double', (t) => {
-  const { banner, read, to, cry } = flyover(t, 11, 4);
-  to(638);
+  const { banner, read, to, cry, s } = flyover(t, 11, 4);
+  to(550);
   cry(3);
-  assert.deepEqual(read(to(656)), ['TRIPLE YEET']);
-  assert.deepEqual(read(to(670)), []);
+  assert.deepEqual(read(to(568)), ['TRIPLE YEET']);
+  assert.deepEqual(read(to(584)), []);
+  assert.equal(s.enemies.find((e) => e.kind === 'boss')?.path.type, 'arc');
   const { name, cry: punchline } = SPECIALS.copter;
   banner.show({ title: name, move: 'special', sub: punchline });
   cry();
-  assert.deepEqual(read(to(699), true), [name, punchline]);
+  assert.deepEqual(read(to(604), true), [name, punchline]);
 });
 
 void test('an urgent counter still gets its live announcement at the crest', (t) => {

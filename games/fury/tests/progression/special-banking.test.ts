@@ -7,10 +7,12 @@ import {
   nextSpecial,
 } from '../../src/sim/combat/charge';
 import { GUARD_TICKS, SPECIAL_TICKS } from '../../src/sim/combat/special';
+import { kickable } from '../../src/sim/combat/kick';
 import { furySim } from '../../src/sim/def';
 import type { FuryEvent } from '../../src/sim/types/types';
 import { chargedWave, marchingSheep, playButtons } from '../combat/entrants';
 import { bossBout } from '../combat/late-cast';
+import { playFury } from '../support/fury-bot';
 
 function casts(events: FuryEvent[]) {
   return events.flatMap((ev) =>
@@ -178,17 +180,20 @@ void test('a boss death cancels the urge to spend a saved special on a leftover 
     ['L', 'S'],
     ['S', 'L'],
   ] as const) {
-    const { s, host } = bossBout(3);
-    const extra = marchingSheep(s, s.time, 1);
-    s.tally.hits = 20;
-    host.hp = 1;
-    host.side = -1;
-    host.next = s.time + 1;
-    host.at = s.time;
-    host.ammo = 0;
-    host.path = { type: 'lunge', d: 250, span: 0.45 };
+    const { s, host } = bossBout(3, 6);
+    playFury(s, () => host.hp === 1 && kickable(s, host, -1), 12);
+    const extra = s.enemies.find((e) => e.kind !== 'boss' && kickable(s, e, 1));
+    assert.equal(extra?.actor, 'moderator');
+    assert.equal(host.hp, 1);
+    assert.equal(specialReady(s), true);
     const events = playButtons(s, ...actions);
     assert.equal(s.phase, 'clear');
+    assert.deepEqual(
+      events.flatMap((ev) =>
+        ev.type === 'kill' && ev.uid === host.uid ? [ev.cause] : [],
+      ),
+      ['kick'],
+    );
     assert.equal(specialCharge(s), specialCost(s.stop));
     assert.deepEqual(casts(events), []);
     assert.deepEqual(

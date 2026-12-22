@@ -8,7 +8,7 @@ import { Gauge } from '../../src/view/controls/gauge';
 import { createFury } from '../../src/sim/sim';
 import { STEP } from '../../src/sim/tuning';
 import { marchingSheep, playButtons } from '../combat/entrants';
-import { bossBout, bossLaunch } from '../combat/late-cast';
+import { bossBout, bossLaunch, firstExchange } from '../combat/late-cast';
 import { stepOnce } from '../support/fury-bot';
 import { posterLines } from '../support/lettering';
 import { scoreboard, standsLayout } from './stand-fixture';
@@ -59,14 +59,14 @@ void test('an armed nuke shows when to wait and chimes once when the second barr
   assert.equal(read()[0], 'NEXT KICK · WOODCHIPPER');
 });
 
-void test('the two-boss nuke call stays legible through the first pitch and clears on a lethal shot', async (t) => {
+void test('the two-boss nuke call stays legible through the first strike and clears on a lethal shot', async (t) => {
   const { s, host } = bossBout(46, 1028, 0, ['auditor']);
   const { read, hud } = await scoreboard(t, s);
   s.meter.armed = true;
   s.meter.weapon = 'nuke';
   s.meter.meter = 1;
   const short = standsLayout(568, 320);
-  bossLaunch(s, host);
+  firstExchange(s, host);
   assert.equal(read()[0], 'NUKE BOTH!');
   for (let i = 0; i < 48; i++) playButtons(s);
   assert.equal(hud.update(s, short, 1 / 30), false);
@@ -97,18 +97,19 @@ void test('a solo arrival names the open AUTO shot and keeps both hooves free to
   const right = playButtons(s, 'R');
   assert.equal(right.find((e) => e.type === 'super')?.side, 1);
   assert.equal(host.intercepted?.damage, 32);
-  bossLaunch(s, host);
+  firstExchange(s, host);
   assert.equal(host.hp, 58);
   assert.equal(read()[0], 'AUTO · EVIL EYE');
 });
 
-void test('an opening shot keeps the same AUTO cue until an opposite escort can enter the sweep', async (t) => {
+void test('an opening charge keeps the same AUTO cue until an opposite escort can enter the sweep', async (t) => {
   const { s, host } = bossBout(59, 419);
   const { read } = await scoreboard(t, s);
   s.meter.weapon = 'jaws';
   s.meter.armed = true;
   assert.equal(read()[0], 'KICK LEFT · DENTAL PLAN');
-  assert.equal(bossLaunch(s, host).side, -1);
+  firstExchange(s, host);
+  assert.equal(host.side, -1);
   assert.equal(read(568, 320)[0], 'LEFT · DENTAL PLAN');
   const escort = s.chart[0];
   if (!escort) assert.fail('missing first escort');
@@ -137,7 +138,7 @@ void test('a live threat across the ring, a nuke and a final shell leave the bos
   const other = marchingSheep(s, s.time + 0.5, -1);
   assert.equal(read()[0], 'NEXT KICK · EVIL EYE');
   wound(s, other, 1, 'kick', 'good');
-  bossLaunch(s, host);
+  firstExchange(s, host);
   wound(s, host, host.hp, 'blast', 'good');
   assert.equal(host.hard, true);
   assert.equal(read()[0], 'NEXT KICK · EVIL EYE');
@@ -286,7 +287,7 @@ void test('the fourth boss trades its name for double kicks on repeat through a 
   const { s, host } = bossBout(3);
   const { read } = await scoreboard(t, s);
   assert.equal(read()[2], 'HR GOOSE');
-  bossLaunch(s, host);
+  firstExchange(s, host);
   host.count = 20;
   assert.equal(read(568, 320)[2], 'KICKS ×2');
 });
@@ -327,7 +328,7 @@ void test('the boss carries a readable damage strip through its entrance, a thre
 });
 
 void test('both bosses keep a one-kick goal through a whiff and phone turn until a return drops only its owner', async (t) => {
-  const { s, host } = bossBout(24);
+  const { s, host } = bossBout(27);
   const guest = s.enemies[1];
   if (!guest) assert.fail('missing partner');
   bossLaunch(s, guest);
@@ -352,6 +353,7 @@ void test('both bosses keep a one-kick goal through a whiff and phone turn until
   for (let i = 0; i < 60; i++) playButtons(s);
   assert.equal(host.d, 250);
   assert.deepEqual(read().slice(2), ['1 KICK AWAY', '1 KICK AWAY']);
+  while (s.step < 309) playButtons(s);
   const finish = playButtons(s, 'L').find(
     (e) => e.type === 'kill' && e.uid === host.uid,
   );

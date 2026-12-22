@@ -28,7 +28,7 @@ import {
 } from '../../src/view/players/program';
 import { PERK_IDS } from '../../src/sim/types/perk-ids';
 import { openingIcons } from '../../src/view/gear/loadout';
-import { bossBout, bossLaunch } from '../combat/late-cast';
+import { armedLead, bossBout, bossLaunch } from '../combat/late-cast';
 
 void test('the first tutorial previews both kicks then admits its whole soundtrack without later guests', () => {
   const s = createFury({ seed: 11, tutorial: true });
@@ -104,7 +104,7 @@ void test('a resumed opening takes its own field, free crew, purchased gear and 
 
 void test('the active company covers both bosses even when the returning guest finishes the whole entrance alone', () => {
   for (let stop = 0; stop < 60; stop++) {
-    const { s, host } = bossBout(stop);
+    const { s } = bossBout(stop);
     const loaded = levelSounds(s);
     const hosts = s.enemies.filter((e) => e.kind === 'boss');
     for (const boss of hosts) {
@@ -118,12 +118,14 @@ void test('the active company covers both bosses even when the returning guest f
         );
       }
     }
-    const shot = bossLaunch(s, host);
+    // Catalogue a release separately, even on a bill with no thrown weapon.
+    const { s: volley, host } = armedLead(stop);
+    const shot = bossLaunch(volley, host);
     const rule = FURY_CUES.on.shot;
     if (!rule) throw new Error('Missing volley cue');
     const ev = { type: 'shot', uid: shot.uid, owner: host.uid } as const;
     const at = { cue: 'shot', key: 'volley', whenS: 0 };
-    const plan = planCue(rule, ev, s, at, stream(11, 'volley', stop));
+    const plan = planCue(rule, ev, volley, at, stream(11, 'volley', stop));
     assert.ok(
       loaded.some((id) => id === plan?.sound),
       host.actor,

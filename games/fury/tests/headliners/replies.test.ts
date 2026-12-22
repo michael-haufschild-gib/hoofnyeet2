@@ -11,7 +11,7 @@ import { marchingSheep, playButtons } from '../combat/entrants';
 import { counterStage, sparringRing } from './rehearsal';
 import { wound } from '../../src/sim/combat/blast';
 import { STEP } from '../../src/sim/tuning';
-import { bossBout, bossLaunch } from '../combat/late-cast';
+import { barrelBout, bossBout, bossLaunch } from '../combat/late-cast';
 import { stepOnce } from '../support/fury-bot';
 
 void test('the shoe sends a real cake back to its moving owner on either side and a mistimed kick never does', (t) => {
@@ -177,9 +177,9 @@ void test('a ten-tick hitch keeps the Sun’s own disc in the burst and a reset 
   assert.equal(cast.headliner(host.uid)?.destroyed, false);
 });
 
-void test('one Rampage kick returns both toasts for double damage and leaves the untouched eggs to burst at the pony', (t) => {
+void test('one Rampage kick returns both staged toasts for double damage and leaves the untouched eggs to burst at the pony', (t) => {
   const { cast, pony, lane, extras, show, flung } = counterStage(t);
-  const { s, host } = bossBout(17, 820);
+  const { s, host } = barrelBout(17, 820);
   const first = bossLaunch(s, host);
   const guest = s.enemies.find((e) => e.actor === 'blender');
   if (!guest) throw new Error('Missing Blender');

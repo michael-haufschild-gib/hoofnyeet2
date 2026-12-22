@@ -101,7 +101,9 @@ void test('only the braced side rings when a helper excused the opposite swing',
 
 for (const hz of [10, 12])
   void test(`the level 40 pair answers each parry at ${hz} Hz without the half-second crowd gate`, async (t) => {
-    const { s } = bossBout(39);
+    const { s } = bossBout(39, 1);
+    const bosses = s.enemies.filter((e) => e.kind === 'boss').map((e) => e.uid);
+    const answered = new Set<number>();
     const start = s.step;
     const hear = await microphone(t, s);
     const ticks: number[] = [];
@@ -112,16 +114,20 @@ for (const hz of [10, 12])
           ? playButtons(s, i++ % 2 ? 'L' : 'R')
           : playButtons(s);
       const clips = hear(events);
-      const direct = events.some(
+      const direct = events.find(
         (ev) => ev.type === 'clang' && ev.side !== undefined,
       );
-      if (direct) ticks.push(s.step);
+      if (direct?.type === 'clang') {
+        ticks.push(s.step);
+        if (bosses.includes(direct.uid)) answered.add(direct.uid);
+      }
       assert.equal(
         clips.filter((x) => x === 'tooth-plink').length,
-        Number(direct),
+        direct ? 1 : 0,
       );
       if (direct) assert.equal(clips.includes('kick'), false);
     }
+    assert.equal(answered.size, 2);
     assert.ok(ticks.length >= 6);
     assert.ok(ticks.some((tick, i) => tick - (ticks[i - 1] ?? 0) === 120 / hz));
   });

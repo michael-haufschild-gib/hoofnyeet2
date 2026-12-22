@@ -3,6 +3,7 @@ import { PERCH } from '../../sim/combat/blast';
 import type { EnemyPlacement } from '../../sim/combat/paths';
 import { SPAWN, STRIKE } from '../../sim/tuning';
 import type { Enemy } from '../../sim/types/types';
+import { perchPull } from '../openers/perch';
 import type { Layout } from '../controls/layout';
 import { Aura } from '../shaders/aura';
 import type { Headliner } from './headliner';
@@ -23,11 +24,6 @@ function enterStage(at: EnemyPlacement, span: number, progress: number) {
   at.d = PERCH - brake * 17 + (span + 225 - PERCH + 17) * drive;
   at.x = at.side * at.d;
   at.y = 0;
-}
-
-/** Fraction of the boss's natural size lost to the depth of the phone perch. @hot */
-export function perchPull(span: number) {
-  return 0.26 * ease.smoothstep((390 - span) / 100);
 }
 
 /** A vault travels between the two painted perches. Only a grounded weapon needs
@@ -56,6 +52,10 @@ export function seatHeadliner(
   }
   if (boss.entrance < 1) enterStage(at, span, boss.entrance);
   const scale = fitHeadliner(e, at, span);
+  if (e.bout && arc.type !== 'arc' && !e.ammo) {
+    at.x = at.side * (STRIKE + scale * (PERCH - STRIKE - boss.axle));
+    return scale;
+  }
   const reach = at.side * (at.x + boss.contact.x * scale);
   const clear = Math.max(0, 28 + at.d * 0.39 - reach);
   at.x += at.side * clear * ease.smoothstep((PERCH - at.d) / 58);
@@ -79,4 +79,29 @@ export function fitHeadliner(e: Enemy, at: EnemyPlacement, span: number) {
   const scale = 1 - pull * (boss ? 1 : ease.smoothstep(depth / 52));
   at.y *= scale;
   return scale;
+}
+
+/** Begin in the actual phone-scaled opening. From the crest, the worker owns its full lane. @hot */
+export function leaveHatch(
+  e: Enemy,
+  time: number,
+  span: number,
+  body: { x: number; y: number; h: number; sprite: Headliner['view'] },
+) {
+  const path = e.path;
+  if (!e.job || path.type !== 'arc' || !path.fromY) return;
+  const w = 1 - ease.smoothstep((time - path.at) / (path.span * 0.42));
+  if (w <= 0) return;
+  const pull = perchPull(span);
+  const x = path.from * (1 - pull) + Math.sign(path.from) * pull * STRIKE;
+  if (e.job === 'union') {
+    const emerge = 1 - w * (path.at > e.born ? 0.72 : 0.6);
+    body.y += body.h * (1 - emerge) * 0.47;
+    body.sprite.scale.x *= emerge;
+    body.sprite.scale.y *= emerge;
+    body.h *= emerge;
+  }
+  const y = -(1 - pull) * path.fromY - body.h * 0.47;
+  body.x += (x - body.x) * w;
+  body.y += (y - body.y) * w;
 }

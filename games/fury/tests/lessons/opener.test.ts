@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { afterglowTicks } from '../../src/sim/combat/special';
 import { createFury } from '../../src/sim/sim';
+import { STEP } from '../../src/sim/tuning';
 import { awardWindow } from '../../src/sim/types/lessons';
 import { coverGuide } from '../../src/ui/moves/cover';
 import { playButtons } from '../combat/entrants';
@@ -81,6 +82,19 @@ void test('a sold-out verdict quotes the next fight’s Fresh opener through tra
   assert.equal(afterglowTicks(s), 168);
   playButtons(s);
   assert.equal(s.meter.guard, undefined);
+});
+
+void test('a verdict at tick 3742 reveals the award after exactly 150 ticks despite fractional seconds', () => {
+  const visible = (age: number) =>
+    awardWindow({
+      phase: 'clear',
+      since: 3742 * STEP,
+      time: (3742 + age) * STEP,
+    });
+  assert.deepEqual(
+    [visible(149), visible(150), visible(151)],
+    [false, true, true],
+  );
 });
 
 void test('the first wider crowd already skips a just-paid move and a one-tick rest in the won fight and shop', () => {

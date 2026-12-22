@@ -2,15 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { tinGuard } from '../../src/sim/combat/carry';
 import { kickable } from '../../src/sim/combat/kick';
-import type { FuryState } from '../../src/sim/types/types';
 import { playButtons } from '../combat/entrants';
-import { bossBout, bossLaunch } from '../combat/late-cast';
-
-function punchAt(s: FuryState, tick: number, key: 'L' | 'R') {
-  while (s.step < tick - 1 && s.phase === 'boss') playButtons(s);
-  assert.equal(s.step, tick - 1);
-  return playButtons(s, key);
-}
+import { bossBout, bossLaunch, bossPunch } from '../combat/late-cast';
 
 void test('level 28 caps only the closing round of each headliner’s opening volley', () => {
   const earlier = bossBout(26);
@@ -38,9 +31,9 @@ void test('the Postmaster’s tin egg blocks one tick before recovery and flies 
   for (const tick of [306, 307]) {
     const { s, host } = bossBout(27);
     const egg = bossLaunch(s, host);
-    const miss = punchAt(s, 256, 'L');
+    const miss = bossPunch(s, 256, 'L');
     assert.equal(miss.find((e) => e.type === 'kick')?.grade, 'whiff');
-    const counter = punchAt(s, tick, 'L');
+    const counter = bossPunch(s, tick, 'L');
     assert.equal(
       counter.find((e) => e.type === 'clang')?.uid,
       tick === 306 ? egg.uid : undefined,
@@ -49,7 +42,7 @@ void test('the Postmaster’s tin egg blocks one tick before recovery and flies 
       .filter((e) => e.type === 'hit')
       .find((e) => e.returned === egg.uid);
     assert.equal(back?.uid, tick === 307 ? host.uid : undefined);
-    const other = punchAt(s, 349, 'R');
+    const other = bossPunch(s, 349, 'R');
     assert.equal(other.find((e) => e.type === 'kick')?.grade, 'perfect');
     while (s.step < 380) playButtons(s);
     assert.equal(s.tally.hurts, tick === 306 ? 1 : 0);
@@ -58,34 +51,32 @@ void test('the Postmaster’s tin egg blocks one tick before recovery and flies 
 
 function charge(miss: number) {
   const { s, host } = bossBout(29);
-  punchAt(s, 303, 'L');
-  punchAt(s, 341, 'R');
-  const out = punchAt(s, miss, 'L');
+  const out = bossPunch(s, miss, 'L');
   assert.equal(out.find((e) => e.type === 'kick')?.grade, 'whiff');
-  while (s.step < 455) playButtons(s);
+  while (s.step < 314) playButtons(s);
   assert.equal(host.actor, 'exorcyst');
   assert.equal(kickable(s, host, -1), true);
   return { s, host };
 }
 
 void test('a level 30 charge remembers the first miss it sees and buys a reply before contact', () => {
-  for (const miss of [401, 402, 403]) {
+  for (const miss of [237, 238, 239]) {
     const { s, host } = charge(miss);
     const hp = host.hp;
     const out = playButtons(s, 'L');
     const glance = out.find((e) => e.type === 'clang');
-    assert.equal(glance?.uid, miss >= 402 ? host.uid : undefined);
-    assert.equal(hp - host.hp, miss >= 402 ? 0 : 2);
+    assert.equal(glance?.uid, miss >= 238 ? host.uid : undefined);
+    assert.equal(hp - host.hp, miss >= 238 ? 0 : 2);
     assert.equal(s.tally.hurts, 0);
-    while (s.step < 496) playButtons(s);
+    while (s.step < 388) playButtons(s);
     assert.equal(s.tally.hurts, 0);
     const hit = playButtons(s).find((e) => e.type === 'hurt');
-    assert.equal(hit?.uid, miss >= 402 ? host.uid : undefined);
+    assert.equal(hit?.uid, miss >= 238 ? host.uid : undefined);
   }
 });
 
 void test('the charging boss keeps the plate separate from bracing and always yields to an earned move', () => {
-  const { s, host } = charge(420);
+  const { s, host } = charge(253);
   assert.equal(host.hard, undefined);
   assert.equal(tinGuard(s, host), 'braced');
   s.stop = 28;

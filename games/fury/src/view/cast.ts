@@ -1,7 +1,7 @@
 import { circuitLength } from '../sim/content/worlds';
-import { type Container, GraphicsContext, type PointData } from 'pixi.js';
+import type { Container, PointData } from 'pixi.js';
 import type { FuryCues } from '../audio/player';
-import { plusOneAt } from '../sim/content/realms';
+import { CastingOffice } from './openers/bout/company';
 import type { Enemy, FuryEvent, FuryState, Side } from '../sim/types/types';
 import type { FuryArt } from './art';
 import { FlumeDive } from './flume/swim';
@@ -12,9 +12,9 @@ import { Torches } from './gear/torches';
 import { winningDelay } from './pony/strike';
 import { CounterTargets } from './headliners/counter';
 import { Headliner, armouredRound } from './headliners/headliner';
-import { alignBowl, borrowedFace, fallen, type Remains } from './players/fall';
+import { alignBowl, borrowedFace, type Remains } from './players/fall';
 import { Blows, type Collision } from './players/impact';
-import { CastMember } from './players/member';
+import type { CastMember } from './players/member';
 import { Player } from './players/player';
 import { leadsLane } from './players/runway';
 import { Soapbox } from './players/soapbox';
@@ -44,7 +44,7 @@ export class CastView {
   private readonly cap = new HatSpot();
   private readonly layer: Container;
   private readonly shadows: Container;
-  private readonly shade = new GraphicsContext();
+  private readonly casting = new CastingOffice();
   private readonly art: FuryArt;
   private readonly tethers = new Tethers();
   private readonly torches: Torches;
@@ -66,7 +66,7 @@ export class CastView {
     this.cues = cues;
     this.layer = layer;
     this.shadows = shadows;
-    shadows.once('destroyed', () => this.shade.destroy());
+    shadows.once('destroyed', () => this.casting.shade.destroy());
     this.art = art;
     this.torches = new Torches(layer);
     this.tins = new TinHats(layer, art.get(TIN_HAT));
@@ -84,10 +84,7 @@ export class CastView {
     // A discharged spring keeps its ticket for the catch on the far side.
     const rider = prior?.pitch?.take()?.part;
     if (prior) this.drop(e.uid);
-    const undead =
-      e.kind === 'boss' && e.actor === plusOneAt(s.route, s.stop)?.actor;
-    const { art, shade } = this;
-    const member = new CastMember(art, s, e, undead, rider ?? held, shade);
+    const member = this.casting.cast(this.art, s, e, rider ?? held);
     if (member.player instanceof Player) member.player.setMotion(this.motion);
     if (rider) member.release = { x: rider.view.x, y: rider.view.y };
     this.layer.addChild(member.sprite);
@@ -394,8 +391,8 @@ export class CastView {
   take(uid: number, tumble = false): Remains | null {
     const member = this.members.get(uid);
     if (!member) return null;
-    const remains = fallen(member, this.art, this.blows.busy(uid), tumble);
-    if (member.recipient) remains.recipient = member.recipient;
+    const held = this.blows.busy(uid);
+    const remains = this.casting.take(member, this.art, held, tumble);
     if (remains.player) this.release(uid);
     else this.drop(uid);
     return remains;
@@ -405,6 +402,7 @@ export class CastView {
   clear() {
     this.knocked = -1;
     this.impactTime = 0;
+    this.casting.clear();
     this.pending.clear();
     this.dive?.dispose();
     this.dive = null;

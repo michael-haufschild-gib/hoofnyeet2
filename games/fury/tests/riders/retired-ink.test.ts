@@ -7,7 +7,7 @@ import { Banner } from '../../src/view/banner';
 import { BossGauge } from '../../src/view/controls/gauge';
 import type { inkLabel } from '../../src/view/controls/keycap';
 import { TapeView } from '../../src/view/tape';
-import { bossBout, bossLaunch } from '../combat/late-cast';
+import { bossBout, firstExchange } from '../combat/late-cast';
 import { scoreboard, standsLayout } from '../controls/stand-fixture';
 import { stepOnce } from '../support/fury-bot';
 import { letteringCanvas } from '../support/lettering';
@@ -34,7 +34,7 @@ void test('level 185 keeps both names through the last visible scar, then hands 
   const { s, host } = bossBout(184);
   const guest = s.enemies[1];
   if (!guest) assert.fail('missing Frostbite');
-  bossLaunch(s, guest);
+  firstExchange(s, guest);
   const { hud, read } = await scoreboard(t, s);
   read(1366, 1024);
   const plates = hud.view.children.filter((c) => c instanceof BossGauge);
@@ -60,7 +60,8 @@ void test('level 185 keeps both names through the last visible scar, then hands 
   draw(87);
   assert.equal(hud.purse.visible, true);
   const receipt = hud.purse.children.filter(canvas).map((line) => line.text);
-  assert.deepEqual(receipt, ['K.O.  +38,300', '+51']);
+  assert.equal(s.tally.bosses, 2);
+  assert.deepEqual(receipt, ['K.O.  +38,000', '+51']);
   read(390, 844);
   assert.deepEqual(retired, names);
   draw(306);

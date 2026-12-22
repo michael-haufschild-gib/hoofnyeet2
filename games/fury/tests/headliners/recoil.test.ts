@@ -10,14 +10,19 @@ import { hasAct } from '../../src/sim/content/bosses';
 import { STEP } from '../../src/sim/tuning';
 import type { SunDisc } from '../../src/view/fx/sun';
 import { HeadlinerPerformance } from '../../src/view/headliners/performance';
-import { bossBout, bossLaunch } from '../combat/late-cast';
+import {
+  bossBout,
+  bossLaunch,
+  firstExchange,
+  loadBarrel,
+} from '../combat/late-cast';
 import { stepOnce } from '../support/fury-bot';
 import { findPerformer, sparringRing } from './rehearsal';
 
 function crossing(stop: number, seed: number) {
   const { s, host } = bossBout(stop, seed);
   if (!hasAct(host.actor)) assert.fail(host.actor);
-  bossLaunch(s, host);
+  firstExchange(s, host);
   while (host.ammo && s.step < 300) stepOnce(s);
   assert.equal(host.ammo, 0);
   const span = s.grid.beat * 1.5;
@@ -52,7 +57,7 @@ function part(act: HeadlinerPerformance, name: string) {
   };
 }
 
-void test('the returning Rent Cock pulls his gloved hand back and dips the trapped shell between shots on either wing at 15 Hz', (t) => {
+void test('a loaded Rent Cock pulls his gloved hand back and dips the trapped shell between shots on either wing at 15 Hz', (t) => {
   const { cast } = sparringRing(t, 290);
   // Two sampling phases of the first wait on Shellac Falls.
   for (const [seed, first, side] of [
@@ -62,6 +67,7 @@ void test('the returning Rent Cock pulls his gloved hand back and dips the trapp
     const { s } = bossBout(25, seed);
     const rent = s.enemies.find((e) => e.actor === 'rent');
     if (!rent) assert.fail('Missing Rent Cock');
+    loadBarrel(rent);
     assert.equal(rent.side, side);
     cast.update(s, s.time, 0, 290);
     const body = cast.headliner(rent.uid);
@@ -278,7 +284,7 @@ void test('a blast without a hoof signal earns one full recoil from each headlin
   for (let stop = 0; stop < 36; stop++) {
     const { s, host } = bossBout(stop);
     if (!hasAct(host.actor)) assert.fail(host.actor);
-    bossLaunch(s, host);
+    firstExchange(s, host);
     const watching = new HeadlinerPerformance(host.actor);
     const late = new HeadlinerPerformance(host.actor);
     watching.update(s, host, s.time);

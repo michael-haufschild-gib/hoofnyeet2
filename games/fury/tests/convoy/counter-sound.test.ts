@@ -9,7 +9,7 @@ import { directCombat } from '../../src/view/director';
 import { COUNTER_FLIGHT } from '../../src/view/headliners/counter';
 import type { Show } from '../../src/view/show';
 import { playButtons } from '../combat/entrants';
-import { bossBout, bossLaunch } from '../combat/late-cast';
+import { barrelBout, bossBout, bossLaunch } from '../combat/late-cast';
 import { sparringRing } from '../headliners/rehearsal';
 import { furySoundPage } from '../support/sound-page';
 
@@ -18,8 +18,9 @@ function waitFor(s: FuryState, tick: number) {
   assert.equal(s.phase, 'boss');
 }
 
-function firstVolley(first?: number) {
-  const { s, host } = bossBout(29);
+// A same-clock projectile + lunge collision needs a deliberately loaded suit.
+function stagedVolley(first?: number) {
+  const { s, host } = barrelBout(29);
   const egg = bossLaunch(s, host);
   if (first) {
     let tick = first;
@@ -105,12 +106,87 @@ async function hear(t: TestContext, s: FuryState) {
   return { take, fly, notes, extras };
 }
 
-void test('one unpaid command sounds one rebound for each of its saved and covered boss rounds before the two receivers answer', async (t) => {
-  const { s } = firstVolley(272);
-  const { take, notes, fly, extras } = await hear(t, s);
-  assert.deepEqual(take(), ['saved']);
-  assert.deepEqual(notes(), ['rebound']);
+async function savedRound(t: TestContext, s: FuryState) {
+  const recording = await hear(t, s);
+  assert.deepEqual(recording.take(), ['saved']);
+  assert.deepEqual(recording.notes(), ['rebound']);
+  recording.fly(1);
+  return recording;
+}
+
+function liveAct(stop: number) {
+  const { s, host } = bossBout(stop);
+  let tick = stop === 51 ? 239 : 245;
+  const hand = stop === 51 ? 'L' : 'R';
+  for (const tap of [hand, hand, 'P', 'sDown'] as const) {
+    waitFor(s, tick - 1);
+    playButtons(s, tap);
+    tick += 20;
+  }
+  waitFor(s, tick - 13);
+  playButtons(s, 'sUp');
+  assert.equal(
+    s.meter.special?.footwork?.code,
+    stop === 51 ? 'LLRR.LL' : 'LLRR.RR',
+  );
+  return { s, host };
+}
+
+void test('the real Postmaster and Claw sound a saved stamp and a covered pod with one paid receipt and no guard on the intervening swipe', async (t) => {
+  const { s, host } = liveAct(51);
+  const guest = s.enemies[1];
+  if (!guest) assert.fail('missing Claw');
+  assert.deepEqual([host.actor, guest.actor], ['postmaster', 'claw']);
+  const hp = [host.hp, guest.hp];
+  waitFor(s, 347);
+  const { take, notes, fly, extras } = await savedRound(t, s);
+  const strike = playButtons(s);
+  assert.equal(strike.find((e) => e.type === 'hit')?.kind, 'shot');
+  assert.equal(
+    strike.some((e) => e.type === 'bonk'),
+    false,
+  );
+  waitFor(s, 415);
+  assert.deepEqual(take(), ['covered']);
+  extras.update(0.2);
   fly(1);
+  assert.deepEqual(notes(), ['rebound', 'splat', 'rebound', 'splat']);
+  assert.deepEqual([host.hp + 1, guest.hp + 1], hp);
+  assert.equal(s.tally.hurts, 0);
+});
+
+void test('a paid guard answers the real hundredth charge and both subsequent Claw pods exactly once', async (t) => {
+  const { s, host } = liveAct(99);
+  waitFor(s, 346);
+  const receipt = playButtons(s);
+  assert.deepEqual(
+    receipt.filter((e) => e.type === 'footwork').map((e) => e.code),
+    ['LLRR.RR'],
+  );
+  const { take, notes, extras, fly } = await hear(t, s);
+  const before = host.hp;
+  for (const tick of [355, 381, 416]) {
+    waitFor(s, tick - 1);
+    assert.deepEqual(take(), ['covered']);
+    if (tick === 355) assert.equal(host.hp, before - 1);
+    else {
+      fly(1);
+      extras.update(0.2);
+    }
+  }
+  assert.deepEqual(notes(), [
+    'rebound',
+    'rebound',
+    'splat',
+    'rebound',
+    'splat',
+  ]);
+  assert.equal(s.tally.hurts, 0);
+});
+
+void test('one unpaid command sounds one rebound for each of its saved and covered boss rounds before the two receivers answer', async (t) => {
+  const { s } = stagedVolley(272);
+  const { take, notes, fly, extras } = await savedRound(t, s);
   waitFor(s, 393);
   assert.deepEqual(take(), ['covered']);
   assert.deepEqual(notes(), ['rebound', 'splat', 'rebound']);
@@ -121,7 +197,7 @@ void test('one unpaid command sounds one rebound for each of its saved and cover
 
 for (const paid of [false, true])
   void test(`a ${paid ? 'paid' : 'fresh'} trailing guard answers two simultaneous lanes once each and shares one distant impact`, async (t) => {
-    const { s, egg } = firstVolley();
+    const { s, egg } = stagedVolley();
     const next = s.enemies.find(
       (e) => e.kind === 'shot' && e.side !== egg.side,
     );
@@ -141,7 +217,7 @@ for (const paid of [false, true])
   });
 
 void test('a paid command still answers a charging boss with one bonk and one point of damage', async (t) => {
-  const { s, host } = firstVolley(252);
+  const { s, host } = stagedVolley(252);
   waitFor(s, 373);
   const hp = host.hp;
   const { take, notes } = await hear(t, s);
@@ -151,7 +227,7 @@ void test('a paid command still answers a charging boss with one bonk and one po
 });
 
 void test('a Dung Fu return keeps the projectile sound without a guard receipt', async (t) => {
-  const { s } = firstVolley();
+  const { s } = stagedVolley();
   s.tally.hits = 20;
   s.tally.drawnSpecial = 'dung';
   const { take, notes, fly } = await hear(t, s);
@@ -161,7 +237,7 @@ void test('a Dung Fu return keeps the projectile sound without a guard receipt',
 });
 
 void test('a plain guard sounds once and bats the round away without hurting its owner', async (t) => {
-  const { s, egg, host } = firstVolley();
+  const { s, egg, host } = stagedVolley();
   const hp = host.hp;
   s.meter.guard = { atHit: s.tally.hits, untilTick: s.step + 120 };
   const { take, notes } = await hear(t, s);
@@ -172,7 +248,7 @@ void test('a plain guard sounds once and bats the round away without hurting its
 });
 
 void test('a right perfect and a left guard on the same tick keep both returns and the credited hoof', async (t) => {
-  const { s } = firstVolley();
+  const { s } = stagedVolley();
   s.meter.guard = {
     atHit: s.tally.hits,
     untilTick: s.step + 120,

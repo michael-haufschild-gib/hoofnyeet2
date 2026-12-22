@@ -14,7 +14,7 @@ import { headlinerRoom } from '../../src/view/headliners/dais';
 import { CastMember } from '../../src/view/players/member';
 import { fitLayout } from '../../src/view/stage';
 import { marchingSheep } from '../combat/entrants';
-import { bossBout, bossLaunch } from '../combat/late-cast';
+import { bossBout, bossLaunch, loadBarrel } from '../combat/late-cast';
 import { knockoutScreen } from '../interval/knockout';
 import { perfectBot, stepOnce } from '../support/fury-bot';
 import { findPerformer, sparringRing } from './rehearsal';
@@ -269,6 +269,8 @@ void test('a fast second throw travels less than half a round per 30 Hz frame an
   ] as const) {
     const { cast } = sparringRing(t, span);
     const { s, host } = bossBout(stop, 11);
+    if (stop !== 50) loadBarrel(host);
+    else assert.equal(host.actor, 'claw');
     cast.update(s, s.time, STEP, span);
     const held = cast.headliner(host.uid)?.getChildByLabel('loaded');
     if (!held) assert.fail('Missing barrel on ' + host.actor);
@@ -305,10 +307,11 @@ void test('a fast second throw travels less than half a round per 30 Hz frame an
   }
 });
 
-void test('Brenda releases the second egg in front of her hand while the first keeps the live lane', (t) => {
+void test('Brenda releases a staged second egg in front of her hand while the first keeps the live lane', (t) => {
   const span = 290;
   const { cast, pony, lane } = sparringRing(t, span);
   const { s, host } = bossBout(35);
+  loadBarrel(host);
   const shot = bossLaunch(s, host);
   cast.update(s, s.time, STEP, span);
   const first = lane.getChildByLabel('dawnEgg');

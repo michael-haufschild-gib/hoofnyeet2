@@ -1,3 +1,4 @@
+import { beginBout } from './content/fights';
 import { countInRetry, retryWaiting, retryNumber } from './retry';
 import { revealSeconds } from './types/career';
 import { raiseRampart } from './chart/rampart';
@@ -167,13 +168,14 @@ export function composeEscort(s: FuryState, open?: number) {
   scheduleChart(s, notes, open);
 }
 
-/** A loaded boss drops onto its perch. Stagger the guest's opening shot. */
+/** A headliner drops onto its perch. The clock can steal the opening exchange. */
 function summon(
   s: FuryState,
   cast: { actor: ActorId; side: Side },
   role: BossRole,
 ) {
   const side = cast.side;
+  const bout = beginBout(s, cast.actor, role);
   const boss = enlist(s, {
     at: 0,
     side,
@@ -182,7 +184,8 @@ function summon(
     v: 0,
     hp: bossArmour(s.route, s.stop, s.mods.bossHp, role),
     flips: 0,
-    ammo: bossAct(cast.actor).second ? 2 : 1,
+    ammo: bout ? 0 : bossAct(cast.actor).second ? 2 : 1,
+    ...(bout ? { bout } : {}),
     cloak: false,
     wait: false,
     size: 1,
@@ -218,8 +221,9 @@ function startBoss(s: FuryState) {
     const far = { actor: guest.actor, side: other };
     last = summon(s, far, 'guest');
   }
-  // Reserve the last volley, its counter and the first charge for the bosses.
-  composeEscort(s, last.next + (last.ammo + 3.25) * s.grid.beat);
+  // Changing the first move must never bring the paid escorts forward.
+  const bars = bossAct(last.actor).second ? 5.25 : 4.25;
+  composeEscort(s, last.next + bars * s.grid.beat);
   s.events.push({ type: 'wave', wave: s.wave, boss: true });
   enter(s, 'boss');
   if (guest) raiseRampart(s);

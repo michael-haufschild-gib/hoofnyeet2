@@ -17,7 +17,14 @@ import { CONTACT, STEP, STRIKE } from '../../src/sim/tuning';
 import type { Enemy } from '../../src/sim/types/types';
 import { stepOnce } from '../support/fury-bot';
 import { marchingSheep } from './entrants';
-import { bossBout, bossLaunch, ENCORES } from './late-cast';
+import {
+  armedLead,
+  bossBout,
+  bossLaunch,
+  ENCORES,
+  firstExchange,
+  loadBarrel,
+} from './late-cast';
 
 const TOUR = standardRoute();
 const PAIRS = [15, 17, 18, 22, 24, 27, 31, 36];
@@ -110,10 +117,10 @@ function flight(shot: Enemy, boss: Enemy) {
   return sample.join(',');
 }
 
-void test('all twenty-four new opening volleys trace distinct paths from the actual hand and charge after one or two counterable shots', () => {
+void test('all twenty-four staged weapon volleys trace distinct paths from the actual hand and charge after one or two counterable shots', () => {
   const flights = new Set<string>();
   for (const [i, [actor]] of ENCORES.entries()) {
-    const { s, host } = bossBout(i + 12);
+    const { s, host } = armedLead(i + 12);
     assert.equal(host.actor, actor);
     const count = PAIRS.includes(i + 13) ? 2 : 1;
     assert.equal(host.ammo, count);
@@ -146,9 +153,9 @@ void test('all twenty-four new opening volleys trace distinct paths from the act
   assert.equal(flights.size, 24);
 });
 
-void test('the heart rolls on the floor, the frozen teeth bounce three times and the toaster fires straight up before spitting sideways', () => {
+void test('the staged heart rolls on the floor, the frozen teeth bounce three times and the toaster fires straight up before spitting sideways', () => {
   const shoot = (level: number) => {
-    const { s, host } = bossBout(level - 1);
+    const { s, host } = armedLead(level - 1);
     return bossLaunch(s, host);
   };
   const heart = shoot(13);
@@ -175,9 +182,9 @@ void test('the heart rolls on the floor, the frozen teeth bounce three times and
   assert.equal(at(wheel, 0.6).y, 0);
 });
 
-void test('a perfect kick hits the owner of every later opening weapon exactly once without inventing a second return', () => {
+void test('a perfect kick hits the owner of every staged late weapon exactly once without inventing a second return', () => {
   for (const [i, [actor, ammo]] of ENCORES.entries()) {
-    const { s, host } = bossBout(i + 12);
+    const { s, host } = armedLead(i + 12);
     const shot = bossLaunch(s, host);
     assert.equal(shot.actor, ammo);
     while (s.time + STEP < shot.at) stepOnce(s);
@@ -193,9 +200,9 @@ void test('a perfect kick hits the owner of every later opening weapon exactly o
   }
 });
 
-void test('a lethal special on the entrance bursts the loaded round on its perch and cancels any second throw', () => {
+void test('a lethal special on the entrance bursts each staged round on its perch and cancels any second throw', () => {
   for (const [i, [actor, ammo]] of ENCORES.entries()) {
-    const { s, host } = bossBout(i + 12);
+    const { s, host } = armedLead(i + 12);
     assert.equal(wound(s, host, 100, 'special', 'perfect'), false);
     const events = [];
     for (let tick = 0; tick < 230; tick++) events.push(...stepOnce(s));
@@ -219,6 +226,19 @@ void test('an entrance hit cracking the last shell costs the Sun its second thro
       const { s, host } = bossBout(stop);
       const hp = host.maxHp;
       wound(s, host, shatter ? hp + 1 : 2, 'super', 'perfect');
+      if (host.bout) {
+        assert.equal(host.ammo, 0);
+        assert.equal(host.hp, hp);
+        firstExchange(s, host);
+        assert.equal(host.hp, shatter ? 1 : hp - 2);
+        assert.equal(host.hard, shatter ? true : undefined);
+        assert.equal(host.path.type, 'lunge');
+        assert.equal(
+          s.enemies.some((e) => e.kind === 'shot'),
+          false,
+        );
+        continue;
+      }
       assert.equal(host.ammo, 2);
       assert.equal(host.hp, hp);
       const first = bossLaunch(s, host);
@@ -241,11 +261,12 @@ void test('an entrance hit cracking the last shell costs the Sun its second thro
   }
 });
 
-void test('a burst round from the returning cuckoo still reserves its beat through the charge', () => {
+void test('a burst round from the staged returning cuckoo still reserves its beat through the charge', () => {
   const { s } = bossBout(24, 4);
   const guest = s.enemies[1];
   if (!guest) assert.fail('missing guest');
   assert.equal(guest.actor, 'cuckoo');
+  loadBarrel(guest);
   s.pony.invuln = 30;
   const calls = [];
   for (let n = 0; n < 1200; n++) {
@@ -263,8 +284,8 @@ void test('a burst round from the returning cuckoo still reserves its beat throu
     assert.ok(t - (calls[i - 1] ?? 0) >= 0.205, 'reused beat ' + t);
 });
 
-void test('a late grunt yields Brenda’s first on-beat counter during mercy and takes priority when it expires', () => {
-  const { s, host } = bossBout(35);
+void test('a late grunt yields Brenda’s staged first counter during mercy and takes priority when it expires', () => {
+  const { s, host } = armedLead(35);
   const egg = bossLaunch(s, host);
   // The opening volley no longer comes with a mob. Pay for the mercy
   // window with a real hit from the opposite lane.

@@ -1,3 +1,4 @@
+import { missedBout } from './boss/replies';
 import { closeFuryClock } from '../clock';
 import { bossFightOver, explode, PERCH, purge, wound } from './blast';
 import { redeemSpecial } from './charge';
@@ -41,8 +42,10 @@ function remove(s: FuryState, e: Enemy) {
 
 /** Bounces an attacker off the pony; a boss goes back to its perch instead. */
 function repel(s: FuryState, e: Enemy) {
-  if (e.kind === 'boss') retreat(e, s.time, PERCH);
-  else remove(s, e);
+  if (e.kind === 'boss') {
+    missedBout(e, s.time);
+    retreat(e, s.time, PERCH);
+  } else remove(s, e);
 }
 
 /**
@@ -309,6 +312,7 @@ function contactDue(e: Enemy) {
   // A successful shove starts at the old coordinate. Its victim is already receding.
   return (
     !e.shove &&
+    !e.bout?.free &&
     e.path.type !== 'arc' &&
     e.path.type !== 'hold' &&
     e.d <= CONTACT_EDGE

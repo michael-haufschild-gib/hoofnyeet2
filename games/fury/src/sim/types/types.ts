@@ -1,3 +1,4 @@
+import type { BossBout } from './fight';
 import type { Rampart } from './rampart';
 import type { Demolition, KickSite } from './demolition';
 import type { SuperId } from './auto';
@@ -101,7 +102,11 @@ export interface Enemy extends Note {
   maxHp: number;
   /** Boss: actions taken so far, which paces its hops. */
   count: number;
-  /** A hit intercepted on the way in, cashed on stage with the opening shot. */
+  /** A physical contest can open in place of the usual loaded volley. */
+  bout?: BossBout;
+  /** A paid escort entering from the mechanism named by owner. */
+  job?: 'union' | 'support';
+  /** A hit intercepted on the way in, cashed on stage with the opening attack. */
   intercepted?: { damage: number; cause: Cause; grade: Grade; chain: number };
   /** The scuff this helmet has already deflected, keyed by its original expiry. */
   rung?: number;

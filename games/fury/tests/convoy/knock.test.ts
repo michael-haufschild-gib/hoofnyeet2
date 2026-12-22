@@ -6,7 +6,7 @@ import { specialCharge, specialReady } from '../../src/sim/combat/charge';
 import { KICK_LOCK, NEVER, STEP } from '../../src/sim/tuning';
 import { specialCost } from '../../src/sim/types/special';
 import { marchingSheep, playButtons } from '../combat/entrants';
-import { bossBout } from '../combat/late-cast';
+import { bossBout, bossPunch, dislodge } from '../combat/late-cast';
 import { stageWave } from '../combat/venue-run';
 
 function missed(at = 0.32) {
@@ -110,53 +110,46 @@ void test('a miss before the timed approach leaves a slow helmet open on the bea
   );
 });
 
-function duet(level: number) {
-  const { s, host } = bossBout(level - 1);
-  function punch(tick: number, key: 'L' | 'R') {
-    while (s.step < tick - 1) playButtons(s);
-    return playButtons(s, key);
-  }
-  return { s, host, punch };
-}
-
 void test('a level forty lunge braces just for a miss seen during its charge and still accepts the buffered reply', () => {
-  for (const miss of [392, 394]) {
-    const { s, host, punch } = duet(40);
-    punch(298, 'R');
-    punch(335, 'L');
-    punch(372, 'L');
+  for (const miss of [243, 244, 245]) {
+    const { s, host } = bossBout(39);
+    assert.equal(host.actor, 'frostbite');
     assert.equal(
-      punch(miss, 'R').find((e) => e.type === 'kick')?.grade,
+      bossPunch(s, miss, 'R').find((e) => e.type === 'kick')?.grade,
       'whiff',
     );
-    const first = punch(447, 'R');
-    if (miss === 392) {
+    const first = bossPunch(s, 298, 'R');
+    if (miss === 243) {
       assert.equal(first.find((e) => e.type === 'hit')?.uid, host.uid);
       continue;
     }
     assert.equal(first.find((e) => e.type === 'clang')?.uid, host.uid);
     assert.equal(host.at, s.pony.locks[1]);
-    punch(448, 'R');
-    while (s.step < 455) playButtons(s);
+    bossPunch(s, 299, 'R');
+    while (s.step < 306) playButtons(s);
     assert.equal(playButtons(s).find((e) => e.type === 'hit')?.uid, host.uid);
     assert.equal(s.tally.hurts, 0);
   }
 });
 
-void test('a clanged overdue egg stays on the ground while the returning hoof recovers', () => {
-  const { s, host, punch } = duet(44);
-  punch(271, 'L');
-  const out = punch(302, 'L');
+void test('a clanged overdue armored heart stays on the ground while the returning hoof recovers', () => {
+  const { s, host } = bossBout(36);
+  dislodge(s, host);
+  const missedHeart = bossPunch(s, 557, 'L');
+  assert.equal(missedHeart.find((e) => e.type === 'kick')?.grade, 'whiff');
+  const out = bossPunch(s, 597, 'L');
   const egg = s.enemies.find((e) => e.owner === host.uid);
-  if (!egg) assert.fail('Missing the opening egg');
+  if (!egg) assert.fail('Missing dislodged heart');
+  assert.equal(egg.actor, 'beatingHeart');
+  assert.equal(egg.path.type, 'lob');
   assert.equal(out.find((e) => e.type === 'clang')?.uid, egg.uid);
   assert.equal(egg.at, s.time);
   const y = egg.y;
-  while (s.step < 310) {
+  while (s.step < 605) {
     playButtons(s);
     assert.equal(egg.y, y);
   }
-  const reply = punch(311, 'L');
+  const reply = bossPunch(s, 606, 'L');
   assert.equal(reply.find((e) => e.type === 'hit')?.uid, egg.uid);
   assert.equal(s.tally.hurts, 0);
 });

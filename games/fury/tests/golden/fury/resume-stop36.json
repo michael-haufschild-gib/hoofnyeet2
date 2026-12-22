@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 103,
+    "rules": 104,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -70,13 +70,18 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 103,
-      "from": 102,
-      "reason": "Keep every tick of a carried Rampage through the reveal and until the first accepted fight input. Start the full bar earned on a knockout on that input, even when it misses. Waiting grants neither free attacks nor immunity.",
-      "summary": {},
+      "rules": 104,
+      "from": 103,
+      "reason": "Give the headliners close attacks, a rolling wheel, a crew, breakable support and borrowed limbs. Vary exchanges between partners and later visits. Keep each counter on the ordinary controls with a visible physical target.",
+      "summary": {
+        "coins": [7410, 7409],
+        "end": [4342, 4714],
+        "levelSeconds": [[30.933333333333334], [34.03333333333333]],
+        "score": [6930040, 6899720]
+      },
       "balance": {
         "seeds": 200,
-        "baselineRules": 102,
+        "baselineRules": 103,
         "rows": 72,
         "outside": []
       }
@@ -85,11 +90,11 @@
   "bot": { "name": "perfect", "until": 37 },
   "summary": {
     "stops": 1,
-    "score": 6930040,
+    "score": 6899720,
     "deaths": 0,
-    "coins": 7410,
-    "end": 4342,
-    "levelSeconds": [30.933333333333334]
+    "coins": 7409,
+    "end": 4714,
+    "levelSeconds": [34.03333333333333]
   },
   "inputs": [
     [194, "L"],
@@ -120,17 +125,19 @@
     [2605, "R"],
     [2822, "L"],
     [2842, "R"],
-    [3142, "L"],
-    [3339, "L"],
-    [3339, "R"],
-    [3451, "L"],
-    [3451, "R"],
-    [3628, "L"],
-    [3665, "R"],
-    [3712, "L"],
-    [4127, { "pick": 0 }]
+    [3190, "R"],
+    [3251, "L"],
+    [3441, "L"],
+    [3600, "L"],
+    [3600, "R"],
+    [3786, "L"],
+    [3786, "R"],
+    [4000, "L"],
+    [4084, "L"],
+    [4084, "R"],
+    [4499, { "pick": 0 }]
   ],
-  "end": 4342,
+  "end": 4714,
   "checks": [
     [0, "e032c0cab9ecbfb8", "f2e9ca4a87c5f050"],
     [120, "cc63b930bc770fdc", "979ac08e132df034"],
@@ -157,17 +164,20 @@
     [2640, "b7119f3b3b84460a", "7e338b3bc420b840"],
     [2760, "939c16b372da0348", "c7514f6be0e3befe"],
     [2880, "6ce6d3147b2c0fdc", "443bb850ac9b139c"],
-    [3000, "721f0cf03957f624", "79e7e94e348ed63c"],
-    [3120, "31d0bf9984426d7a", "f2400347f52256ae"],
-    [3240, "60c1816f7ab90b62", "7f68b2204936ebcc"],
-    [3360, "d8f58805bc03594a", "6025d429702056f4"],
-    [3480, "26ce1b09f2e50b7c", "f1542d6b63ea226c"],
-    [3600, "e46668c352ee2484", "f62e3325965025fc"],
-    [3720, "b10a1d20e979263c", "c112e3e8c613b8fc"],
-    [3840, "57a2a21ad9f04418", "19d4b6c258409900"],
-    [3960, "192db0b8beb58fc4", "741638a5c04d5548"],
-    [4080, "fecf9435081c4dd0", "741638a5c04d5548"],
-    [4200, "dea137cdb9810ffc", "7dd54e2b2b9d37b6"],
-    [4320, "26481dd9250152c8", "741638a5c04d5548"]
+    [3000, "7521fc7414a7aefc", "79e7e94e348ed63c"],
+    [3120, "211f1db7469c8382", "3370592dafccf0b0"],
+    [3240, "857362a65b3bd484", "f6512d82b057a9fc"],
+    [3360, "87d027ee8ba2b268", "92d8d934a4c5a11c"],
+    [3480, "863b5ad20cd17d30", "0ec5f4b1ede7c886"],
+    [3600, "f0ab34be5bd68cac", "0005e6f649b3f9e8"],
+    [3720, "fd52b180750acee4", "a6fa7576e114d8d8"],
+    [3840, "ba4cb09fc2003f6e", "64b9a90cd526e7fc"],
+    [3960, "87f75c2c4ed4d5fc", "41d82d46689a9f9c"],
+    [4080, "289f48d13ff3fb3a", "322d847cff55e47c"],
+    [4200, "0aea839b2f20fc62", "b9c3c684f3bceb4c"],
+    [4320, "f8c55f612c44ab5e", "741638a5c04d5548"],
+    [4440, "52dbb5a727da2806", "741638a5c04d5548"],
+    [4560, "962a39c772025ee2", "ccc8028d54d8b3b2"],
+    [4680, "f9c0657da186142e", "741638a5c04d5548"]
   ]
 }

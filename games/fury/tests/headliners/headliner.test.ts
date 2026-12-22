@@ -19,6 +19,7 @@ import { STEP } from '../../src/sim/tuning';
 import { FuryArt } from '../../src/view/art';
 import { Headliner } from '../../src/view/headliners/headliner';
 import { HeadlinerPerformance } from '../../src/view/headliners/performance';
+import { loadBarrel } from '../combat/late-cast';
 import { stepOnce } from '../support/fury-bot';
 import { bookCompany } from '../../src/view/openers/booking';
 
@@ -57,6 +58,7 @@ function opening(actor: BossActor) {
 
 function justBeforeShot(actor: BossActor) {
   const { s, e } = opening(actor);
+  loadBarrel(e);
   for (let n = 0; n < 240 && (s.step + 1) * STEP < e.next; n += 1) stepOnce(s);
   return { s, e };
 }
@@ -65,7 +67,7 @@ function close(got: number, want: number, where: string) {
   assert.ok(Math.abs(got - want) < 0.0001, where + ' ' + got + ' vs ' + want);
 }
 
-void test('every headliner arrives loaded and releases the painted round at the live projectile centre', () => {
+void test('every loaded headliner releases the painted round at the live projectile centre', () => {
   for (const actor of cast) {
     const { s, e } = justBeforeShot(actor);
     const act = new HeadlinerPerformance(actor);
@@ -104,7 +106,7 @@ void test('wear on a last-hit boss changes the pose and leaves the release point
 });
 
 function firstCharge(actor: BossActor) {
-  const { s, e } = justBeforeShot(actor);
+  const { s, e } = opening(actor);
   for (let tick = 0; tick < 240 && e.path.type !== 'lunge'; tick += 1)
     stepOnce(s);
   if (e.path.type !== 'lunge') throw new Error('No charge for ' + actor);
@@ -260,7 +262,7 @@ void test('removing the stage during a bite frees the gullet and leaves the shar
   sheet.destroy();
 });
 
-void test('a returned shot unseats the judge’s wig and the loose pieces keep the pose they had on stage', () => {
+void test('a staged returned shot unseats the judge’s wig and the loose pieces keep the pose they had on stage', () => {
   const { s, e } = justBeforeShot('officeGoose');
   const { act, sheet } = show('officeGoose');
   const puppet = act.view.children.find((child) => child.label === 'judge');
@@ -296,7 +298,7 @@ void test('a returned shot unseats the judge’s wig and the loose pieces keep t
   sheet.destroy();
 });
 
-void test('a backfire hides the payload and keeps only one shocked face when the diva comes apart', () => {
+void test('a staged backfire hides the payload and keeps only one shocked face when the diva comes apart', () => {
   const { s, e } = justBeforeShot('diva');
   const { act, sheet } = show('diva');
   act.update(s, e, s.time);

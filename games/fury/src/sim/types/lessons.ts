@@ -1,4 +1,4 @@
-import { KNOCKOUT_TIME } from '../tuning';
+import { beforeDeadline, KNOCKOUT_TIME } from '../tuning';
 import { powerCount } from './footwork';
 import type { FuryState } from './types';
 
@@ -17,6 +17,6 @@ export function awardWindow({
   return (
     phase === 'travel' ||
     phase === 'pick' ||
-    (phase === 'clear' && time - since >= KNOCKOUT_TIME)
+    (phase === 'clear' && !beforeDeadline(time, since + KNOCKOUT_TIME))
   );
 }

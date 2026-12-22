@@ -8,7 +8,7 @@ import { bossAt, plusOneAt, sunStop, WAVES } from '../../sim/content/realms';
 import { recruitAt } from '../../sim/gear/crew';
 import { perkName } from '../../sim/gear/perks';
 import { perkLevel } from '../../sim/types/perk-ids';
-import type { FuryEvent, FuryState } from '../../sim/types/types';
+import type { Enemy, FuryEvent, FuryState } from '../../sim/types/types';
 import type { FuryCues } from '../../audio/player';
 import type { Arena } from '../arena/arena';
 import type { FuryArt } from '../art';
@@ -139,18 +139,51 @@ export function billedLead(s: FuryState) {
     : boss;
 }
 
+function panDirection(s: FuryState, chef: Enemy) {
+  const second = s.enemies.some((e) => e !== chef && e.bout?.kind === 'pan');
+  return second ? 'KICK EITHER HANDLE' : 'FLIP THE CHEF';
+}
+
+function tactic(s: FuryState, actor: BossActor, shot: string) {
+  const first = s.enemies.find((e) => e.kind === 'boss' && e.actor === actor);
+  if (!first?.bout || first.ammo) return shot;
+  const bout = first.bout;
+  switch (bout.kind) {
+    case 'box':
+      return actor === 'lobster' ? 'KICK THE CLAWS' : 'KICK MID-SWING';
+    case 'hatch':
+      return 'JAM THE HATCH';
+    case 'tower':
+      return 'BOOT BOTH LEGS';
+    case 'suit':
+      return 'KICK THE LIMBS OFF';
+    case 'wheel':
+      return '3 KICKS TO REVERSE';
+    case 'cart':
+      return bout.move === 'steal' ? 'KICK THE THIEF' : 'TIP IT IN 2 KICKS';
+    case 'pan':
+      return panDirection(s, first);
+    case 'second':
+      return 'KICK MID-SWING';
+  }
+}
+
+/** The promised target has to be the actual first attack on this bill. */
+export function openingChallenge(s: FuryState): readonly [string, string] {
+  if (s.rampart) return ['SMASH THE WALL!', 'OR IT FIRES BACK'];
+  const lead = billedLead(s);
+  if (lead === CLIMATE) return [CLIMATE.name, 'KICK THE SMOG BACK'];
+  const [title, shot] = CHALLENGES[lead.actor];
+  return [title, tactic(s, lead.actor, shot)];
+}
+
 /** The first bill introduces a new hire or rule. The second foreshadows the opening volley. */
 export function billWave(show: BillStage, s: FuryState, ev: Opening) {
   if (!ev.boss) return announceWave(show, s, ev);
   show.stunts.liftChorus(s.step);
   const solar = sunStop(s.route, s.stop);
   show.arena.doom.down = solar;
-  const lead = billedLead(s);
-  const [title, sub] = s.rampart
-    ? ['SMASH THE WALL!', 'OR IT FIRES BACK']
-    : lead === CLIMATE
-      ? [CLIMATE.name, 'KICK THE SMOG BACK']
-      : CHALLENGES[lead.actor];
+  const [title, sub] = openingChallenge(s);
   show.banner.show({
     title,
     sub,

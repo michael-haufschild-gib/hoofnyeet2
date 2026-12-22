@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test, { before, type TestContext } from 'node:test';
+import test, { type TestContext } from 'node:test';
 import { FURY_CUES, type FuryCue } from '../../src/audio/cues';
 import { levelSounds } from '../../src/audio/stream';
 import type { Show } from '../../src/view/show';
@@ -8,26 +8,16 @@ import { fitLayout } from '../../src/view/stage';
 import { wound } from '../../src/sim/combat/blast';
 import { STEP } from '../../src/sim/tuning';
 import { tapFury } from '../../src/sim/sim';
-import { Litter } from '../../src/view/arena/litter';
-import { FuryArt } from '../../src/view/art';
-import { CastView } from '../../src/view/cast';
-import { bossBout } from '../combat/late-cast';
+import { barrelBout, bossBout } from '../combat/late-cast';
 import { marchingSheep } from '../combat/entrants';
 import { knockoutScreen } from '../interval/knockout';
 import { stepOnce } from '../support/fury-bot';
-import { shaderCanvas } from '../support/shader-canvas';
-import { bookCompany } from '../../src/view/openers/booking';
+import { findPerformer, sparringRing } from '../headliners/rehearsal';
 
-before(() => bookCompany());
-
-function setup(t: TestContext, stop = 39) {
-  shaderCanvas(t);
-  const { s, host } = bossBout(stop);
-  const art = new FuryArt();
-  const floor = new Litter().view;
-  const actors = new Litter().view;
+function setup(t: TestContext, stop = 39, enter = bossBout) {
+  const { s, host } = enter(stop);
+  const { lane: actors, cast } = sparringRing(t, 290);
   actors.sortableChildren = true;
-  const cast = new CastView(actors, floor, art);
   const sounds: FuryCue[] = [];
   const noop = () => {};
   const show = {
@@ -37,12 +27,6 @@ function setup(t: TestContext, stop = 39) {
     arena: { crowd: { rave: noop } },
   } as unknown as Show;
   s.pony.invuln = s.time + 30;
-  t.after(() => {
-    cast.clear();
-    actors.destroy({ children: true, context: true });
-    floor.destroy({ children: true, context: true });
-    art.dispose();
-  });
   function paint(ticks: number, span = 290) {
     for (let i = 0; i < ticks; i++) {
       for (const ev of stepOnce(s)) {
@@ -53,13 +37,9 @@ function setup(t: TestContext, stop = 39) {
     cast.update(s, s.time, ticks * STEP, span);
     actors.sortChildren();
   }
-  function get(label: string) {
-    const part = actors.getChildByLabel(label, true);
-    if (!part) assert.fail('missing ' + label);
-    return part;
-  }
+  const get = (label: string) => findPerformer(actors, label);
   paint(0);
-  return { s, host, art, actors, cast, paint, get, sounds };
+  return { s, host, actors, cast, paint, get, sounds };
 }
 
 void test('both halves roll in from outside, fit a phone while charging, and leave the strike line clear when turned sideways', (t) => {
@@ -197,6 +177,9 @@ void test('a whiff and a deflected gadget leave the teeth leaning into the charg
   const rack = get('west wall');
   const tooth = rack.getChildrenByLabel('armour plate').at(-1);
   if (!tooth) assert.fail('missing third tooth');
+  const early = tooth.rotation;
+  paint(180);
+  assert.equal(host.path.type, 'hold');
   const armed = tooth.rotation;
   wound(s, host, 1, 'gadget', 'perfect');
   assert.deepEqual(s.events.at(-1), { type: 'clang', uid: host.uid });
@@ -206,8 +189,8 @@ void test('a whiff and a deflected gadget leave the teeth leaning into the charg
   assert.deepEqual(s.rampart, { stage: 'push', strength: 12 });
   assert.ok(Math.abs(tooth.rotation - armed) < 0.01);
   assert.equal(get('sparks').visible, false);
-  paint(451, 417);
-  assert.ok(tooth.rotation < armed - 0.1);
+  paint(271, 417);
+  assert.ok(tooth.rotation < early - 0.1);
   const lip = { x: -17, y: -34 };
   const held = tooth.toGlobal(lip);
   assert.ok(held.x < -137);
@@ -261,12 +244,12 @@ void test('the remaining steel folds toward the real loaded round, whose helmet 
   assert.equal(FURY_CUES.named['crunch-bones'].sound, 'boneclatter');
   assert.ok(levelSounds(s).includes('boneclatter'));
   assert.deepEqual(s.rampart, { stage: 'load', shells: 3 });
-  const rack = get('west wall');
+  const rack = get('east wall');
   const jaws = rack.getChildrenByLabel('armour plate', true);
   const tooth = jaws[2];
   if (!tooth) assert.fail('missing inner tooth');
   const y = tooth.y;
-  paint(100);
+  paint(98);
   if (s.rampart?.stage !== 'load') assert.fail('missing magazine');
   const uid = s.rampart.owner;
   if (uid === undefined) assert.fail('unassigned barrel');
@@ -296,7 +279,7 @@ void test('the remaining steel folds toward the real loaded round, whose helmet 
   paint(1);
   assert.equal(hand.visible, false);
   const shot = s.enemies.find(
-    (e) => e.owner === uid && e.hard && e.actor === 'cornEye',
+    (e) => e.owner === uid && e.hard && e.actor === 'toeTeeth',
   );
   if (!shot) assert.fail('no surviving plate launched');
   const thrown = cast.where(shot.uid);
@@ -306,18 +289,18 @@ void test('the remaining steel folds toward the real loaded round, whose helmet 
   assert.ok(Math.abs(helmet.x - thrown.x) < 44);
   assert.deepEqual(sounds, ['crunch-bones']);
   assert.equal(tooth.visible, false);
-  assert.ok(Math.abs(rack.toGlobal({ x: 0, y: 0 }).x + 145) < 0.01);
+  assert.ok(Math.abs(rack.toGlobal({ x: 0, y: 0 }).x - 145) < 0.01);
 });
 
-void test('when both bosses pitch on a phone only the loaded ram extends to meet its own moving round', (t) => {
-  const { s, cast, get, paint } = setup(t, 199);
+function shellHandoff(t: TestContext, pair: boolean) {
+  const { s, cast, get, paint } = setup(t, 199, pair ? barrelBout : bossBout);
   const left = get('west wall').getChildByLabel('spring ram');
   const right = get('east wall').getChildByLabel('spring ram');
   if (!left || !right) assert.fail('missing pair of rams');
   paint(600);
   if (s.rampart?.stage !== 'load') assert.fail('missing loaded wall');
   assert.deepEqual(s.rampart, { stage: 'load', shells: 4 });
-  paint(60);
+  paint(pair ? 60 : 30);
   assert.ok(left.rotation > 1);
   assert.equal(left.rotation, right.rotation);
   for (let i = 0; i < 120 && s.rampart.owner === undefined; i++) paint(1);
@@ -344,15 +327,22 @@ void test('when both bosses pitch on a phone only the loaded ram extends to meet
   const rounds = s.enemies.filter(
     (e) => e.kind === 'shot' && e.born === s.time,
   );
-  assert.equal(rounds.length, 2);
+  const hard = rounds.filter((e) => e.hard);
   assert.deepEqual(
-    rounds.filter((e) => e.hard).map((e) => e.owner),
+    hard.map((e) => e.owner),
     [owner],
   );
   paint(16);
   assert.ok((get('west wall').getChildByLabel('magazine', true)?.x ?? 0) > 155);
   assert.equal(get('east wall').getChildByLabel('magazine', true)?.x, 131);
-});
+  return rounds.length;
+}
+
+void test('the level 200 wall feeds its real loaded chef and leaves the physical partner alone', (t) =>
+  assert.equal(shellHandoff(t, false), 1));
+
+void test('when both barrels are staged together only the loaded ram meets its own round', (t) =>
+  assert.equal(shellHandoff(t, true), 2));
 
 void test('duel and solo entrances keep their own props without introducing a rack', (t) => {
   for (const level of [37, 60]) {

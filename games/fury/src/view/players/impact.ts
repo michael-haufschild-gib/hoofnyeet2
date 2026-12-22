@@ -51,11 +51,9 @@ class Blow {
   private readonly flank: Place;
   private readonly bellows: Player | null;
   private readonly bank: Runaway | null;
-  private readonly origin: Place;
+  private readonly origin;
   private readonly radius: number;
   private readonly size: Place;
-  private readonly rotation: number;
-  private readonly z: number;
   private readonly upright: boolean;
   private readonly c: number;
   private readonly s: number;
@@ -82,7 +80,7 @@ class Blow {
     edge: number,
     shoe?: Blow,
   ) {
-    const { sprite, x, y } = member;
+    const { sprite, x, y, player } = member;
     this.member = member;
     this.kind = kind;
     this.wound = ev.type === 'hurt';
@@ -95,23 +93,17 @@ class Blow {
     this.heelAt = shoe?.heelAt;
     this.flight =
       ev.type === 'hit' && ev.returned !== undefined ? COUNTER_FLIGHT : 0;
-    this.origin = { x, y };
+    this.origin = { x, y, z: sprite.zIndex, rotation: sprite.rotation };
     this.radius = Math.min(82, h * 0.43);
     this.size = { x: sprite.scale.x, y: sprite.scale.y };
-    this.z = sprite.zIndex;
-    this.rotation = sprite.rotation;
-    this.c = Math.cos(this.rotation);
-    this.s = Math.sin(this.rotation);
+    this.c = Math.cos(this.origin.rotation);
+    this.s = Math.sin(this.origin.rotation);
     this.upright =
       Math.abs(this.c) >= Math.abs(this.s) !== (kind === 'pancake');
     this.flank = flank;
     this.bank = missedBank(member, ev, kind);
-    this.bellows =
-      ev.type === 'hit' &&
-      ev.kind === 'bellows' &&
-      member.player instanceof Player
-        ? member.player
-        : null;
+    const vent = ev.type === 'hit' && ev.kind === 'bellows';
+    this.bellows = vent && player instanceof Player ? player : null;
     const pressure = this.wound ? 0.4 : compression(ev, this.bank);
     // A heavy chassis takes most of its blow in the joints.
     this.force = h < 180 ? pressure : pressure * 0.45;
@@ -170,14 +162,23 @@ class Blow {
     this.bellows?.exhale(1);
     this.member.cover?.fold(1);
     sprite.scale.copyFrom(this.size);
-    sprite.zIndex = this.z;
+    sprite.zIndex = this.origin.z;
+  }
+
+  /** A second kick between draws must press the original boss pose only once. */
+  replant() {
+    if (!(this.member.player instanceof Headliner)) return;
+    if (this.kind !== 'shoe' || !this.holding() || this.after) return;
+    this.member.x = this.origin.x;
+    this.member.y = this.origin.y;
+    this.restore();
   }
 
   private bounce(elapsed: number) {
     const { member, side } = this;
     const { sprite } = member;
     const t = ease.linear(elapsed / BOUNCE);
-    sprite.rotation = this.rotation + side * t * 1.15;
+    sprite.rotation = this.origin.rotation + side * t * 1.15;
     sprite.position.set(
       member.x + side * t * 106,
       member.y - 44 * 4 * t * (1 - t) + 18 * t,
@@ -194,11 +195,16 @@ class Blow {
   }
 
   /** A drive can catch a braced actor before the first draw. Only the same planted hoof travels with it. */
-  planted(side: Side, time: number) {
+  private planted(side: Side, time: number) {
     if (this.press === undefined || side !== this.side) return;
     if (this.heelAt !== undefined && time - this.heelAt > CONTACT_TIME + 1e-7)
       return;
     return this;
+  }
+
+  carryHeel(ev: Collision, time: number) {
+    if (ev.type !== 'bowled' || ev.bale) return;
+    return this.planted(ev.side, time);
   }
 
   private plantHeel(time: number) {
@@ -254,7 +260,7 @@ class Blow {
   }
 
   /** A flip keeps its winding even if contact held it past the crest. */
-  follow(flip: boolean) {
+  follow(flip: boolean, planted: boolean) {
     const { member } = this;
     const { sprite } = member;
     // The target kept moving through the hold. Pay back that distance
@@ -262,8 +268,11 @@ class Blow {
     const t = (this.age - CONTACT_TIME) / RECOVER;
     const catchUp = Math.min(1, (t * (CONTACT_TIME + RECOVER)) / this.age);
     member.x = this.origin.x + (member.x - this.origin.x) * catchUp;
-    member.y = this.origin.y + (member.y - this.origin.y) * catchUp;
-    const start = flip ? Math.atan2(this.s, this.c) : this.rotation;
+    // A planted attacker springs vertically from the rump to its resting height.
+    const rise =
+      planted && this.kind === 'repel' ? ease.smoothstep(t) : catchUp;
+    member.y = this.origin.y + (member.y - this.origin.y) * rise;
+    const start = flip ? Math.atan2(this.s, this.c) : this.origin.rotation;
     const turn = sprite.rotation - start;
     const travel = flip ? turn : Math.atan2(Math.sin(turn), Math.cos(turn));
     sprite.rotation = start + travel * ease.outCubic(t);
@@ -312,8 +321,7 @@ export class Blows {
     if (ev.type === 'clang') return 'shoe';
     if (ev.type === 'bowled') return ev.bale ? 'pancake' : 'splash';
     if (ev.type !== 'hit') return surviving ? 'repel' : 'ram';
-    const aim = this.aim;
-    if (!aim || !caughtByHoof(aim, ev)) return 'splash';
+    if (!this.aim || !caughtByHoof(this.aim, ev)) return 'splash';
     this.aim = null;
     return 'shoe';
   }
@@ -332,11 +340,8 @@ export class Blows {
       // POWER already took the unsqueezed portrait. Plant a matching earlier
       // kick on that same point without holding or deforming a second body.
       const reach = Math.min(safeToe(this.span), ev.side * member.x);
-      if (
-        reach > 0 &&
-        ev.type === 'hit' &&
-        this.classify(ev, surviving) === 'shoe'
-      )
+      if (reach <= 0 || ev.type !== 'hit') return;
+      if (this.classify(ev, surviving) === 'shoe')
         pony.strike(ev.side, ev.side * reach, member.y, time);
       return;
     }
@@ -344,11 +349,10 @@ export class Blows {
     // compression already pinned to the heel while the barrel kicks back.
     const returned = ev.type === 'hit' && ev.returned !== undefined;
     if (returned && this.held(ev.uid, 'shoe')) return;
-    const shoe =
-      ev.type === 'bowled' && !ev.bale
-        ? this.active.get(ev.uid)?.planted(ev.side, time)
-        : undefined;
+    const existing = this.active.get(ev.uid);
+    const shoe = existing?.carryHeel(ev, time);
     const kind = this.classify(ev, surviving);
+    if (kind === 'shoe') existing?.replant();
     const edge = safeToe(this.span);
     const blow = new Blow(member, flank, h, pony, ev, time, kind, edge, shoe);
     this.active.set(ev.uid, blow);
@@ -393,7 +397,7 @@ export class Blows {
   /** Bridge the hit to the moving mark on the far side. */
   follow(e: Enemy, member: CastMember, previous: number, time: number) {
     const flip = e.path.type === 'arc' && e.kind !== 'boss';
-    this.active.get(e.uid)?.follow(flip);
+    this.active.get(e.uid)?.follow(flip, e.bout !== undefined);
     if (flip) member.bridgeTurn(previous, time);
   }
 

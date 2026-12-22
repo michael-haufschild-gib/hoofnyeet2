@@ -16,7 +16,7 @@ import {
 import { composePicture } from '../../src/view/scenery/composition';
 import { fitLayout } from '../../src/view/stage';
 import { chargedWave, marchingSheep, playButtons } from '../combat/entrants';
-import { bossBout, bossLaunch } from '../combat/late-cast';
+import { armedLead, bossBout, bossLaunch } from '../combat/late-cast';
 import { theatre } from '../support/theatre';
 
 const ROUTE = standardRoute();
@@ -175,9 +175,9 @@ void test('a boss taking damage changes the set even when the player saved the s
   assert.ok(Math.abs(advance(2.4) - at) < 1e-8);
 });
 
-void test('the first returned shot turns both drums by one tooth without waiting for another kick', async (t) => {
+void test('a staged returned round turns both drums by one tooth without waiting for another kick', async (t) => {
   const { advance, painting } = await washer(t);
-  const { s, host } = bossBout(29);
+  const { s, host } = armedLead(29);
   const shot = bossLaunch(s, host);
   while (s.time + STEP < shot.at) playButtons(s);
   const before = advance(s.time);

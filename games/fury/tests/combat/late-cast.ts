@@ -1,9 +1,12 @@
+import { bossAct } from '../../src/sim/content/bosses';
 import { STEP } from '../../src/sim/tuning';
 import { WAVES } from '../../src/sim/content/realms';
 import { createFury } from '../../src/sim/sim';
 import type { PerkId } from '../../src/sim/types/perk-ids';
 import type { Enemy, FuryState } from '../../src/sim/types/types';
-import { stepOnce } from '../support/fury-bot';
+import type { FuryAction } from '../../src/sim/def';
+import { playButtons } from './entrants';
+import { perfectBot, stepOnce } from '../support/fury-bot';
 
 /** The late tour in running order. The last four numbers measure the art rather than the flight. */
 export const ENCORES = [
@@ -76,6 +79,53 @@ export function bossBout(
   return { s, host };
 }
 
+/** Fit an actual barrel to the actor for a release, volley or recoil test. */
+export function loadBarrel(boss: Enemy) {
+  if (!boss.bout) return;
+  delete boss.bout;
+  boss.ammo = bossAct(boss.actor).second ? 2 : 1;
+}
+
+/** Isolate just the lead weapon. Never change the partner's job. */
+export function armedLead(...args: Parameters<typeof bossBout>) {
+  const bill = bossBout(...args);
+  loadBarrel(bill.host);
+  return bill;
+}
+
+/** Isolate the retained barrel choreography from the billed opening.
+ * Both perches, escorts, windup, return and any interruption still run live. */
+export function barrelBout(...args: Parameters<typeof bossBout>) {
+  const bill = bossBout(...args);
+  for (const boss of bill.s.enemies) if (boss.kind === 'boss') loadBarrel(boss);
+  return bill;
+}
+
+/** Wait for the actor's real first move before testing a wound or dismissal. */
+export function firstExchange(s: FuryState, boss: Enemy) {
+  for (let ticks = 0; ticks < 240; ticks++) {
+    const events = stepOnce(s);
+    for (const act of events) {
+      if (act.type === 'windup' && act.uid === boss.uid) return;
+      if (act.type === 'shot' && act.owner === boss.uid) return;
+    }
+  }
+  throw new Error('No opening attack from ' + boss.actor);
+}
+
+/** Win the physical exchange through ordinary controls. Return while the real
+ * loose prop is still on its owner's hand, before the launch. */
+export function dislodge(s: FuryState, boss: Enemy) {
+  if (!boss.bout || boss.ammo) throw new Error('Expected a physical opener');
+  for (let step = 0; step < 520; step++) {
+    const keys: FuryAction[] = [];
+    perfectBot(s, (key) => keys.push(key));
+    playButtons(s, ...keys);
+    if (boss.bout.dislodged && boss.ammo === 1) return;
+  }
+  throw new Error('No counter-pitch from ' + boss.actor);
+}
+
 /** Wait for the selected headliner's first real projectile. */
 export function bossLaunch(s: FuryState, boss: Enemy) {
   for (let i = 0; i < 240; i += 1) {
@@ -86,4 +136,29 @@ export function bossLaunch(s: FuryState, boss: Enemy) {
     if (live) return live;
   }
   throw new Error('No opening shot from ' + boss.actor);
+}
+
+/** Expected travel excludes the planted warning and depends on the move. */
+export function expectedRunUp(enemy: Enemy) {
+  switch (enemy.bout?.move) {
+    case 'left':
+    case 'low':
+      return 0.55;
+    case 'upper':
+    case 'brace':
+      return 0.61;
+    case 'swing':
+    case 'cross':
+      return 0.52;
+    default:
+      return 0.45;
+  }
+}
+
+/** Miss or counter on a specific live boss tick, never after the fight. */
+export function bossPunch(s: FuryState, tick: number, key: 'L' | 'R') {
+  while (s.step < tick - 1 && s.phase === 'boss') playButtons(s);
+  if (s.step !== tick - 1 || s.phase !== 'boss')
+    throw new Error('No live boss on tick ' + tick);
+  return playButtons(s, key);
 }

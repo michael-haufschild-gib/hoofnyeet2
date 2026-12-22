@@ -7,7 +7,7 @@ import { Crowd } from '../../src/view/arena/crowd';
 import { Litter } from '../../src/view/arena/litter';
 import { CastView } from '../../src/view/cast';
 import { mountPainting, paintingCamera } from './workshop';
-import { bossBout, bossLaunch } from '../combat/late-cast';
+import { bossBout, firstExchange } from '../combat/late-cast';
 import { shaderCanvas } from '../support/shader-canvas';
 import { theatre } from '../support/theatre';
 
@@ -48,7 +48,7 @@ export async function mountShowground(t: TestContext, stop: number, fade = 0) {
   fit(390, 844);
   const rival = () => {
     const { s, host } = bossBout(stop);
-    bossLaunch(s, host);
+    firstExchange(s, host);
     const draw = () => {
       cast.update(s, s.time, 0, camera.span);
       rig.rivals(s, cast.headliner, world, crowd);

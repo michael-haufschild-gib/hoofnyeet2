@@ -4,7 +4,12 @@ import { wound } from '../../src/sim/combat/blast';
 import { redeemSpecial, specialCharge } from '../../src/sim/combat/charge';
 import type { FuryState } from '../../src/sim/types/types';
 import { marchingSheep, playButtons } from '../combat/entrants';
-import { bossBout, bossLaunch } from '../combat/late-cast';
+import {
+  armedLead,
+  barrelBout,
+  bossBout,
+  bossLaunch,
+} from '../combat/late-cast';
 
 function waitUntil(s: FuryState, tick: number) {
   while (s.step < tick) {
@@ -13,8 +18,9 @@ function waitUntil(s: FuryState, tick: number) {
   }
 }
 
-function playRight(first: number) {
-  const { s, host } = bossBout(29);
+// Stage both barrels to hold the exact timers for the double catch.
+function stagedRight(first: number) {
+  const { s, host } = barrelBout(29);
   const guest = s.enemies.find((e) => e.kind === 'boss' && e !== host);
   if (!guest) assert.fail('Missing duet');
   const egg = bossLaunch(s, host);
@@ -36,8 +42,8 @@ function playRight(first: number) {
   return { s, host, guest, egg, hp };
 }
 
-void test('a command catches both live boss rounds once with one receipt and no extra charge', () => {
-  const { s, host, guest, egg, hp } = playRight(272);
+void test('a command catches both staged boss rounds once with one receipt and no extra charge', () => {
+  const { s, host, guest, egg, hp } = stagedRight(272);
   const next = s.enemies.find(
     (e) => e.kind === 'shot' && e.owner === guest.uid,
   );
@@ -77,7 +83,7 @@ void test('a command catches both live boss rounds once with one receipt and no 
 });
 
 void test('a round caught by the act cannot also count as a parry and the following lunge loses exactly one point', () => {
-  const { s, host, egg, hp } = playRight(252);
+  const { s, host, egg, hp } = stagedRight(252);
   waitUntil(s, 357);
   const strike = playButtons(s);
   assert.equal(strike.find((e) => e.type === 'hit')?.uid, egg.uid);
@@ -111,9 +117,9 @@ function guard(s: FuryState) {
 
 void test('a normal guard, generic thrower, missing owner, mercy or earlier round never borrows the command counter', () => {
   for (const mode of ['ordinary', 'thrower', 'missing', 'mercy', 'early']) {
-    const { s, host } = bossBout(mode === 'early' ? 23 : 29);
+    const { s, host } = bossBout(mode === 'early' ? 23 : 27);
     const egg = bossLaunch(s, host);
-    waitUntil(s, mode === 'early' ? 380 : 368);
+    waitUntil(s, mode === 'early' ? 380 : 377);
     const other = marchingSheep(s, s.time + 2, 1);
     other.kind = 'thrower';
     if (mode === 'thrower') egg.owner = other.uid;
@@ -139,7 +145,7 @@ void test('a normal guard, generic thrower, missing owner, mercy or earlier roun
 });
 
 void test('a command guard returns the last plated boss round before a second arrival can hurt the pony', () => {
-  const { s, host } = bossBout(35);
+  const { s, host } = armedLead(35);
   const egg = bossLaunch(s, host);
   waitUntil(s, 363);
   wound(s, host, host.hp, 'blast', 'good');
@@ -170,7 +176,7 @@ void test('a command guard returns the last plated boss round before a second ar
 });
 
 void test('the first uncovered boss projectile after command guard expires hits Buttercup without a counter', () => {
-  const { s, host } = bossBout(29);
+  const { s, host } = barrelBout(29);
   const egg = bossLaunch(s, host);
   waitUntil(s, 368);
   const hp = host.hp;
@@ -189,7 +195,7 @@ void test('the first uncovered boss projectile after command guard expires hits 
 });
 
 void test('a paid act bounces a boss shot during the extra breath without a counter or another receipt', () => {
-  const { s, host } = bossBout(35);
+  const { s, host } = armedLead(35);
   const egg = bossLaunch(s, host);
   waitUntil(s, 363);
   const hp = host.hp;

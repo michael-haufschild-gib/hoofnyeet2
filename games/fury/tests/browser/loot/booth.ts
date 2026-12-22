@@ -159,14 +159,14 @@ async function afterReveal(page: Page, method: OpeningControl, ticks: number) {
 /** Remaining Rampage on the saved road after reading, buying another draw and taking its first offer. */
 export async function shopWithRampage(page: Page, method: OpeningControl) {
   // This tenth fight earns a Rampage late enough to survive the entire road.
-  const seed = 1;
+  const seed = 43;
   const run = recordFury({ seed }, perfectBot, (s) => s.stop === 9).state
     .checkpoint;
   if (method === 'pad') await mountStandardPad(page);
   const { bribe, cards, coins } = await prizeBooth(page, run);
   const opened = await furyState(page);
   const remaining = Math.round(opened.meter.until / STEP) - opened.step;
-  expect([opened.stop, remaining]).toEqual([9, 451]);
+  expect([opened.stop, remaining]).toEqual([9, 474]);
   const stage = await watchArena(page);
   await callFury(page, 'release');
   await expect

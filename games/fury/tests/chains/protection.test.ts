@@ -10,7 +10,7 @@ import {
 import { commandShow } from '../../src/sim/types/command';
 import type { FootCode } from '../../src/sim/types/footwork';
 import { specialCost } from '../../src/sim/types/special';
-import type { FuryEvent, FuryState } from '../../src/sim/types/types';
+import type { FuryState } from '../../src/sim/types/types';
 import {
   commandArena,
   marchingSheep,
@@ -109,21 +109,32 @@ void test('a second command catches live boss attacks while the earlier strikes 
   const { s, host } = bossBout(29);
   const guest = s.enemies.find((e) => e.kind === 'boss' && e !== host);
   if (!guest) assert.fail('No duet');
-  const before = host.hp + guest.hp;
+  const leadHp = host.hp;
+  const guestHp = guest.hp;
   waitForSlot(s, 166);
   const first = start(s, 'LLRR.LL');
   const second = start(s, 'LLRR.RR');
   assert.ok(second < first + 168);
   const end = second + 172 + GUARD_TICKS;
-  const timeline: FuryEvent[] = [];
-  while (s.step < end - 1) timeline.push(...playButtons(s));
-  const paid = timeline.filter((e) => e.type === 'footwork').map((e) => e.code);
-  const bonks = timeline.filter((e) => e.type === 'bonk');
-  assert.ok(bonks.length > 0);
-  assert.equal(new Set(bonks.map((e) => e.uid)).size, bonks.length);
-  assert.equal(paid.length, new Set(paid).size);
-  assert.ok(paid.includes('LLRR.RR'));
-  assert.ok(host.hp + guest.hp < before);
+  const paid: FootCode[] = [];
+  const parries: number[] = [];
+  const others: number[] = [];
+  while (s.step < end - 1) {
+    for (const event of playButtons(s)) {
+      if (event.type === 'footwork') paid.push(event.code);
+      if (event.type !== 'bonk') continue;
+      assert.equal(event.guarded, 'covered');
+      assert.notEqual(event.uid, host.uid);
+      if (event.uid === guest.uid) parries.push(guest.count);
+      else others.push(event.uid);
+    }
+  }
+  assert.deepEqual(paid, ['LLRR.RR']);
+  assert.deepEqual(parries, [1, 2]);
+  assert.equal(others.length, 2);
+  assert.equal(new Set(others).size, others.length);
+  assert.equal(host.hp, leadHp - 1);
+  assert.equal(guest.hp, guestHp - 2);
   assert.equal(s.tally.hurts, 0);
   assert.equal(s.tally.lastSpecial, undefined);
   assert.equal(s.meter.guard?.untilTick, end);

@@ -144,8 +144,20 @@ void test('the level 197 spectator keeps the passing VIP out of its POWER combin
 
 void test('the spectator earns a good grade without a string of empty kicks on the first overtime stage', () => {
   const { state } = visit(37);
-  assert.ok(state.tally.whiffs <= 1);
+  assert.equal(state.tally.whiffs, 0);
   assert.equal(state.rank, 'S');
+});
+
+void test('the level 68 spectator earns POWER on the double bill without kicking an empty lane', () => {
+  const run = visit(68);
+  assert.equal(run.state.tally.whiffs, 0);
+  assert.equal(run.state.rank, 'S');
+  assert.equal(
+    run.events.filter((e) => e.type === 'kill' && e.kind === 'boss').length,
+    2,
+  );
+  assert.ok(run.events.some((e) => e.type === 'footwork'));
+  replay(run);
 });
 
 void test('the level 141 spectator answers both opening lanes before committing to POWER', () => {

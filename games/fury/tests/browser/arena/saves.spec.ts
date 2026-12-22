@@ -37,7 +37,15 @@ test('a title left open while another tab advances preserves the newer level whe
   await expect(
     page.getByRole('button', { name: /Keep kicking.*level 5/ }),
   ).toBeVisible();
-  await page.getByRole('button', { name: 'Sound on' }).click();
+  // A tab can return with playback locked. Wake it without changing either preference.
+  await page.keyboard.press('Tab');
+  const sound = page.getByRole('button', { name: 'Sound on', exact: true });
+  await expect(sound).toHaveAttribute('aria-pressed', 'true');
+  expect(await storedFury(page)).toBe(encodeSave(FURY_SAVE, updated));
+  await sound.click();
+  await expect(
+    page.getByRole('button', { name: 'Sound off', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'false');
   await expect
     .poll(() => storedFury(page))
     .toBe(encodeSave(FURY_SAVE, { ...updated, effects: false }));

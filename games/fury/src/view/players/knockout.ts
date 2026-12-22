@@ -226,8 +226,7 @@ function launchBody(
     const { cue, slug } = spill(remains);
     remains.player?.view.destroy({ children: true });
     show.cues.play(cue);
-    if (slug)
-      show.front.follow(ev.uid, show.gore.corpse(slug, 'drive', ev.side, 1));
+    if (slug) flingBody(show, ev, slug, 'drive', drive);
     return;
   }
   const rocket = show.cast.dive?.eject(ev, remains, exit);

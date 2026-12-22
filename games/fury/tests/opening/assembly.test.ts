@@ -13,14 +13,24 @@ import {
 } from '../../../../packages/testkit/src/index';
 import { FuryCues } from '../../src/audio/player';
 import { FurySession } from '../../src/session';
+import { resolveTap } from '../../src/sim/combat/kick';
+import { drivePosition, stepMissiles } from '../../src/sim/combat/missiles';
 import { createFury } from '../../src/sim/sim';
+import { STEP } from '../../src/sim/tuning';
 import { Litter } from '../../src/view/arena/litter';
 import { prepareFury } from '../../src/view/context';
+import { directCombat } from '../../src/view/director';
+import type { TicketHolder } from '../../src/view/players/fall';
+import { laneDepth } from '../../src/view/players/runway';
 import { fitLayout, type StageHost } from '../../src/view/stage';
 import { Gore } from '../../src/view/gore';
 import { marchingSheep } from '../combat/entrants';
+import { stageWave } from '../combat/venue-run';
+import { standsLayout } from '../controls/stand-fixture';
+import { rehearseClimax } from '../convoy/press-stage';
+import { fixedThrower } from '../riders/lane';
 import { shaderCanvas } from '../support/shader-canvas';
-import { theatre } from '../support/theatre';
+import { isPaintedSprite, theatre } from '../support/theatre';
 import { openingRoom } from './sound-room';
 
 async function openingStage(t: TestContext) {
@@ -187,9 +197,9 @@ void test('quitting before physics arrives leaves first contact available for Re
   assert.equal(warm.mock.callCount(), 1);
 });
 
-async function openingGore(t: TestContext) {
+async function openingGore(t: TestContext, size = 96) {
   shaderCanvas(t);
-  const art = theatre(t, 96, 96);
+  const art = theatre(t, size, size);
   await art.prepareCommon();
   const layer = new Litter().view;
   const level = createScope('level');
@@ -216,7 +226,7 @@ async function openingGore(t: TestContext) {
     level.dispose();
     layer.destroy({ children: true });
   });
-  return { gore, layer };
+  return { gore, layer, art };
 }
 
 void test('the first falling body lands in the local world without requesting another warmup at stage entry', async (t) => {
@@ -274,3 +284,76 @@ void test('successive crossings keep a single spray pool through landings, flips
   gore.wipe();
   assert.equal([...original].filter((p) => p.destroyed).length, 320);
 });
+
+for (const [side, actor, organ, stride] of [
+  [-1, 'flexPig', 'carnage/brain', 1],
+  [1, 'nurse', 'carnage/heart', 4],
+] as const) {
+  void test(`a Rampage ${actor} releases one organ into the last phone contact at ${120 / stride} Hz before Rubber Bones returns`, async (t) => {
+    const { art, gore } = await openingGore(t, 672);
+    await art.load('/arcade/blood-drive.webp');
+    const s = stageWave(50);
+    s.meter.until = 9;
+    s.mods.rubber = true;
+    s.mods.driveSpan = 1.5;
+    const source = marchingSheep(s, 0.28, side);
+    source.actor = actor;
+    source.born = -1;
+    const layout = standsLayout(320, 568);
+    const { show, cast, draw } = rehearseClimax(t, s, layout.span);
+    show.gore = gore;
+    show.art = art;
+    show.stage.layout = layout;
+    const launched: TicketHolder[] = [];
+    show.front.follow = (uid, body) => {
+      assert.equal(uid, source.uid);
+      launched.push(body);
+    };
+    draw();
+    resolveTap(s, side);
+    const drive = s.missiles[0];
+    if (!drive) assert.fail('Missing launch');
+    assert.equal(drive.big, false);
+    for (const ev of s.events)
+      if (ev.type === 'kick' || ev.type === 'hit' || ev.type === 'kill')
+        directCombat(show, s, ev);
+    const far = fixedThrower(s, side, 372);
+    const back = fixedThrower(s, side === 1 ? -1 : 1, 372);
+    const through = (end: number) => {
+      while (s.step < end) {
+        s.time = ++s.step * STEP;
+        stepMissiles(s);
+        if ((s.step - 1) % stride !== 0) continue;
+        draw();
+        gore.update(Math.min(s.step, stride) * STEP, layout);
+      }
+    };
+    through(6);
+    assert.equal(cast.blows.held(source.uid, 'shoe'), true);
+    assert.equal(launched.length, 0);
+    through(13);
+    assert.equal(cast.where(source.uid), null);
+    const shot = launched[0]?.sprite;
+    if (!isPaintedSprite(shot)) assert.fail('Missing flying organ');
+    assert.equal(shot.texture, art.common(organ));
+    const d = drivePosition(drive);
+    const x = side * (d - laneDepth(layout.span, d));
+    assert.ok(Math.abs(shot.x - x) < 0.01, `organ ${shot.x}, drive ${x}`);
+    through(36);
+    const target = cast.where(far);
+    if (!target) assert.fail('Missing last opponent');
+    through(37);
+    assert.equal(s.events.find((e) => e.type === 'bowled')?.uid, far);
+    assert.equal(shot.destroyed, false);
+    assert.ok(Math.abs(shot.x - target.x) < 0.01);
+    assert.ok(Math.abs(shot.y - target.y) < target.h / 2);
+    assert.equal(shot.alpha, 1);
+    through(73);
+    assert.deepEqual(
+      s.events.filter((e) => e.type === 'bowled').map((e) => e.uid),
+      [far, back],
+    );
+    assert.equal(shot.destroyed, true);
+    assert.equal(launched.length, 1);
+  });
+}

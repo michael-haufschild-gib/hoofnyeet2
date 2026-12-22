@@ -214,10 +214,10 @@ const edits = [
   ],
   [
     PACKAGES + 'host/src/pump.ts',
-    'render.render();\n    return result.stepped;',
-    'const submitted = performance.now();render.render();' +
+    'render.render(presented);\n    this.rest();',
+    'const submitted = performance.now();$&' +
       M +
-      '.frame(ms,started,stepped,governed,drawn,submitted,performance.now(),result.ctx.tick,paused,level.runner.dropped,tier,present,presented);return result.stepped;',
+      '.frame(ms,started,stepped,governed,drawn,submitted,performance.now(),result.ctx.tick,paused,level.runner.dropped,tier,present,presented);',
   ],
 ];
 

@@ -57,7 +57,6 @@ class PixiHost<Id extends string, G extends string> implements RenderHost<
   private view: RenderView;
   private dirty = true;
   private layerSet: LayerSet<string> | null = null;
-  private frameWaiters: (() => void)[] = [];
 
   constructor(
     container: HTMLElement,
@@ -153,18 +152,20 @@ class PixiHost<Id extends string, G extends string> implements RenderHost<
     const set = new LayerSet(this.stage, names, o);
     this.layerSet = set;
     this.scope('game').own(set);
-    this.dirty = true;
+    this.invalidate();
     return set;
   }
 
-  render(): void {
+  render(redraw = false): void {
+    this.dirty ||= redraw;
     pumpTicker(this.o.now() * 1000);
     this.draw();
-    this.endFrame();
+    this.events.endFrame();
   }
 
   invalidate(): void {
     this.dirty = true;
+    this.events.emit('work');
   }
 
   /** @hot */
@@ -184,7 +185,7 @@ class PixiHost<Id extends string, G extends string> implements RenderHost<
 
   async font(spec: LabelFontSpec, scope: GpuScope<Id>): Promise<LabelFont> {
     await faceReady(this.container.ownerDocument.fonts, spec, () =>
-      this.nextFrame(),
+      this.events.nextFrame(),
     );
     if (this.life.state === 'disposed')
       throw new Error('the render host was disposed before the font installed');
@@ -226,7 +227,7 @@ class PixiHost<Id extends string, G extends string> implements RenderHost<
     return new Uint8Array(await blob.arrayBuffer());
   }
 
-  on(event: RenderEvent, fn: () => void): () => void {
+  on(event: RenderEvent | 'work', fn: () => void): () => void {
     return this.events.on(event, fn);
   }
 
@@ -249,7 +250,7 @@ class PixiHost<Id extends string, G extends string> implements RenderHost<
       this.passes.dispose();
       this.events.clear();
       this.o.budget.release('render:pool');
-      this.endFrame();
+      this.events.endFrame();
     }
   }
 
@@ -280,17 +281,6 @@ class PixiHost<Id extends string, G extends string> implements RenderHost<
     this.uploads.finish(renderer, spare);
   }
 
-  /** Resolves at the end of the next render() (or at dispose). */
-  private nextFrame(): Promise<void> {
-    return new Promise((resolve) => this.frameWaiters.push(resolve));
-  }
-
-  private endFrame(): void {
-    const waiters = this.frameWaiters;
-    this.frameWaiters = [];
-    for (const resolve of waiters) resolve();
-  }
-
   private drawable(): boolean {
     return this.life.state === 'ready' && !this.gpu.renderer.gl.isContextLost();
   }
@@ -307,7 +297,7 @@ class PixiHost<Id extends string, G extends string> implements RenderHost<
     );
     TexturePool.clear(true);
     this.gpu.renderer.resize(width, height, resolution);
-    this.dirty = true;
+    this.invalidate();
   }
 
   private readonly onLost = () => this.life.lost();
@@ -348,7 +338,7 @@ class PixiHost<Id extends string, G extends string> implements RenderHost<
       throw new Error(
         `${unlinked} shader programs did not link after the restore (pixijs/pixijs#12281)`,
       );
-    this.dirty = true;
+    this.invalidate();
   }
 
   /** Retires the renderer and its canvas, then restores everything on fresh ones. */

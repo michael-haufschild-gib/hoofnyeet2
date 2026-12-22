@@ -101,9 +101,10 @@ export interface RenderHost<
   /**
    * The frame's render step: pumps Pixi's scheduler, uploads what play may
    * this frame, and draws the stage when anything invalidated it. Draws
-   * nothing until a loss has settled.
+   * nothing until a loss has settled. Use `redraw` to present a new pose
+   * immediately without requesting another display callback.
    */
-  render(): void;
+  render(redraw?: boolean): void;
   /** The stage changed: the next render() draws it. */
   invalidate(): void;
   /**
@@ -141,8 +142,8 @@ export interface RenderHost<
   fit(): BudgetPlan<string>;
   /** The stage drawn now, as PNG bytes, once the renderer draws. */
   capture(): Promise<Uint8Array>;
-  /** Calls `fn` on `event`; returns what unsubscribes. */
-  on(event: RenderEvent, fn: () => void): () => void;
+  /** 'work' asks a sleeping frame loop to service an invalidation, upload or font. */
+  on(event: RenderEvent | 'work', fn: () => void): () => void;
   /** Frees every scope, texture and the renderer, and removes the canvas. */
   dispose(): void;
 }

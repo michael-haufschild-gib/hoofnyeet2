@@ -144,8 +144,13 @@ export interface Presenter<G extends GameTypes> {
   ): void;
   /** An active display callback between paints. Keep clock followers current without moving views or consuming their tick debt. */
   between?(s: DeepReadonly<G['state']>, f: FrameInfo): void;
-  /** A fully covered stage can decline the automatic redraw. Explicit invalidation still wins. */
-  frame(s: DeepReadonly<G['state']>, f: FrameInfo): void | 'covered';
+  /** 'covered' skips automatic redraw. Once every presenter returns
+   * 'still' on pause or 'retired' under a final report, the host can
+   * release the display listener. Retired scenes finish their clock too. */
+  frame(
+    s: DeepReadonly<G['state']>,
+    f: FrameInfo,
+  ): void | 'covered' | 'still' | 'retired';
   /** The container was laid out anew. */
   layout?(l: Layout): void;
   /** The run started over (Again) at `s`. */

@@ -65,12 +65,16 @@ void test('under a loader a group uploads every picture at once, each into the o
 
 void test('in play a group uploads at most 4 MB a frame, oldest first, from render(), and resolves once the last one is up', async () => {
   const { host, gl } = await openHost();
+  let work = 0;
+  const stop = host.on('work', () => work++);
   let done = false;
   const load = host.uploads.group('stands', { loader: false }).then(() => {
     done = true;
   });
   await flush();
   assert.deepEqual([gl().uploads, host.uploads.pendingBytes], [[], 3 * STAND]);
+  stop();
+  assert.equal(work, 1);
   host.render();
   assert.deepEqual(gl().uploads, [STAND, STAND]);
   assert.equal(STAND * 2, UPLOAD_POLICY.frameBytes);

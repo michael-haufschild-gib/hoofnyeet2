@@ -33,10 +33,28 @@ export type RenderEvent = 'lost' | 'restored' | 'recreated' | 'failed';
 
 /** RenderHost.on's listeners, by event. */
 export class Listeners {
-  private readonly byEvent = new Map<RenderEvent, Set<() => void>>();
+  private waiters: (() => void)[] = [];
+
+  /** Request a frame for font readiness, even while the game is resting. */
+  nextFrame(): Promise<void> {
+    return new Promise((resolve) => {
+      this.waiters.push(resolve);
+      this.emit('work');
+    });
+  }
+
+  /** Release waiters after one presentation or on disposal. */
+  endFrame(): void {
+    if (!this.waiters.length) return;
+    const ready = this.waiters;
+    this.waiters = [];
+    for (const resolve of ready) resolve();
+  }
+
+  private readonly byEvent = new Map<RenderEvent | 'work', Set<() => void>>();
 
   /** Calls `fn` on every `event` until the returned function is called. */
-  on(event: RenderEvent, fn: () => void): () => void {
+  on(event: RenderEvent | 'work', fn: () => void): () => void {
     const set = this.byEvent.get(event) ?? new Set();
     this.byEvent.set(event, set);
     const listener = () => fn();
@@ -45,8 +63,10 @@ export class Listeners {
   }
 
   /** Tells every listener of `event`; a listener's throw is reported uncaught and costs no other its call. */
-  emit(event: RenderEvent): void {
-    for (const listener of Array.from(this.byEvent.get(event) ?? []))
+  emit(event: RenderEvent | 'work'): void {
+    const listeners = this.byEvent.get(event);
+    if (!listeners?.size) return;
+    for (const listener of Array.from(listeners))
       try {
         listener();
       } catch (error) {

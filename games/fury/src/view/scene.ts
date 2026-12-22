@@ -168,7 +168,10 @@ export class FuryScene implements Presenter<Drawn> {
       );
   }
 
-  frame(s: DeepReadonly<FuryState>, f: FrameInfo): void | 'covered' {
+  frame(
+    s: DeepReadonly<FuryState>,
+    f: FrameInfo,
+  ): void | 'covered' | 'still' | 'retired' {
     this.between(s, f);
     const live = liveFury(s);
     if (!f.paused) this.stagePictures(live, f);
@@ -177,12 +180,9 @@ export class FuryScene implements Presenter<Drawn> {
     this.responding = false;
     const dt = Math.min(LEGACY_MAX_DT, this.stepped / f.hz);
     this.stepped = 0;
-    if (this.covered(live, 'dead')) {
-      this.kit.session?.finishReport(dt);
-      return 'covered';
-    }
+    if (this.covered(live, 'dead')) return this.finishReport(dt);
     if (f.paused && dt === 0 && this.pausedTier === f.tier)
-      return tray ? 'covered' : undefined;
+      return tray ? 'covered' : 'still';
     this.pausedTier = f.paused ? f.tier : undefined;
     const taps = retryWaiting(live) ? NO_TAPS : f.preview;
     const session = this.kit.session;
@@ -191,6 +191,11 @@ export class FuryScene implements Presenter<Drawn> {
     session.update(live, f.renderTime, dt, taps, resting);
     // The perk tray hides the stage, but travel continues with this same cast.
     if (tray) return 'covered';
+  }
+
+  private finishReport(dt: number): 'retired' | 'covered' {
+    const quiet = this.kit.session?.finishReport(dt);
+    return quiet && !this.kit.audio.music.waiting ? 'retired' : 'covered';
   }
 
   /** Each transition gets at most one spare sheet. The opening pose already has its own binds. */

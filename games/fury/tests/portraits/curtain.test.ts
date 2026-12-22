@@ -13,14 +13,16 @@ import {
 import { createFury } from '../../src/sim/sim';
 import { PHASE_TIME } from '../../src/sim/tuning';
 import type { FuryEvent, FuryState } from '../../src/sim/types/types';
+import { Litter } from '../../src/view/arena/litter';
 import type { FuryKit } from '../../src/view/context';
+import { Acts } from '../../src/view/gear/acts';
 import { FuryScene } from '../../src/view/scene';
 import { fitLayout } from '../../src/view/stage';
 import { soundHall } from '../opening/sound-room';
 import { theatre } from '../support/theatre';
 import { letteringSurface } from '../support/lettering';
 
-async function tally(t: TestContext) {
+async function tally(t: TestContext, acts?: Acts) {
   const art = theatre(t);
   letteringSurface(t);
   const { audio, engine, context, frames } = await soundHall(t);
@@ -59,6 +61,8 @@ async function tally(t: TestContext) {
       },
       finishReport(dt: number) {
         elapsed += dt;
+        acts?.update(dt);
+        return acts?.idle;
       },
       resize() {},
       dispose() {},
@@ -125,14 +129,20 @@ async function tally(t: TestContext) {
   };
 }
 
-void test('a mounted death report retires the hidden cast while a late song joins once and the next state still draws', async (t) => {
-  const { scene, kit, s, f, engine, context, draw, count, encore } =
-    await tally(t);
+async function funeral(t: TestContext, acts?: Acts) {
+  const room = await tally(t, acts);
+  const { s, kit, draw } = room;
   s.phase = 'dead';
   kit.audio.music.restart();
   kit.audio.music.cue('farm', 1, 0);
   kit.audio.music.begin('live');
   for (let i = 1; i <= 90; i++) draw(i);
+  return room;
+}
+
+void test('a mounted death report retires the hidden cast while a late song joins once and the next state still draws', async (t) => {
+  const { scene, kit, s, f, engine, context, draw, count, encore } =
+    await funeral(t);
   assert.deepEqual(count(), [180, 90]);
   kit.covered.set(s);
   await engine.sounds.decode('farm', new Uint8Array(30 * 48000), {
@@ -154,10 +164,37 @@ void test('a mounted death report retires the hidden cast while a late song join
   assert.deepEqual(count(), [180, 91]);
 });
 
+void test('a death report waits for both the last delayed act and the surviving song before releasing the pump', async (t) => {
+  const layer = new Litter().view;
+  t.after(() => layer.destroy({ children: true }));
+  const acts = new Acts(layer);
+  const { s, kit, engine, context, draw } = await funeral(t, acts);
+  kit.covered.set(s);
+  assert.equal(draw(91), 'covered');
+  let glasses = 0;
+  acts.after(0.03, () => {
+    glasses++;
+    acts.play(0.04, new Litter().view, () => {});
+  });
+  await engine.sounds.decode('farm', new Uint8Array(30 * 48000), {
+    group: 'field',
+    use: 'music',
+  });
+  assert.equal(draw(92), 'covered');
+  assert.equal(draw(93), 'covered');
+  const counts = () => [glasses, context.started.length, layer.children.length];
+  assert.deepEqual(counts(), [1, 1, 1]);
+  assert.equal(draw(94), 'covered');
+  assert.equal(draw(95), 'covered');
+  assert.equal(draw(96), 'retired');
+  assert.deepEqual(counts(), [1, 1, 0]);
+});
+
 void test('a paused fight holds one presentation and refreshes on layout, context recovery, tier changes and resume', async (t) => {
   const { scene, render, s, f, count, page } = await tally(t);
   const held = { ...f, paused: true };
-  for (let i = 0; i < 600; i++) scene.frame(s, held);
+  for (let i = 0; i < 599; i++) scene.frame(s, held);
+  assert.equal(scene.frame(s, held), 'still');
   assert.deepEqual(count(), [0, 1]);
   page.resize({ width: 390, height: 844 });
   scene.layout(page.viewport.get());

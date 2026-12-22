@@ -5,6 +5,54 @@ import { game, play, rig, settled } from './support/rig.ts';
 
 const O = { seed: 7, level: 1 } as const;
 
+void test('a fully retired report stops its own live log, keeps the last sound and services resizes before Again', async (t) => {
+  const { host, render, platform, context } = rig();
+  t.after(() => host.dispose());
+  const frames = platform.frames;
+  let settledReport = false;
+  let calls = 0;
+  const run = host.start(
+    game([], {
+      clock: 'audio',
+      scene: () => [
+        {
+          name: 'final',
+          frame() {
+            calls++;
+            return settledReport ? 'retired' : undefined;
+          },
+          dispose() {},
+        },
+      ],
+    }),
+    O,
+  );
+  await settled(run);
+  context.gesture(() => platform.input.gesture('pointerdown'));
+  await context.settle();
+  play(platform, 60, frames.ms + 5500);
+  assert.equal(run.status.get().kind, 'ended');
+  settledReport = true;
+  platform.frame();
+  const before = run.log();
+  const views = calls;
+  assert.equal(frames.listening, 0);
+  play(platform, 120, frames.ms + 10000);
+  assert.equal(host.audio.device.state, 'running');
+  platform.resize({ width: 844, height: 390 });
+  platform.frame();
+  assert.deepEqual(
+    [calls, render.view?.width, frames.listening],
+    [views, 844, 0],
+  );
+  assert.deepEqual(run.log(), before);
+  settledReport = false;
+  context.gesture(() => run.restart(O));
+  await settled(run);
+  play(platform, 60, frames.ms + 500);
+  assert.deepEqual([frames.listening, run.log().end], [1, 60]);
+});
+
 void test('after a restart and a return to the title, a fresh run on the same host loads and plays its first second', async () => {
   const r = rig();
   const run = r.host.start(game(), O);

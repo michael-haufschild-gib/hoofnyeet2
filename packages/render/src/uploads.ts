@@ -267,6 +267,7 @@ export class Uploads<
         resolve,
         reject,
       });
+      if (this.queue.length === 1) this.host.changed();
     });
   }
 

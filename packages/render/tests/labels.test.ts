@@ -14,6 +14,7 @@ import {
   FONT_WAIT_FRAMES,
   LABEL_FEEL,
   LabelFont,
+  type LabelFontSpec,
   Labels,
 } from '../src/index.ts';
 import { pooledBytes } from '../src/meter.ts';
@@ -23,7 +24,6 @@ import {
   openHost,
   openPhoneHost,
   outage,
-  type Rig,
 } from './support/host.ts';
 
 const HZ = 120;
@@ -34,11 +34,13 @@ const SPEC = {
   stroke: { color: 0x1c0a14, width: 7 },
 };
 
-/** A rig with its display face loaded, and the font installed in the game scope. */
-async function withFont(): Promise<{ rig: Rig; font: LabelFont }> {
+async function withFont(
+  spec: LabelFontSpec = SPEC,
+  scope: 'game' | 'level' = 'game',
+) {
   const rig = await openHost();
-  rig.page.doc.fonts.add('Lilita One', 'loaded');
-  const font = rig.host.font(SPEC, rig.host.scope('game'));
+  rig.page.doc.fonts.add(spec.family, 'loaded');
+  const font = rig.host.font(spec, rig.host.scope(scope));
   rig.host.render();
   rig.host.render();
   return { rig, font: await font };
@@ -47,6 +49,8 @@ async function withFont(): Promise<{ rig: Rig; font: LabelFont }> {
 void test('RenderHost.font waits while its face is unloaded, then one more frame, and installs a bitmap font the game scope owns', async () => {
   const rig = await openHost();
   const face = rig.page.doc.fonts.add('Lilita One', 'loading');
+  let work = 0;
+  const stop = rig.host.on('work', () => work++);
   let font: LabelFont | null = null;
   void rig.host.font(SPEC, rig.host.scope('game')).then((f) => (font = f));
   for (let frame = 0; frame < 5; frame += 1) {
@@ -61,6 +65,8 @@ void test('RenderHost.font waits while its face is unloaded, then one more frame
   rig.host.render();
   await flush();
   assert.equal(font !== null, true);
+  stop();
+  assert.equal(work, 7);
   assert.deepEqual(rig.host.live('game'), ['page/game:font:popup']);
   assert.ok(rig.page.doc.fonts.checked.includes('40px "Lilita One"'));
   rig.host.dispose();
@@ -96,15 +102,8 @@ void test('a label font meters its glyph pages, and freeing its scope uninstalls
 });
 
 void test('a compact font packs only requested characters onto its first page and shares it across sizes', async () => {
-  const rig = await openHost();
-  rig.page.doc.fonts.add('Lilita One', 'loaded');
-  const ready = rig.host.font(
-    { ...SPEC, chars: 'HO!2', shadow: 3 },
-    rig.host.scope('level'),
-  );
-  rig.host.render();
-  rig.host.render();
-  const font = await ready;
+  const compact = { ...SPEC, chars: 'HO!2', shadow: 3 };
+  const { rig, font } = await withFont(compact, 'level');
   const page = Cache.get<BitmapFont>('popup-bitmap');
   assert.deepEqual(Object.keys(page.chars).sort(), ['!', '2', 'H', 'O']);
   assert.equal(page.pages.length, 1);

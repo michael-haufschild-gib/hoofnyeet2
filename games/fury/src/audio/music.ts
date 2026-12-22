@@ -95,6 +95,11 @@ export class FuryMusic {
     return this.seen;
   }
 
+  /** A late decode or unlock still needs a frame to start the cued track. */
+  get waiting(): boolean {
+    return this.cued !== null && this.planned === null;
+  }
+
   /** Keep the recorded track in sync behind a mute. */
   setAudible(enabled: boolean): void {
     this.engine.mute('music', enabled ? 'audible' : 'muted');

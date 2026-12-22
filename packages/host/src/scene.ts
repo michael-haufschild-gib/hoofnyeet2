@@ -61,6 +61,8 @@ export class Scene<G extends GameTypes> {
   private readonly frames: FrameView;
   /** All presenters declined automatic redraw on the last frame. */
   covered = false;
+  /** Every presenter can rest on pause or has retired behind a final report. */
+  still = false;
 
   /** The presenters GameDef.scene made, for a sim at `hz`, laid out on `layout`. */
   constructor(presenters: readonly Presenter<G>[], hz: number, layout: Layout) {
@@ -106,8 +108,13 @@ export class Scene<G extends GameTypes> {
       return;
     }
     this.covered = this.presenters.length > 0;
-    for (const presenter of this.presenters)
-      if (presenter.frame(s, f) !== 'covered') this.covered = false;
+    this.still = this.covered;
+    const resting = paused ? 'still' : 'retired';
+    for (const presenter of this.presenters) {
+      const pose = presenter.frame(s, f);
+      if (pose !== 'covered' && pose !== 'retired') this.covered = false;
+      if (pose !== resting) this.still = false;
+    }
   }
 
   /** A new layout, for frames from now on and for every presenter that lays out. */
@@ -119,6 +126,7 @@ export class Scene<G extends GameTypes> {
   /** Again: the run starts over at `s`. */
   reset(s: DeepReadonly<G['state']>): void {
     this.covered = false;
+    this.still = false;
     for (const presenter of this.presenters) presenter.reset?.(s);
   }
 }

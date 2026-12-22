@@ -85,7 +85,6 @@ export class LiveRun<
   private level: RunLevel<G> | null = null;
   private pump: FramePump<G, R> | null = null;
   private scene: Scene<G> | null = null;
-  private frameEnd: (() => void) | null = null;
 
   /** Starts loading `def` at `o` on `d`, replaying `replay` when given. */
   constructor(
@@ -235,9 +234,6 @@ export class LiveRun<
     render.loaded(platform.frames.now());
     this.dispatch({ type: 'loaded', audio: this.d.audio.device.state });
     pump.start(level);
-    this.frameEnd ??= platform.frames.onFrame((ms) =>
-      this.guard(() => this.survive(this.pump?.frame(ms) ?? 0)),
-    );
   }
 
   /** The pump over GameDef.scene's presenters, owned by the run scope. */
@@ -273,6 +269,9 @@ export class LiveRun<
       clock: this.clock.clock,
       ui,
       check: this.d.debug,
+      present: (ms) =>
+        this.guard(() => this.survive(this.pump?.frame(ms) ?? 0)),
+      ended: () => this.host.phase === 'ended' && this.replay === null,
       dispatch: (e) => this.dispatch(e),
     });
   }
@@ -379,8 +378,7 @@ export class LiveRun<
 
   /** Failure and disposal both stop drawing and sound. */
   private stop(): void {
-    this.frameEnd?.();
-    this.frameEnd = null;
+    this.pump?.disconnect();
     this.d.audio.stop();
   }
 

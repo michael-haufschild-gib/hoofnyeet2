@@ -24,6 +24,33 @@ function botLog(): InputLog<MetronomeLane, MetronomeOptions> {
   }).log;
 }
 
+void test('a replay keeps checking the recorded ticks after a presenter offers to retire', async (t) => {
+  const { host, platform } = rig();
+  t.after(() => host.dispose());
+  const previous = host.start(game(), O);
+  await settled(previous);
+  play(platform, 60, platform.frames.ms + 6500);
+  const tape = previous.log();
+  previous.dispose();
+  const run = host.start(
+    game([], {
+      scene: () => [
+        {
+          name: 'film',
+          frame: (s) => (s.endedAt === null ? undefined : 'retired'),
+          dispose() {},
+        },
+      ],
+    }),
+    O,
+    tape,
+  );
+  await settled(run);
+  play(platform, 60, platform.frames.ms + 6500);
+  assert.equal(run.log().end, 780);
+  assert.deepEqual(run.log(), tape);
+});
+
 void test('a replay of the bot log banks its run into Run.save only: the stored save stays absent and the boot record clean through its end and its dispose', async () => {
   const r = rig();
   const run = r.host.start(game(), O, botLog());

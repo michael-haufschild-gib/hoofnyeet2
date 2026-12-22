@@ -111,6 +111,97 @@ void test('a covered result keeps the clock and uploads alive without redrawing 
   );
 });
 
+void test('a settled pause spends no display callbacks until resize, pending work, device recovery or resume', async (t) => {
+  const { host, render, platform } = rig();
+  t.after(() => host.dispose());
+  const frames = platform.frames;
+  let views = 0;
+  const def = game();
+  const run = host.start(
+    game([], {
+      ui(s, previous) {
+        views++;
+        return def.ui(s, previous);
+      },
+      scene: () => [
+        {
+          name: 'field',
+          frame(_s, f) {
+            return f.paused ? 'still' : undefined;
+          },
+          dispose() {},
+        },
+      ],
+    }),
+    OPTIONS,
+  );
+  await settled(run);
+  platform.frame();
+  run.pause();
+  platform.frame();
+  const tick = run.log().end;
+  const before = [views, render.frames, render.draws];
+  play(platform, 120, frames.ms + 1000);
+  assert.deepEqual([views, render.frames, render.draws], before);
+  assert.equal(frames.listening, 0);
+  platform.resize({ width: 844, height: 390 });
+  assert.equal(frames.listening, 1);
+  platform.frame();
+  assert.deepEqual([render.view?.width, frames.listening], [844, 0]);
+  const draws = render.draws;
+  render.invalidate();
+  render.invalidate();
+  assert.equal(frames.listening, 1);
+  platform.frame();
+  assert.deepEqual([render.draws, frames.listening], [draws + 1, 0]);
+  render.lose();
+  render.recreate();
+  assert.equal(frames.listening, 1);
+  platform.frame();
+  assert.deepEqual([render.draws, frames.listening], [draws + 2, 0]);
+  assert.equal(run.log().end, tick);
+  run.resume();
+  assert.equal(frames.listening, 1);
+  play(platform, 60, frames.ms + 100);
+  assert.equal(run.log().end, tick + 12);
+  run.pause();
+  platform.frame();
+  assert.equal(frames.listening, 0);
+  run.dispose();
+  render.invalidate();
+  assert.equal(frames.listening, 0);
+});
+
+void test('a moving presenter keeps a paused stage awake until all presenters rest and Again wakes exactly one listener', async (t) => {
+  const { host, platform } = rig();
+  t.after(() => host.dispose());
+  let rest = false;
+  const run = host.start(
+    game([], {
+      scene: () => [
+        { name: 'floor', frame: () => 'still', dispose() {} },
+        {
+          name: 'lights',
+          frame: () => (rest ? 'still' : undefined),
+          dispose() {},
+        },
+      ],
+    }),
+    OPTIONS,
+  );
+  await settled(run);
+  run.pause();
+  platform.frame();
+  assert.equal(platform.frames.listening, 1);
+  rest = true;
+  platform.frame();
+  assert.equal(platform.frames.listening, 0);
+  run.restart(OPTIONS);
+  await settled(run);
+  play(platform, 60, platform.frames.ms + 500);
+  assert.deepEqual([platform.frames.listening, run.log().end], [1, 60]);
+});
+
 void test('a slow display changes resolution before the presenter and draws once on the resized surface in that very frame', async () => {
   const r = rig();
   let tier = -1;

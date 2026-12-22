@@ -370,6 +370,7 @@ export class FurySession {
   /** A dropped frame can leave the soprano’s glass break queued behind the report. */
   finishReport(dt: number) {
     this.show.extras.update(dt);
+    return this.show.extras.idle;
   }
 
   /** Frees the views and their layers; the renderer, the art and the sounds stay. */

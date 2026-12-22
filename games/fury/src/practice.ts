@@ -377,9 +377,8 @@ export class PracticeRoom {
     }
     this.last = ms;
     if (!paint) return;
-    render.invalidate();
-    // A paused pump runs first and skips clean frames. Present this pose on the same turn.
-    render.render();
+    // Practice owns this presentation, even while the paused fight is asleep.
+    render.render(true);
   }
 
   private close() {

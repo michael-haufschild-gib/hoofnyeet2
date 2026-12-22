@@ -34,6 +34,10 @@ export interface PumpParts<G extends GameTypes, R extends HostRender> {
   readonly ui: SignalSource<G['ui'] | null>;
   /** DEV and e2e: every STATE_CHECK_FRAMES-th frame throws when the frame phase changed the sim state. */
   readonly check: boolean;
+  /** Run one frame inside the host’s error boundary. */
+  readonly present: (ms: number) => void;
+  /** A live result may retire. A replay must still check the entire tape. */
+  ended(): boolean;
   dispatch(e: PlatformEvent | HostCommand): void;
 }
 
@@ -45,6 +49,8 @@ export class FramePump<G extends GameTypes, R extends HostRender> {
   private readonly parts: PumpParts<G, R>;
   private level: RunLevel<G> | null = null;
   private frames = 0;
+  private frameEnd: (() => void) | null = null;
+  private restEnd: (() => void) | null = null;
   private readonly cadence: PresentationCadence | null;
   private transitioned = false;
   private undrawn = false;
@@ -60,6 +66,7 @@ export class FramePump<G extends GameTypes, R extends HostRender> {
 
   /** A real pause or a covered stage ended. Ignore the gap for quality decisions. */
   resume(): void {
+    if (this.restEnd) this.wake();
     this.cadence?.reset();
     this.parts.render.loaded(this.parts.platform.frames.now(), 'resume');
   }
@@ -79,6 +86,7 @@ export class FramePump<G extends GameTypes, R extends HostRender> {
     cues.tick(0, def.sim.hz, level.created, level.view);
     this.outcomes(level.created);
     ui.set(def.ui(level.view, null));
+    this.wake();
   }
 
   /** Input needs the new bounds at once. A turn can arrive after the draw,
@@ -86,11 +94,38 @@ export class FramePump<G extends GameTypes, R extends HostRender> {
   relayout(viewport: Layout): void {
     this.parts.scene.layout(viewport);
     this.pendingSurface = viewport;
+    if (this.restEnd) this.wake();
   }
 
   /** No level while the next one loads: frames only pump the render host. */
   stop(): void {
     this.level = null;
+    if (this.restEnd) this.wake();
+  }
+
+  /** No display callback or pending redraw can survive a failed or disposed run. */
+  disconnect(): void {
+    this.frameEnd?.();
+    this.frameEnd = null;
+    this.restEnd?.();
+    this.restEnd = null;
+  }
+
+  private readonly wake = (): void => {
+    this.restEnd?.();
+    this.restEnd = null;
+    this.frameEnd ??= this.parts.platform.frames.onFrame(this.parts.present);
+  };
+
+  private rest() {
+    const { scene, platform, render } = this.parts;
+    if (!scene.still || !this.frameEnd || platform.frames.holding) return;
+    if (this.parts.ended()) this.level = null;
+    else if (!this.level?.runner.paused) return;
+    if (render.uploads.pendingBytes) return;
+    this.frameEnd();
+    this.frameEnd = null;
+    this.restEnd = render.on('work', this.wake);
   }
 
   /** One display frame stamped `ms`; returns the ticks it stepped. */
@@ -104,6 +139,7 @@ export class FramePump<G extends GameTypes, R extends HostRender> {
     const level = this.level;
     if (level === null) {
       render.render();
+      this.rest();
       return 0;
     }
     const result = level.runner.frame(this.onTick);
@@ -124,8 +160,8 @@ export class FramePump<G extends GameTypes, R extends HostRender> {
         `[AGENT FIX]: a presenter's frame or GameDef.ui changed the sim state at tick ${result.ctx.tick}; they read the state the host hands them, never write it.`,
       );
     const presented = this.needsPaint(present, paused, wasCovered);
-    if (presented) render.invalidate();
-    render.render();
+    render.render(presented);
+    this.rest();
     return result.stepped;
   }
 

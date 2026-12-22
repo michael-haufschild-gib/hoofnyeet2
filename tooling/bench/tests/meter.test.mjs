@@ -310,4 +310,8 @@ void test('the benchmark instruments the live pause and every required producer 
     host('run.ts'),
     /__furyBench\.pause\(\);return this\.level\?\.runner\.pause\(effect\.reason\);/,
   );
+  assert.match(
+    host('pump.ts'),
+    /const submitted = performance\.now\(\);render\.render\(presented\);\s*this\.rest\(\);globalThis\.__furyBench\.frame\([^;]*,tier,present,presented\);\s*return result\.stepped;/,
+  );
 });

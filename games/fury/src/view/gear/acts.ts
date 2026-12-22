@@ -68,6 +68,11 @@ export class Acts {
     this.cues.splice(next < 0 ? this.cues.length : next, 0, { at, play: done });
   }
 
+  /** No remaining cast or delayed sound to advance behind a report. */
+  get idle() {
+    return this.acts.length === 0 && this.cues.length === 0;
+  }
+
   /** Advances every act and removes the finished ones. */
   update(dt: number) {
     const end = this.clock + dt;

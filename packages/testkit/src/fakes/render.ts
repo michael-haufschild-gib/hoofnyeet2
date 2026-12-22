@@ -25,7 +25,7 @@ import {
 /** A lifetime of the host, as @kiln/render's ScopeLevel. */
 type Level = 'page' | 'game' | 'run' | 'level';
 /** What on() reports, as @kiln/render's RenderEvent. */
-type Event = 'lost' | 'restored' | 'recreated' | 'failed';
+type Event = 'lost' | 'restored' | 'recreated' | 'failed' | 'work';
 /** Where the fake renderer is, as @kiln/render's GpuState. */
 type State = 'ready' | 'lost' | 'failed' | 'disposed';
 
@@ -143,7 +143,8 @@ export class FakeRenderHost {
   }
 
   /** Counts a frame, and a draw when ready and invalidated. */
-  render(): void {
+  render(redraw = false): void {
+    this.dirty ||= redraw;
     this.frames += 1;
     if (this.current !== 'ready' || !this.dirty) return;
     this.dirty = false;
@@ -152,6 +153,7 @@ export class FakeRenderHost {
 
   invalidate(): void {
     this.dirty = true;
+    this.emit('work');
   }
 
   /** The real governor's tier for this frame, never under the floor fit() set. */
@@ -177,7 +179,7 @@ export class FakeRenderHost {
 
   resize(view: Pick<ViewportInfo, 'width' | 'height' | 'dpr'>): void {
     this.view = view;
-    this.dirty = true;
+    this.invalidate();
   }
 
   /** The budget's plan, with evicted groups forgotten and one tier down on dropTier. */
@@ -244,7 +246,7 @@ export class FakeRenderHost {
   private settle(event: 'restored' | 'recreated'): void {
     if (this.current !== 'lost') return;
     this.current = 'ready';
-    this.dirty = true;
+    this.invalidate();
     this.emit(event);
   }
 

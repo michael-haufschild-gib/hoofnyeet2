@@ -292,6 +292,19 @@ Across **2,357 attempts**, 12 of the 20 careers cleared level 56 and six did it 
 - The first three patterns try SPECIAL every 16 kicks. The other two rotate earned moves and glance for gold and big effects between attempts. Nobody reads individual enemies. Each thumb waits at least 166 ms to repeat and 240 ms to change pads. Of 5,342 intended pairs, 248 missed the 33 ms window. Tap rates count both fingers and include rest.
 - Modeled effort carries through the whole session and eases during menus. A pick averaged 2.28 seconds and Again took 2.71 seconds before the countdown. These 43–119 minute simulations measure the policy. Have people try the returning route to find out whether they can recover their hands and change a losing opener.
 
+### Do the same moves work on a controller? · rules 102
+
+**A controller can report both kicks yet miss a two-button move.** At level 41, a simulated player pressed HOOF and YEET 25.77 ms apart. The controller reported the second press and first release together. Their shared timestamp made the gap look like 36.58 ms, outside the 33 ms limit. The next two presses were POWER and SPECIAL. Assquake fired with the original timing and with a 32 ms pair on the same delayed simulation tick. With the controller's timestamp it missed that launch.
+
+We replayed the twenty careers through the game's input handlers with simulated devices. Touch, keyboard and mouse with either scroll direction each reproduced all 407,275 presses in order on their original ticks. We then sampled the same inputs as a standard controller would and counted how often a recognized pair split into two presses. We excluded pairs whose final report fell beyond the end of the fight.
+
+| Time available to the game | Pairs lost at 30 Hz | Pairs lost at 60 Hz |
+| --- | ---: | ---: |
+| Last change reported by the controller | 29 / 5,068 | 8 / 5,072 |
+| Only the time of the frame | 1,899 / 5,068 | 476 / 5,072 |
+
+At 30 Hz, two consecutive frames are 33.33 ms apart. With no device timestamp, even a very tight pair can straddle that boundary. Test real controllers at both rates and check whether the browser reports timestamps before attributing misses to the player's hands. We stopped the level 41 comparison at the launch, with the same health and score in all three cases.
+
 ## Ask people after the fight
 
 Start uncoached. Let people stop when they want. Ask what they came for before introducing a strategy. A short, satisfied visit is a valid outcome. Keep attempts with breaks, failures and abandoned routes in the notes.

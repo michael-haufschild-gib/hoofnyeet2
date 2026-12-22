@@ -52,6 +52,11 @@
   animation-timing-function: linear;
 }
 
+[data-demos-resting] .fury-demo svg [class],
+[data-demos-resting] .fury-demo img {
+  animation-play-state: paused;
+}
+
 .fury-first-pin {
   animation-name: fury-first-hit;
   transform: rotate(-18deg);

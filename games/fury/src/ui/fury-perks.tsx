@@ -22,7 +22,7 @@ import { hireCrew } from '../sim/gear/crew';
 import { isGadget, type PerkId, perkLevel } from '../sim/types/perk-ids';
 import type { Rank } from '../sim/types/types';
 import { usePromotionSheet } from './paper/pictures';
-import { PrizePicture, GadgetBenefits } from './fury-demo';
+import { PrizePicture, GadgetBenefits, usePrizeDemos } from './fury-demo';
 import { FuryNews } from './fury-feats';
 import { Buffet, buffetAt } from './matinee/buffet';
 import { CurtainPony } from './cameos/portrait';
@@ -221,12 +221,14 @@ export function FuryPerks(props: PerksProps) {
   const free = hire ? perkName(hire, perkLevel(arrival, hire)) : undefined;
   const sheet = usePromotionSheet(arrival.some(isGadget));
   const ticket = ticketKind(props);
+  const demos = usePrizeDemos(ticket === 'opening' ? offer : undefined);
   const { choose, touch, cancel } = useTrayChoice(props);
   const { keyDown, shortcut } = usePrizeKeys();
   const counter = useTrayFocus(bribeClosed(props.bribe, props.coins), onPause);
   return (
     <section
       ref={counter}
+      {...demos}
       onKeyDownCapture={keyDown}
       onPointerDownCapture={touch}
       onPointerCancelCapture={cancel}

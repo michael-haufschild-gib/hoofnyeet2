@@ -1,5 +1,10 @@
 import { PaperPicture, ticketPlate } from './paper/pictures';
-import { useContext } from 'react';
+import {
+  type AnimationEvent,
+  type SyntheticEvent,
+  useContext,
+  useRef,
+} from 'react';
 import { outfitCell } from '../content/outfit';
 import { promotionCell } from '../content/promotions';
 import { gadgetPeriod } from '../sim/gear/gadgets';
@@ -35,6 +40,56 @@ export function GadgetBenefits({ id, held }: { id: GadgetId; held: number }) {
 }
 
 type Demonstration = 'pinball' | 'rubber' | 'frog';
+
+// An alternate opening draw may have only one or two of the three acts.
+// The earliest start in demo.css wraps while all the later acts are at rest.
+function firstAct(offer: readonly { id: PerkId }[]) {
+  if (offer.some((card) => card.id === 'pinball')) return 'fury-roll';
+  if (offer.some((card) => card.id === 'rubber')) return 'fury-twang';
+  if (offer.some((card) => card.id === 'frog')) return 'fury-pancake';
+  return undefined;
+}
+
+// A late iteration event could strand a sheep in flight. Try the next
+// wrap if we missed the start of the shared hold (at least 5%).
+function settleDemos(event: AnimationEvent<HTMLElement>, laps: number) {
+  if (laps < 3 || !(event.target instanceof Element)) return;
+  const action = event.target.getAnimations()[0];
+  const phase = action?.effect?.getComputedTiming().progress;
+  if (typeof phase === 'number' && phase < 0.04)
+    event.currentTarget.dataset.demosResting = '';
+}
+
+/** Let the opening prizes rest together after three quiet turns, keeping their stagger. */
+export function usePrizeDemos(offer?: readonly { id: PerkId }[]) {
+  const laps = useRef(0);
+  const lead = offer && firstAct(offer);
+  if (!lead) return {};
+
+  function wake({ currentTarget }: SyntheticEvent<HTMLElement>) {
+    if (!laps.current) return;
+    laps.current = 0;
+    delete currentTarget.dataset.demosResting;
+  }
+
+  function turn(event: AnimationEvent<HTMLElement>) {
+    if (event.animationName !== lead) return;
+    laps.current += 1;
+    settleDemos(event, laps.current);
+  }
+
+  return {
+    onAnimationIteration: turn,
+    onAnimationStart(event: AnimationEvent<HTMLElement>) {
+      if (event.animationName === lead) wake(event);
+    },
+    onPointerDown: wake,
+    onPointerMove: wake,
+    onFocus: wake,
+    onKeyDown: wake,
+    onClickCapture: wake,
+  };
+}
 
 /** A hoof, one eye and a mouth readable even on a 20 px sheep. */
 function Wool({ motion }: { motion: string }) {

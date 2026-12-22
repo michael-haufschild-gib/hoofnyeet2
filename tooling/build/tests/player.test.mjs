@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { localFiles } from '../../../apps/desktop/main/files.mjs';
+import { readPlayablesCloud } from '../../../apps/web/src/playables/cloud.ts';
+import { FURY_SAVE } from '../../../games/fury/src/save/save.ts';
+import { encodeSave } from '../../../packages/core/src/index.ts';
 import { furyProfilePlugin } from '../../bench/fury/instrument.mjs';
 import { playerBuild } from '../player.mjs';
 import { webEntry } from '../../gates/roots.mjs';
@@ -168,4 +173,46 @@ void test('a mobile build uses a single packaged entry without browser promotion
     assert.doesNotMatch(installed, /Play free|apps\/(web|desktop)|furyProfile/);
     assert.throws(() => handler(html + html), /entry/);
   }
+});
+
+void test('the Android and iOS campaign guards select the current Fury save version', () => {
+  const android = read(
+    'apps/mobile/android/app/src/main/java/invalid/kiln/fury/offline/FuryProfileStore.java',
+  );
+  const ios = read('apps/mobile/ios/App/App/FuryProfileStore.swift');
+  const game = /^\s*int current\s*=\s*key\.equals\(GAME\)\s*\?\s*(\d+)\s*:/gm;
+  const progress = /^\s*case \.progress:\s*return\s+(\d+)\s*$/gm;
+  const versions = (source, guard) =>
+    Array.from(source.matchAll(guard), (m) => Number(m[1]));
+  assert.deepEqual(versions(android, game), [FURY_SAVE.version], 'Android');
+  assert.deepEqual(versions(ios, progress), [FURY_SAVE.version], 'iOS');
+});
+
+void test('YouTube and desktop persist a campaign encoded by the current Fury schema', async (t) => {
+  const { key } = FURY_SAVE;
+  const text = encodeSave(FURY_SAVE, FURY_SAVE.fresh());
+  const job = { key, text, revision: 1 };
+  const saved = { status: 'ok', revision: 1 };
+  const campaign = (row) => row.key === key;
+  let payload = '';
+  const cloud = {
+    async loadData() {
+      return payload;
+    },
+    async saveData(data) {
+      payload = data;
+    },
+  };
+  const { writer } = await readPlayablesCloud(cloud);
+  assert.deepEqual(await writer.commit(job), saved, 'YouTube');
+  const { records } = await readPlayablesCloud(cloud);
+  assert.deepEqual(records.find(campaign), job);
+
+  const dir = mkdtempSync(join(tmpdir(), 'fury-writer-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const files = localFiles(dir);
+  await files.load();
+  assert.deepEqual(await files.commit(job), saved, 'desktop');
+  await files.close();
+  assert.deepEqual((await localFiles(dir).load()).find(campaign), job);
 });

@@ -118,7 +118,9 @@ function PlayButtons({ run, level, onFree, onPlay }: PlayProps) {
         <ReturningBill run={run} />
       ) : (
         <p className="fury-pitch">
-          <b>HOOF</b> left. <b>YEET</b> right. Kick anything that gets close.
+          <b>HOOF</b> left. <b>YEET</b> right.
+          <br />
+          Kick anything that gets close.
           <br />
           Land {specialCost(0)} kicks to charge <b>SPECIAL</b>.
         </p>

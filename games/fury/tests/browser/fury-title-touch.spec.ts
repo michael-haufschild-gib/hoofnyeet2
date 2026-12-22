@@ -21,6 +21,20 @@ for (const viewport of [
     await page.setViewportSize(viewport);
     await prepare(context, { boot: { hold: true } });
     await page.goto('/');
+    const pitch = page.locator('.fury-pitch');
+    await expect(pitch).toBeInViewport({ ratio: 1 });
+    expect((await pitch.innerText()).split('\n')).toEqual([
+      'HOOF left. YEET right.',
+      'Kick anything that gets close.',
+      'Land 5 kicks to charge SPECIAL.',
+    ]);
+    const lines = await pitch.evaluate(async (el) => {
+      await document.fonts.ready;
+      return Math.round(
+        el.clientHeight / Number.parseFloat(getComputedStyle(el).lineHeight),
+      );
+    });
+    expect(lines).toBe(3);
     await page.getByRole('button', { name: 'Controls' }).tap();
     const guide = page.getByRole('dialog', { name: 'Controls' });
     await expect(guide).toContainText('Tap either side');

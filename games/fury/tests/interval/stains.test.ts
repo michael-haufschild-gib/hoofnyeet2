@@ -199,6 +199,36 @@ void test('a Vortex burst reuses the oldest sprite and draws the latest 320 frag
   assert.equal(layer.children.length, 2);
 });
 
+void test('alternating landings leave stains newest first and recycle in age order without a splice for each drop', async (t) => {
+  const { gore, layer, counts, colors } = await floor(t, 0.25);
+  for (let i = 0; i < 320; i += 1) gore.spray(0, i % 2 ? -200 : 7, i, 1, 0, 0);
+  const ids = () => layer.children.map((s) => s.uid);
+  const pool = ids();
+  const landed = pool.filter((_, i) => i % 2 === 0);
+  const flying = pool.filter((_, i) => i % 2 === 1);
+  const active = gore['bits'];
+  const cuts = t.mock.fn(active.splice);
+  active.splice = cuts;
+  gore.update(1 / 60, portrait);
+  Reflect.deleteProperty(active, 'splice');
+  gore.stains.flush();
+  assert.deepEqual(
+    colors,
+    Array.from({ length: 160 }, (_, i) => 318 - i * 2),
+  );
+  assert.deepEqual(counts(), [1, 2240, 5]);
+  assert.deepEqual(ids(), flying);
+  gore.partSpray({ x: 0, y: -200 });
+  assert.deepEqual(
+    gore.backspray.children.map((s) => s.uid),
+    flying,
+  );
+  gore.spray(0, -120, 0xaa3300, 161, 1);
+  assert.deepEqual(ids(), [...landed, flying[0]]);
+  assert.equal(gore['bits'], active);
+  assert.equal(cuts.mock.callCount(), 0);
+});
+
 void test('a landed spray leaves the stage, lends a tooth to the inquest and frees the other fragments on dispose', async (t) => {
   const { gore, layer } = await floor(t, 0.25);
   gore.spray(0, -50, 0xb0ff00, 3, 1);

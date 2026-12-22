@@ -15,16 +15,8 @@ import type { Side } from '../sim/types/types';
 import { GIBS, type FuryArt } from './art';
 import { Offal } from './offal/burst';
 import { StainStrip } from './offal/stains';
-import {
-  type Bit,
-  flingBit,
-  partDroplets,
-  type Corpse,
-  type Exit,
-  flungActor,
-  flyToGlass,
-  type Remains,
-} from './players/fall';
+import { flingBit, flungActor, flyToGlass, partDroplets } from './players/fall';
+import type { Bit, Corpse, Exit, Remains } from './players/fall';
 import type { Flung } from './pony/tumble';
 import { CONTACT_LANE } from './pony/strike';
 import { GoreWorld } from './pony/ragdoll';
@@ -329,18 +321,33 @@ export class Gore {
     return sprite.y > 260 || corpse.age > 2.4;
   }
 
+  // The pool lends its oldest sprite first. Keep that order without shifting
+  // later survivors again for every drop that lands in the same frame.
+  private compactBits(gap: number, end: number) {
+    for (let i = gap + 1; i < end; i += 1) {
+      const bit = this.bits[i];
+      if (bit && bit.life > 0) this.bits[gap++] = bit;
+    }
+    this.bits.length = gap;
+  }
+
   /** Advances every particle and body by `dt` seconds, and the physics world a step for every STEP_TICKS sim ticks in them. */
   update(dt: number, layout: Layout) {
     this.sky = layout.ground / layout.zoom;
     this.tumble?.advance(Math.round(dt / STEP));
-    for (let i = this.bits.length - 1; i >= 0; i -= 1) {
+    // Newest first fixes the order of stain rolls and spare sprite reuse.
+    let end = this.bits.length;
+    let gap = end;
+    for (let i = end - 1; i >= 0; i -= 1) {
       const bit = this.bits[i];
       if (!bit) continue;
       this.stepBit(bit, dt, layout);
       if (bit.life > 0) continue;
-      this.bits.splice(i, 1);
+      if (i === end - 1) end = i;
+      gap = i;
       this.park(bit);
     }
+    if (gap < this.bits.length) this.compactBits(gap, end);
     this.flyingBodies(dt, layout.span);
   }
 

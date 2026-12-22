@@ -359,6 +359,7 @@ function fromVersionNineteen(raw: unknown) {
 export const FURY_SAVE: SaveSchema<FurySave> = {
   key: 'hoof-and-yeet:fury',
   version: 20,
+  dataShape: 'object',
   fresh: defaultFurySave,
   parse(raw) {
     const save = decode(raw);

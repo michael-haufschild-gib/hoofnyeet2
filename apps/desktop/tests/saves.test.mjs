@@ -143,6 +143,43 @@ void test('A refused replacement leaves both current progress and unrelated prof
     'blocked',
   );
 });
+void test('An unusable campaign payload cannot displace a good offline backup through the file bridge', async (t) => {
+  const dir = await area(t);
+  const file = join(dir, 'progress.kv');
+  const previous = file + '.previous';
+  const backup = JSON.stringify({ format: 1, revision: 1, text: text(77) });
+  await writeFile(previous, backup);
+  for (const data of [null, [], false, 'bad', 0, undefined]) {
+    const raw =
+      data === undefined ? null : JSON.stringify({ version: 12, data });
+    const damaged = JSON.stringify({ format: 1, revision: 2, text: raw });
+    await writeFile(file, damaged);
+    const files = localFiles(dir);
+    await files.load();
+    assert.equal((await files.commit(queued(3, 1))).status, 'blocked');
+    await files.close();
+    assert.equal(await readFile(file, 'utf8'), damaged);
+    assert.equal(await readFile(previous, 'utf8'), backup);
+  }
+});
+
+void test('The file bridge rejects invalid incoming campaign data before rotating a healthy copy', async (t) => {
+  const dir = await area(t);
+  const files = localFiles(dir);
+  assert.deepEqual(await files.commit(queued(1, 42)), saved(1));
+  for (const data of [null, [], true, 'empty', 4]) {
+    const attempt = {
+      key,
+      revision: 2,
+      text: JSON.stringify({ version: 12, data }),
+    };
+    assert.equal((await files.commit(attempt)).status, 'blocked');
+  }
+  assert.deepEqual(await readdir(dir), ['progress.kv']);
+  assert.equal((await files.load()).find((v) => v.key === key).text, text(42));
+  await files.close();
+});
+
 void test('A damaged or future durable envelope blocks hydration without replacing its bytes', async (t) => {
   const dir = await area(t),
     store = localFiles(dir);

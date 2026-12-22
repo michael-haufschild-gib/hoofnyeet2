@@ -94,12 +94,20 @@ function changed(previous, current) {
 function versionOf(text) {
   if (text === null) return 0;
   const envelope = JSON.parse(text);
-  if (!validRevision(envelope?.version) || !Object.hasOwn(envelope, 'data'))
+  if (
+    !validRevision(envelope?.version) ||
+    !Object.hasOwn(envelope, 'data') ||
+    typeof envelope.data !== 'object' ||
+    envelope.data === null ||
+    Array.isArray(envelope.data)
+  )
     throw new Error('Unrecognized progress.');
   return envelope.version;
 }
 
 function mayWrite(job, old) {
+  if (job.key === progress && old.text === null && old.revision > 0)
+    return false;
   const current = versionOf(old.text);
   if (job.text === null) return job.key === keyboard;
   return versionOf(job.text) >= current;

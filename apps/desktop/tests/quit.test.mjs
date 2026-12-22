@@ -63,25 +63,29 @@ void test('a slow disk acknowledgement still saves the final checkpoint flushed 
     {
       key: 'hoof-and-yeet:fury',
       version: 1,
-      fresh: () => 0,
+      fresh: () => ({ bestWorlds: 0 }),
       parse: (value) => value,
       migrate: {},
     },
     mirror,
     life,
   );
-  store.write(185);
-  store.write(186);
+  store.write({ bestWorlds: 185 });
+  store.write({ bestWorlds: 186 });
   request();
-  const closing = drain().then((ok) => finish(1, ok));
+  const closing = drain();
   assert.equal(life.visibility, 'hidden');
-  assert.equal(JSON.parse(mirror.get('hoof-and-yeet:fury')).data, 186);
+  assert.deepEqual(JSON.parse(mirror.get('hoof-and-yeet:fury')).data, {
+    bestWorlds: 186,
+  });
   tick(60000);
   assert.equal(mirror.status(), 'writing');
   assert.equal(boxes.length, 1);
   assert.deepEqual(events, ['held']);
   gate.resolve();
-  await closing;
+  const saved = await closing;
+  assert.equal(saved, true);
+  await finish(1, saved);
   assert.equal(boxes[0].signal.aborted, true);
   boxes[0].answer(0);
   await setImmediate();
@@ -95,7 +99,7 @@ void test('a slow disk acknowledgement still saves the final checkpoint flushed 
     ['progress.kv.previous', 185],
   ]) {
     const record = JSON.parse(await readFile(join(root, file), 'utf8'));
-    assert.equal(JSON.parse(record.text).data, level);
+    assert.deepEqual(JSON.parse(record.text).data, { bestWorlds: level });
   }
   store.close();
 });

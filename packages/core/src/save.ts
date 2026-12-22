@@ -23,6 +23,8 @@ export interface SaveSchema<T> {
   readonly key: string;
   /** The version written now: a whole number, 1 or more. */
   readonly version: number;
+  /** Reject non-record data before tolerant migrations or parsing can discard a damaged campaign. */
+  readonly dataShape?: 'object';
   /** A first-time player's save. */
   fresh(): T;
   /**
@@ -176,6 +178,11 @@ function upgrade<T>(
   data: unknown,
   version: number,
 ): Result<T, Failure> {
+  if (
+    schema.dataShape === 'object' &&
+    (typeof data !== 'object' || data === null || Array.isArray(data))
+  )
+    return corrupt(`version ${version} requires an object as its save data`);
   let current = data;
   for (let from = version; from < schema.version; from += 1) {
     const step = schema.migrate[from];

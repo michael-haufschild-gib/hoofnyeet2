@@ -74,6 +74,27 @@ void test('resuming keeps the order of earned perks and machine upgrades', () =>
   assert.deepEqual(run.checkpoint.perks, perks);
 });
 
+void test('Fury recognizes an unusable campaign before a tolerant migration can turn it into a new game', () => {
+  for (const version of [1, FURY_SAVE.version - 1, FURY_SAVE.version]) {
+    for (const data of [null, [], true, 34, 'game']) {
+      const stored = JSON.stringify({ version, data });
+      const opened = decodeSave(FURY_SAVE, () => stored);
+      assert.equal(opened.from, 'fresh');
+      assert.equal(opened.why, 'corrupt');
+    }
+    const repaired = decodeSave(FURY_SAVE, () =>
+      JSON.stringify({ version, data: { best: 412, music: 'wrong' } }),
+    );
+    assert.equal(repaired.value.best, 412);
+    assert.equal(repaired.value.music, true);
+  }
+  const future = decodeSave(FURY_SAVE, () =>
+    JSON.stringify({ version: FURY_SAVE.version + 1, data: null }),
+  );
+  assert.equal(future.from, 'fresh');
+  assert.equal(future.why, 'newer');
+});
+
 void test('a malformed save grants only the machine levels and single perks the shop offers', () => {
   const perks = [
     'bogus',

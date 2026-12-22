@@ -1,6 +1,8 @@
 import { Graphics, Sprite, type Container, type Texture } from 'pixi.js';
 import type { ActorId } from '../../sim/content/roster';
-import { braceHits, tinGuard } from '../../sim/combat/carry';
+import { braceHits, tinGuard, type KickPreview } from '../../sim/combat/carry';
+import { specialRunning } from '../../sim/combat/special';
+import { STEP } from '../../sim/tuning';
 import type { Enemy, FuryState, Side } from '../../sim/types/types';
 import { PONY_LANE } from '../pony/strike';
 
@@ -62,7 +64,18 @@ function scatter(uid: number, salt: number) {
  * even if the wearer survives the impact.
  */
 export class TinHats {
+  private readonly press: KickPreview = {
+    at: 0,
+    special: false,
+    rank: 0,
+    targetD: 0,
+    side: 1,
+    d: 0,
+    x: 0,
+    y: 0,
+  };
   private readonly rivets = new HatPrint('tin rivets');
+  private readonly stud = new HatPrint('tin stud');
   private readonly splits = new HatPrint('tin split');
   private readonly horns = new HatPrint('tin horns');
   private readonly worn = new Map<number, Sprite>();
@@ -115,22 +128,25 @@ export class TinHats {
     hat.zIndex = spot.lane + 0.5;
   }
 
+  // Each stud costs a deflection. Like the pad, count from the tick a tap can land.
+  private fastening(s: FuryState, e: Enemy) {
+    if (s.meter.armed) return;
+    this.press.at = (Math.round(s.time / STEP) + 1) * STEP;
+    this.press.special = specialRunning(s.meter.special, s.step + 1);
+    if (tinGuard(s, e, this.press) !== 'braced') return;
+    return braceHits(s, e) === 3 ? this.rivets : this.stud;
+  }
+
   /** A machine can clang harmlessly. Only a real brace receipt leaves a crack. */
   mark(s: FuryState, e: Enemy, crush: boolean) {
     const hat = this.worn.get(e.uid);
     if (!hat) return;
     if (crush) this.horns.pin(this.layer, hat);
-    if (e.dent) {
-      const open =
-        e.rung !== undefined && e.rung === s.pony.scuffedUntil?.[e.side];
-      this.splits.pin(this.layer, hat, open);
-    } else if (
-      !s.meter.armed &&
-      tinGuard(s, e) === 'braced' &&
-      braceHits(s, e) === 3
-    ) {
-      this.rivets.pin(this.layer, hat);
-    }
+    if (e.kind === 'boss' || e.kind === 'shot') return;
+    const open =
+      e.rung !== undefined && e.rung === s.pony.scuffedUntil?.[e.side];
+    if (e.dent || open) this.splits.pin(this.layer, hat, open);
+    this.fastening(s, e)?.pin(this.layer, hat);
   }
 
   private tumble(dt: number) {
@@ -165,6 +181,7 @@ export class TinHats {
       });
     }
     this.rivets.finish();
+    this.stud.finish();
     this.splits.finish();
     this.horns.finish();
     this.tumble(dt);
@@ -185,6 +202,7 @@ export class TinHats {
     for (const hat of this.worn.values()) hat.destroy();
     for (const piece of this.loose) piece.hat.destroy();
     this.rivets.clear();
+    this.stud.clear();
     this.splits.clear();
     this.horns.clear();
     this.worn.clear();
@@ -192,7 +210,7 @@ export class TinHats {
   }
 }
 
-type Stamp = 'tin rivets' | 'tin split' | 'tin horns';
+type Stamp = 'tin rivets' | 'tin stud' | 'tin split' | 'tin horns';
 
 // Repeat the pair of hot teeth above a crowded floor. Keep the centre of
 // the crown clear for the brass or its split, even at full width.
@@ -241,20 +259,21 @@ function capInk(stamp: Stamp) {
   g.context.batchMode = 'batch';
   const ink = 0x210e21;
   if (stamp === 'tin horns') return horns(g);
-  if (stamp === 'tin split')
+  if (stamp === 'tin split') {
+    const split = [1, -92, -23, -62, 16, -71, -15, -38, 11, -14];
     return g
-      .poly([-4, -106, -19, -72, 8, -69, -12, -34, 8, -12], false)
-      .stroke({ color: ink, width: 27, join: 'round' })
-      .poly([-7, -106, -22, -72, 4, -69, -15, -34, 5, -12], false)
-      .stroke({ color: 0xfffbd4, width: 10, join: 'round' });
-  return g
-    .poly([-47, -68, -20, -93, 20, -93, 44, -72, 33, -40, -31, -40])
-    .fill(0xffb919)
-    .stroke({ color: ink, width: 12, join: 'round' })
-    .circle(-19, -66, 10)
-    .circle(18, -66, 10)
-    .fill(0xfffbd4)
-    .stroke({ color: ink, width: 6 });
+      .poly(split, false)
+      .stroke({ color: ink, width: 30, join: 'round' })
+      .poly(split, false)
+      .stroke({ color: 0xfffbd4, width: 17, join: 'round' });
+  }
+  if (stamp === 'tin stud')
+    g.poly([-36, -82, -12, -101, 15, -101, 36, -82, 36, -49, 0, -30, -36, -49]);
+  else g.poly([-49, -72, -22, -97, 22, -97, 49, -72, 43, -36, -43, -36]);
+  g.fill(0xffb919).stroke({ color: ink, width: 10, join: 'round' });
+  if (stamp === 'tin stud') g.circle(0, -68, 23);
+  else g.circle(-24, -68, 19).circle(24, -68, 19);
+  return g.fill(0xfffbd4).stroke({ color: ink, width: 8 });
 }
 
 // One plate per simultaneous wearer, all stamped from the same drawing.
@@ -286,7 +305,8 @@ class HatPrint {
     const scale = (hat.scale.y * hat.texture.height) / 220;
     mark.scale.set(Math.sign(hat.scale.x) * scale * (open ? 1.35 : 1), scale);
     mark.alpha = hat.alpha;
-    mark.zIndex = hat.zIndex + 0.01;
+    // The last bolt covers the fracture whichever helmet borrows the stamp.
+    mark.zIndex = hat.zIndex + (this.stamp === 'tin stud' ? 0.02 : 0.01);
   }
 
   finish() {

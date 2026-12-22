@@ -25,6 +25,7 @@ void test('@kiln/host may assemble core, assets, audio, render and platform for 
       'planBoot',
       'prepareHost',
       'PreparedHost',
+      'PresentationCadence',
       'RESUME_POLICY',
       'statusOf',
     ],

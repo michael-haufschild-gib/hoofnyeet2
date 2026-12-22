@@ -40,6 +40,8 @@
  * - ResumeToken, BOOT_SCHEMA, BootRecord, BootPlan, planBoot, RESUME_POLICY: the level
  *   to offer again after the page died mid-level, and the crash loop that
  *   forces tier 3.
+ * - PresentationCadence: mobile gameplay and practice each observe every
+ *   display callback, then use a whole divisor for the expensive draws.
  * - HostRender: what the host needs of @kiln/render#RenderHost.
  * - KilnHandle, extendKiln, kilnBoot: window.__kiln, published in DEV and
  *   e2e builds only, a game's part added to it, and the boot request a
@@ -53,6 +55,7 @@ export {
   planBoot,
   RESUME_POLICY,
 } from './boot.ts';
+export { PresentationCadence } from './cadence.ts';
 export { extendKiln, type KilnHandle, kilnBoot } from './debug.ts';
 export type {
   CuePlayer,

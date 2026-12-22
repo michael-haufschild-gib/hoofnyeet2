@@ -74,10 +74,12 @@ void test('a confirmed 120 Hz phone presents 60 even pictures with every tick, U
   );
 });
 
-void test('phones stay native at 45, 60, 90 and 144 Hz and a desktop keeps every 120 Hz frame', async (t) => {
+void test('phones keep 45, 60 and 90 Hz, halve 144 Hz, and a desktop keeps every high-refresh frame', async (t) => {
   const phone = await show(t);
-  for (const hz of [45, 60, 90, 144])
+  for (const hz of [45, 60, 90])
     assert.deepEqual(phone.playSecond(hz), [hz, hz]);
+  phone.playSecond(144);
+  assert.deepEqual(phone.playSecond(144), [144, 72]);
   phone.playSecond(120);
   assert.deepEqual(phone.playSecond(120), [120, 60]);
   assert.deepEqual(phone.playSecond(90), [90, 90]);
@@ -85,6 +87,8 @@ void test('phones stay native at 45, 60, 90 and 144 Hz and a desktop keeps every
   const desktop = await show(t, false);
   assert.deepEqual(desktop.playSecond(120), [120, 120]);
   assert.deepEqual(desktop.playSecond(120), [120, 120]);
+  for (const hz of [144, 165, 240])
+    assert.deepEqual(desktop.playSecond(hz), [hz, hz]);
 });
 
 void test('Battery Saver halves a stable mobile 90 Hz display and releases it on the first uncapped callback', async (t) => {
@@ -149,7 +153,9 @@ void test('a saving phone does not mistake a short burst, a missed frame or a pa
   const { platform, render, playSecond, run } = await show(t);
   const powerSaving = signal(true);
   Object.assign(platform, { powerSaving });
-  for (const hz of [45, 60, 144]) assert.deepEqual(playSecond(hz), [hz, hz]);
+  for (const hz of [45, 60]) assert.deepEqual(playSecond(hz), [hz, hz]);
+  playSecond(144);
+  assert.deepEqual(playSecond(144), [144, 48]);
   playSecond(90);
   const at = platform.frames.ms;
   const draws = render.draws;

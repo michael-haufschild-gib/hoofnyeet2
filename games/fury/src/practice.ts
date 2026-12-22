@@ -1,6 +1,9 @@
 import { planCue } from '../../../packages/audio/src/index';
 import { stream, type Scope } from '../../../packages/core/src/index';
-import type { Host } from '../../../packages/host/src/index';
+import {
+  type Host,
+  PresentationCadence,
+} from '../../../packages/host/src/index';
 import type { RenderHost } from '../../../packages/render/src/index';
 import type { FuryAudio } from './audio/audio';
 import { FURY_CUES } from './audio/cues';
@@ -118,6 +121,8 @@ export class PracticeRoom {
   private standing = false;
   private foreground = true;
   private stopFrame?: () => void;
+  private readonly cadence?: PresentationCadence;
+  private kicked = false;
 
   constructor(
     host: Page,
@@ -128,6 +133,8 @@ export class PracticeRoom {
     const { render } = host;
     if (!drawable(render)) throw new Error('Practice canvas unavailable');
     this.host = host;
+    if (host.platform.deviceClass === 'mobile')
+      this.cadence = new PresentationCadence();
     this.render = render;
     this.audio = audio;
     this.title = borrow === null;
@@ -195,10 +202,8 @@ export class PracticeRoom {
       if (poster) this.scene.show?.start(poster.code, poster.side, true);
       else this.scene.show?.stop();
     }
-    this.draw(
-      this.host.platform.frames.now(),
-      this.playing ? undefined : poster,
-    );
+    const ms = this.host.platform.frames.now();
+    this.draw(ms, this.playing ? undefined : poster);
   }
 
   /** Keep Buttercup in motion while a player reads the score between takes. */
@@ -232,6 +237,7 @@ export class PracticeRoom {
     this.sound(this.scene.rig, !kick, ms);
     if (!kick) return;
     this.scene.rig.hit(key === 'L' ? -1 : 1, ms / 1000);
+    this.kicked = true;
     this.rest = ms + 1150;
     this.animate();
   }
@@ -271,6 +277,8 @@ export class PracticeRoom {
   private sleep() {
     this.stopFrame?.();
     this.stopFrame = undefined;
+    this.cadence?.reset();
+    this.kicked = false;
   }
 
   private interrupt() {
@@ -282,12 +290,34 @@ export class PracticeRoom {
   private animate() {
     this.stopFrame ??= this.host.platform.frames.onFrame((ms) => {
       if (this.scope.disposed) return;
-      const resting = !this.playing && ms >= this.rest;
-      // A quiet rehearsal needs only twenty poses per second. Live kicks always get the next frame.
-      if (resting && this.standing && ms - this.last < 49.9) return;
-      this.draw(ms);
-      if (resting && !this.standing) this.sleep();
+      if (this.playing || ms < this.rest) return this.move(ms);
+      if (!this.standing || ms - this.last >= 49.9) this.draw(ms);
+      if (!this.standing) this.sleep();
     });
+  }
+
+  private move(ms: number) {
+    const { cadence, playing } = this;
+    const { frames, powerSaving } = this.host.platform;
+    let force = this.kicked;
+    this.kicked = false;
+    if (!cadence || frames.holding) {
+      cadence?.reset();
+      return this.draw(ms);
+    }
+    let tail = false;
+    if (playing) {
+      // Match the fractional tick tolerance in ScoredShow.draw.
+      for (const { tick } of commandShow(playing.mark.code).strikes) {
+        const hit = playing.started + (tick - 1e-7) * STEP * 1000;
+        tail = ms >= hit;
+        force ||= tail && hit > this.last;
+      }
+    }
+    const paint = cadence.due(ms, force, powerSaving?.get() ?? false);
+    // Each act owns its own exit after the last strike. Keep completion on
+    // the original callback even when the final pose can skip the GPU.
+    if (paint || tail) this.draw(ms, undefined, paint);
   }
 
   /** Plan the original recorded hit through the same cue table and mixer limits. */
@@ -328,7 +358,7 @@ export class PracticeRoom {
     this.pads.clear();
   }
 
-  private draw(ms: number, poster?: FootMark) {
+  private draw(ms: number, poster?: FootMark, paint = true) {
     const { bounds, scene, playing, render } = this;
     if (!bounds || render.state !== 'ready') return;
     const age = playing
@@ -346,6 +376,7 @@ export class PracticeRoom {
       return;
     }
     this.last = ms;
+    if (!paint) return;
     render.invalidate();
     // A paused pump runs first and skips clean frames. Present this pose on the same turn.
     render.render();

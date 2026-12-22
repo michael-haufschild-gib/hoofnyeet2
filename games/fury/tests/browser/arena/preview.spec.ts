@@ -8,6 +8,7 @@ import {
   prepare,
   runPlaying,
   startRun,
+  storedFury,
 } from '../fury-fixtures';
 
 const CHECKPOINT = {
@@ -30,34 +31,125 @@ function launches(page: Page) {
   return opening;
 }
 
-test('a returning title transfers the in-flight Moon loop to Continue once and leaves Farm alone', async ({
-  page,
-  context,
-}) => {
-  await prepare(context, { save: { tutorialDone: true, run: CHECKPOINT } });
-  const opening = launches(page);
+async function holdOpening(page: Page, path: string) {
   let release = () => {};
   const arrived = new Promise<void>((resolve) => {
     release = resolve;
   });
   await page.route(
-    (url) => url.pathname === MOON,
+    (url) => url.pathname === path,
     async (route) => {
       await arrived;
       await route.continue();
     },
   );
+  return release;
+}
+
+function moonPostcard(page: Page) {
+  const pictures: string[] = [];
+  page.on('request', (request) => {
+    const path = new URL(request.url()).pathname;
+    if (/^\/arcade\/(cards|post)\/moon\.webp$/.test(path)) pictures.push(path);
+  });
+  return pictures;
+}
+
+for (const shape of ['wide', 'portrait']) {
+  test(`a ${shape} returning title transfers the in-flight Moon loop to Continue once and leaves Farm alone`, async ({
+    page,
+    context,
+  }) => {
+    await prepare(context, { save: { tutorialDone: true, run: CHECKPOINT } });
+    const opening = launches(page);
+    const cards = moonPostcard(page);
+    if (shape === 'portrait')
+      await page.setViewportSize({ width: 390, height: 844 });
+    const release = await holdOpening(page, MOON);
+    try {
+      await page.goto('/');
+      await expect.poll(() => opening.includes(MOON)).toBe(true);
+      if (shape === 'portrait') expect(cards).toEqual([]);
+      await page.locator('.fury-start .fury-play').click();
+      await expect(page.locator('.fury-title')).toHaveCount(0);
+    } finally {
+      release();
+    }
+    await runPlaying(page);
+    expect((await furyState(page)).checkpoint).toEqual(CHECKPOINT);
+    expect(opening.sort()).toEqual([PONY, MOON]);
+  });
+}
+
+async function watchFarm(page: Page) {
+  await page.getByRole('button', { name: 'I wanna watch' }).click();
+  await page
+    .getByRole('button', { name: 'Watch level 1', exact: true })
+    .click();
+}
+
+test('I wanna watch takes the warm Farm preview once even when Buttercup is still downloading', async ({
+  page,
+  context,
+}) => {
+  await prepare(context, { boot: { seed: 11 }, save: { tutorialDone: true } });
+  const opening = launches(page);
+  const release = await holdOpening(page, PONY);
   try {
     await page.goto('/');
-    await expect.poll(() => opening.includes(MOON)).toBe(true);
-    await page.locator('.fury-start .fury-play').click();
-    await expect(page.locator('.fury-title')).toHaveCount(0);
+    await expect.poll(() => opening.includes(PONY)).toBe(true);
+    await watchFarm(page);
+    await expect(
+      page.getByRole('button', { name: 'Stop', exact: true }),
+    ).toBeVisible();
   } finally {
     release();
   }
   await runPlaying(page);
-  expect((await furyState(page)).checkpoint).toEqual(CHECKPOINT);
-  expect(opening.sort()).toEqual([PONY, MOON]);
+  expect(await furyState(page)).toMatchObject({
+    seed: 11,
+    stop: 0,
+    tutorial: false,
+  });
+  expect(opening.sort()).toEqual([SKY, PONY, FARM]);
+});
+
+test('I wanna watch retries a missing broadcast on the selected level and keeps the campaign untouched', async ({
+  page,
+  context,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await prepare(context, {
+    save: { tutorialDone: true, run: CHECKPOINT },
+    boot: { seed: 11, hold: true },
+  });
+  const script = '**/assets/broadcast-*.js*';
+  await page.route(script, (route) => route.abort('failed'));
+  await page.goto('/');
+  await expect(
+    page.getByRole('button', { name: /Keep kicking/ }),
+  ).toBeVisible();
+  const saved = await storedFury(page);
+  await watchFarm(page);
+  await expect(page.getByRole('button', { name: 'Try again' })).toBeFocused();
+  expect(await storedFury(page)).toBe(saved);
+  await page.unroute(script);
+  await page.keyboard.press('Enter');
+  await runPlaying(page);
+  expect(await furyState(page)).toMatchObject({
+    seed: 11,
+    stop: 0,
+    tutorial: false,
+    perks: [],
+  });
+  await expect(page.locator('.fury-canvas canvas')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Stop', exact: true }).click();
+  await expect(
+    page.getByRole('button', { name: /Keep kicking.*level 5/ }),
+  ).toBeVisible();
+  expect(await storedFury(page)).toBe(saved);
+  expect(errors).toEqual([]);
 });
 
 test('the Free Play guide switches a saved Moon opening to Farm without fetching the pony twice', async ({
@@ -134,11 +226,7 @@ test('a portrait return names the booked venue, unspent kicks and real AUTO floo
   };
   await page.setViewportSize({ width: 320, height: 568 });
   await prepare(context, { boot: { hold: true } });
-  const pictures: string[] = [];
-  page.on('request', (request) => {
-    const path = new URL(request.url()).pathname;
-    if (/^\/arcade\/(cards|post)\/moon\.webp$/.test(path)) pictures.push(path);
-  });
+  const pictures = moonPostcard(page);
   await openSavedTitle(page, {
     ...defaultFurySave(),
     tutorialDone: true,

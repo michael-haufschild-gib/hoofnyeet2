@@ -201,46 +201,53 @@ function latch() {
   return { promise, resolve };
 }
 
-test('a slow first download can be stopped before kick-off and its late completion leaves a human run alone', async ({
-  page,
-}) => {
-  const save = await lobby(page);
-  const torso = /\/art\/sprites\/torso\.webp(?:\?|$)/;
-  const held = latch();
-  const requested = latch();
-  const settled = latch();
-  await page.route(
-    torso,
-    async (route) => {
-      requested.resolve();
-      await held.promise;
-      try {
-        await route.continue();
-      } finally {
-        settled.resolve();
-      }
-    },
-    { times: 1 },
-  );
-  try {
-    await selectLevel(page, 25);
-    await requested.promise;
-    await page.keyboard.press('Escape');
-    await returned(page, save);
-    await page.getByRole('button', { name: /Keep kicking.*level 5/ }).click();
-  } finally {
-    held.resolve();
-  }
-  await settled.promise;
-  await runPlaying(page);
-  await seekTick(page, 72);
-  expect((await furyState(page)).checkpoint).toEqual(FIFTH_LEVEL);
-  expect(await applied(page)).toEqual([]);
-  await expect(stopButton(page)).toHaveCount(0);
-  await expect(
-    page.getByRole('button', { name: 'Pause', exact: true }),
-  ).toBeVisible();
-});
+for (const [item, request] of [
+  ['Buttercup download', /\/art\/sprites\/torso\.webp(?:\?|$)/],
+  ['spectator script', '**/assets/broadcast-*.js*'],
+] as const) {
+  test(`a slow ${item} can be stopped before kick-off and its late completion leaves a human run alone`, async ({
+    page,
+  }) => {
+    const save = await lobby(page);
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    const held = latch();
+    const requested = latch();
+    const settled = latch();
+    await page.route(
+      request,
+      async (route) => {
+        requested.resolve();
+        await held.promise;
+        try {
+          await route.continue();
+        } finally {
+          settled.resolve();
+        }
+      },
+      { times: 1 },
+    );
+    try {
+      await selectLevel(page, 25);
+      await requested.promise;
+      await page.keyboard.press('Escape');
+      await returned(page, save);
+      await page.getByRole('button', { name: /Keep kicking.*level 5/ }).click();
+    } finally {
+      held.resolve();
+    }
+    await settled.promise;
+    await runPlaying(page);
+    await seekTick(page, 72);
+    expect((await furyState(page)).checkpoint).toEqual(FIFTH_LEVEL);
+    expect(await applied(page)).toEqual([]);
+    expect(errors).toEqual([]);
+    await expect(stopButton(page)).toHaveCount(0);
+    await expect(
+      page.getByRole('button', { name: 'Pause', exact: true }),
+    ).toBeVisible();
+  });
+}
 
 touch(
   'three title tickets and the Stop control keep a complete touch target through rotation',

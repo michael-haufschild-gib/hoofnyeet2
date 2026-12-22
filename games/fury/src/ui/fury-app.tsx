@@ -65,26 +65,26 @@ async function prepareOpening(
 ) {
   // A warm opening must claim the title's downloads synchronously. A cold one can show the ticket now.
   const ready = preparedFight(host);
-  const showFirst = !ready || plan.watch;
-  if (showFirst) loading();
+  if (!ready) loading();
   const { live, game } = ready ?? (await loadFight(host));
-  const demo = plan.watch ? await import('./start/broadcast') : null;
   if (launch.disposed) return;
   const page = live.render.scope('page');
   launch.onDispose(page.onDispose(() => launch.dispose()));
   const mobile = host.platform.deviceClass === 'mobile';
   const stage = mobile ? live.render.uploads.stageOpening : undefined;
   if (plan.watch) audio.watchOpening(launch);
+  const broadcast = plan.watch ? import('./start/broadcast') : undefined;
   const preparing = game.prepareFury(
     audio,
     options,
     stage,
     ticket.mark,
     launch,
-    prepareMoveBook,
+    { guide: prepareMoveBook, broadcast },
   );
-  if (!showFirst) loading();
-  return { live, game, demo, prepared: await preparing };
+  if (ready) loading();
+  const prepared = await preparing;
+  return { live, game, demo: broadcast ? await broadcast : null, prepared };
 }
 
 /**

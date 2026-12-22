@@ -41,7 +41,10 @@ async function warmTitle(
   host: PreparedHost,
   audio: FuryAudio,
 ): Promise<FuryPreview | 'missed'> {
-  const art = document.querySelectorAll<HTMLImageElement>('.fury-title img');
+  // A narrow title defers its postcard until rotation. Its lazy images may never decode.
+  const art = document.querySelectorAll<HTMLImageElement>(
+    '.fury-title img:not([loading="lazy"])',
+  );
   const [fight] = await Promise.allSettled([
     loadFight(host),
     audio.titleReady,

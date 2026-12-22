@@ -81,7 +81,7 @@ export async function prepareFury(
   stage?: RenderHost['uploads']['stageOpening'],
   ready?: () => void,
   page?: Scope,
-  guide?: () => Promise<unknown>,
+  modules?: { guide: () => Promise<unknown>; broadcast?: Promise<unknown> },
 ): Promise<FuryKit> {
   const s = blankFury(o);
   const reserve = stage && o.resume ? verdictPictures(s.perks) : undefined;
@@ -108,9 +108,17 @@ export async function prepareFury(
   try {
     // The session and its actors share code. Let the entire cast finish
     // loading before a failed import can put Retry on the screen.
-    const engine = openingModules(warmPhysics(opening), import('../session'));
+    const engine = openingModules(
+      warmPhysics(opening),
+      import('../session'),
+      modules?.broadcast,
+    );
     await Promise.all([
-      prepareFight(art, audio, s, 'all', ready, { engine, reserve, guide }),
+      prepareFight(art, audio, s, 'all', ready, {
+        engine,
+        reserve,
+        guide: modules?.guide,
+      }),
       audio.measured,
       document.fonts.load('40px "Lilita One"'),
       nunito(audio, '400', lettering.signal),

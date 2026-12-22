@@ -7,6 +7,7 @@ import { FakeLifecycle } from '../../../../packages/testkit/src/index';
 import type { AudioId } from '../../src/audio/ids';
 import { BUTTON_POP } from '../../src/audio/ids';
 import { levelSounds } from '../../src/audio/stream';
+import { FuryPreview } from '../../src/preview';
 import { FURY_SAVE } from '../../src/save/save';
 import { blankFury } from '../../src/sim/fresh';
 import { optionsFor, planRun } from '../../src/ui/selection';
@@ -54,6 +55,46 @@ function options(level?: number) {
     : planRun('fresh', save, 11);
   return optionsFor(plan, save);
 }
+
+void test('a lost spectator script releases the transferred Farm preview before the next player starts', async (t) => {
+  const { audio, requests } = await openingRoom(t, 128);
+  const preview = new FuryPreview(audio, 'mobile');
+  const show = options(1);
+  const torso = '/art/sprites/torso.webp';
+  preview.select(show, { music: true, effects: true });
+  await setImmediate();
+  const picture = audio.files.bitmap(torso);
+  assert.equal(picture?.width, 128);
+  let fail = () => {};
+  const broadcast = new Promise<void>((_, reject) => {
+    fail = () => reject(new Error('Signal lost'));
+  });
+  const launch = createScope('launch');
+  audio.watchOpening(launch);
+  const watch = prepareFury(audio, show, undefined, undefined, launch, {
+    guide: () => assert.fail('The first level needs no book'),
+    broadcast,
+  });
+  preview.clear();
+  const rejected = assert.rejects(watch, /Signal lost/);
+  try {
+    await setImmediate();
+    assert.equal(audio.files.bitmap(torso), picture);
+    assert.equal(requests.filter((path) => path === torso).length, 1);
+  } finally {
+    fail();
+    await rejected;
+    launch.dispose();
+  }
+  assert.equal(audio.files.cpuBytesOf('image'), 0);
+  const { art } = await prepareFury(audio, options());
+  try {
+    assert.equal(art.ready(torso), true);
+    assert.equal(requests.filter((path) => path === torso).length, 2);
+  } finally {
+    art.dispose();
+  }
+});
 
 for (const level of [121, 37]) {
   void test(`stopping a level ${level} Watch opening frees every download slot for an immediate fresh Farm`, async (t) => {

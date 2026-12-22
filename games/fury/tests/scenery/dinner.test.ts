@@ -279,9 +279,18 @@ void test('the rover shadow meets the tyres on the road and stays behind when th
   scene.frame(0.64, 3, 0.6, 0);
   const tyre = cart.toGlobal({ x: 108, y: 155 });
   assert.ok(Math.abs(tyre.y - shadow.y) < 0.5);
+  const first = cart.x;
+  scene.frame(1.45, 3, 0.6, 0);
+  assert.ok(cart.x < first - 30);
   scene.frame(2.91, 3, 0.6, 0);
-  assert.equal(shadow.y, 603);
-  assert.ok(cart.toGlobal({ x: 108, y: 155 }).y < shadow.y - 120);
+  assert.ok(cart.x > first);
+  pinned(shadow.getGlobalPosition(), { x: cart.x, y: 603 });
+  assert.ok(Math.abs(cart.toGlobal({ x: 108, y: 155 }).y - shadow.y) < 0.5);
+  for (const seconds of [3.94, 6.8 + 2.91]) {
+    scene.frame(seconds, 3, 0.6, 0);
+    assert.equal(shadow.y, 603);
+    assert.ok(cart.toGlobal({ x: 108, y: 155 }).y < shadow.y - 120);
+  }
 });
 
 function isPiece(

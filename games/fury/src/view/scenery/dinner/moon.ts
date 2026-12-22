@@ -87,6 +87,8 @@ export class RoyalHeist {
   private readonly claw: RoyalClaw;
   private readonly rat: CheeseKing;
   readonly orbit: MilkOrbit;
+  private rail = 1054;
+  private road = this.rail - 195;
 
   constructor(sheet: Texture, art: FuryArt) {
     const parts = new Atlas(sheet, ORBIT_PIECES);
@@ -106,6 +108,18 @@ export class RoyalHeist {
     this.rig.addChild(this.rat.view);
     this.claw = new RoyalClaw(this.rig, parts);
     this.orbit = new MilkOrbit(this.rig, art);
+  }
+
+  /** The pilot banks into the open shoulder. Leave a whole helmet inside a tall crop. */
+  fitChase(visible: number, focus: number) {
+    const span = (1536 * visible) / this.rig.scale.x;
+    const centre = 850 + (1536 * focus - 850) / this.rig.scale.x;
+    this.rail = Math.min(
+      1350,
+      centre + Math.min(span * 0.31, span * 0.5 - 100),
+    );
+    // Pay out the cable on wide stages so the king passes inside the track camera.
+    this.road = Math.min(this.rail - 195, centre + Math.min(span * 0.13, 236));
   }
 
   /** The saucer stalks the cart. A stolen crown jerks it down for the rollicking takeover. */
@@ -157,25 +171,43 @@ export class RoyalHeist {
     cart.x = drive + (x - drive) * takeover;
     cart.y = hanging + (y - hanging) * takeover;
     cart.rotation = 0.17 * sway * rise * (1 - takeover) + (bank - TAU) * flip;
+  }
+
+  /** The thief drags the king backwards under the opening bill before the hoist. */
+  private tow(t: number, swing: number, pull: number) {
+    const cart = this.rat.view;
+    if (pull > 0) {
+      const tug =
+        68 * ease.smoothstep(t / 1.47) - 55 * ease.outBack((t - 1.44) / 0.62);
+      const heave = Math.sin(t * 7.6);
+      const road = Math.max(785, this.road - tug + 5 * heave);
+      cart.x += (road - cart.x) * pull;
+      cart.y += (541 - cart.y) * pull;
+      cart.rotation *= 1 - pull;
+      const ship = this.ship;
+      const skid = 16 * (1 + Math.sin(t * 3.1));
+      ship.x += (this.rail - skid - ship.x) * pull;
+      ship.y += (499 + 5 * heave - ship.y) * pull;
+      ship.rotation +=
+        (1.35 + 0.08 * heave + 0.1 * swing - ship.rotation) * pull;
+    }
     this.shadow.x = cart.x;
     this.shadow.scale.set(4.48 + (cart.y - 541) * 0.01, 0.24);
   }
 
   private snatch(
-    phase: number,
+    grip: number,
+    pull: number,
     t: number,
     age: number,
     takeover: number,
     swing: number,
   ) {
-    const grip =
-      ease.smoothstep((phase - 0.62) / 0.75) -
-      ease.smoothstep((phase - 4.06) / 0.58);
     const release = ease.smoothstep((age - 0.62) / 0.29);
     const attached = (grip + (1 - grip) * takeover) * (1 - release);
-    const angle = Math.sin(t * 3.03) * 0.3 + swing * 0.32;
+    const angle = Math.sin(t * 3.03) * 0.3 + swing * 0.32 + 1.27 * pull;
     const freeX = this.ship.x - Math.sin(angle) * 88;
-    const freeY = this.ship.y + 78 + 7 * Math.cos(3.45 * t);
+    const freeY = this.ship.y + 78 - 59 * pull + 7 * Math.cos(3.45 * t);
     this.claw.reach(
       this.ship,
       freeX + (this.rat.gemX - freeX) * attached,
@@ -197,19 +229,27 @@ export class RoyalHeist {
     served: number,
   ) {
     const phase = t % LAP;
+    const fall = t < LAP ? 4.7 : 4.05;
     const rise =
       ease.smoothstep((phase - 1.44) / 1.13) -
-      ease.inQuad((phase - 4.05) / 0.66);
+      ease.inQuad((phase - fall) / 0.66);
+    const grip =
+      ease.smoothstep((phase - 0.62) / 0.75) -
+      ease.smoothstep((phase - fall - 0.01) / 0.58);
     const takeover = ease.smoothstep(age / 0.6);
+    // A real hit can take over halfway through the chase, even before the hook lands.
+    const pull = (1 - takeover) * ease.smoothstep((3.94 - t) / 0.8);
     const flip = ease.smoothstep((age - 0.76) / 1.23);
     const parade = ease.smoothstep((age - 1.9) / 0.73);
     const swing = right - left;
     const car = this.sail(phase, t, rise, takeover, flip, parade, swing);
     this.board(car, t, rise, takeover, flip, swing);
+    this.tow(t, swing, pull);
     const loose = 5 * TAU * ease.smoothstep((phase - 1.44) / 3.27);
-    const spin = car / 18.4 + loose + 11 * Math.max(0, age - 0.62);
+    const wheel = car + (this.rat.view.x - car) * pull;
+    const spin = wheel / 18.4 + loose + 11 * Math.max(0, age - 0.62);
     this.rat.pose(t, spin, swing, lift, parade);
-    this.snatch(phase, t, age, takeover, swing);
+    this.snatch(grip, pull, t, age, takeover, swing);
     const span = 1 / this.rig.scale.x;
     chase(this.left, t, this.ship, -1, parade, span);
     chase(this.right, t, this.ship, 1, parade, span);

@@ -4,7 +4,14 @@ import test, { type TestContext } from 'node:test';
 import { wound } from '../../../src/sim/combat/blast';
 import { venueAt } from '../../../src/sim/content/venues';
 import type { FuryAction } from '../../../src/sim/def';
+import { createFury } from '../../../src/sim/sim';
 import { STEP } from '../../../src/sim/tuning';
+import { Radar } from '../../../src/view/arena/radar';
+import { Banner } from '../../../src/view/banner';
+import type { Show } from '../../../src/view/show';
+import { announceLevel } from '../../../src/view/showrunner';
+import { letteringCanvas, posterLines } from '../../support/lettering';
+import { courtLayout } from './observatory';
 import { GADGETS, PERK_IDS } from '../../../src/sim/types/perk-ids';
 import { venuePainting } from '../../../src/view/players/program';
 import { Painting } from '../../../src/view/scenery/painting';
@@ -32,6 +39,94 @@ async function service(t: TestContext, level: number) {
   }
   return { ...seat(), state, art, seat };
 }
+
+function visibleProp(
+  layout: ReturnType<typeof courtLayout>,
+  tick: number,
+  banner: Banner,
+  { x, y }: { x: number; y: number },
+) {
+  const mark = layout.width + 'px, tick ' + tick;
+  assert.ok(x > 12 && x < layout.width - 12, mark);
+  assert.ok(y < layout.lane - 12, mark);
+  for (const line of posterLines(banner.view.children)) {
+    const b = line.getBounds();
+    const dx = Math.max(b.minX - x, x - b.maxX);
+    const dy = Math.max(b.minY - y, y - b.maxY);
+    assert.ok(Math.max(dx, dy) > 4, mark + ' ' + line.text);
+  }
+}
+
+void test('the Cheese Moon heist keeps the pilot and the captured crown out of both opening cards as the phone turns', async (t) => {
+  letteringCanvas(t);
+  const { paper, draw, find } = await service(t, 5);
+  const resume = { ...createFury({ seed: 11 }).checkpoint, stop: 4 };
+  const s = createFury({ seed: 11, resume });
+  const banner = new Banner();
+  t.after(() => banner.view.destroy({ children: true }));
+  announceLevel({ banner } as Show, s, true);
+  const screens = [
+    courtLayout(320, 568),
+    courtLayout(568, 320),
+    courtLayout(390, 844),
+    courtLayout(320, 480),
+    courtLayout(844, 390, 44),
+    courtLayout(480, 320, 44),
+    courtLayout(1280, 720),
+  ];
+  const pilot = find('punctured helmet');
+  const crown = find('crown');
+  const king = find('dairy king');
+  const grip = find('grabber');
+  for (let tick = 0; tick <= 360; tick += 8) {
+    while (s.step < tick) playButtons(s);
+    const title = tick < 180 ? 'LEVEL 5' : 'MADNESS ×2';
+    let dt = tick ? 8 * STEP : 0;
+    for (const layout of screens) {
+      banner.update(s, layout, dt);
+      dt = 0;
+      paper.fit(layout.width, layout.ground, layout.lane);
+      draw(s.time);
+      const lines = posterLines(banner.view.children);
+      assert.equal(lines[0]?.text, title);
+      assert.equal(lines.length, 2);
+      const gem = crown.getGlobalPosition();
+      if (tick >= 168) {
+        const tip = grip.toGlobal({ x: -34 / 0.64, y: 0 });
+        closeToPin(tip.x, gem.x);
+        closeToPin(tip.y, gem.y);
+      }
+      visibleProp(layout, tick, banner, gem);
+      visibleProp(layout, tick, banner, king.toGlobal({ x: 83, y: 48 }));
+      visibleProp(layout, tick, banner, pilot.getGlobalPosition());
+    }
+  }
+});
+
+void test('the Moon tow keeps the king and carriage clear of the track camera on wide stages', async (t) => {
+  const { paper, art, draw, find } = await service(t, 5);
+  const radar = new Radar(art, () => 0.5);
+  t.after(() => radar.view.destroy({ children: true }));
+  const cart = find('carriage');
+  const layouts = [
+    courtLayout(480, 320, 44),
+    courtLayout(568, 320),
+    courtLayout(844, 390),
+    courtLayout(1024, 768),
+    courtLayout(1280, 720),
+    courtLayout(854, 248),
+  ];
+  for (let tick = 8; tick <= 376; tick += 8) {
+    radar.update(tick * STEP, 8 * STEP, 0);
+    for (const layout of layouts) {
+      paper.fit(layout.width, layout.ground, layout.lane);
+      draw(tick * STEP);
+      const edge = layout.cx + layout.zoom * radar.head.getBounds().minX;
+      const gap = edge - cart.getBounds().maxX;
+      assert.ok(gap > 4, layout.width + 'px, tick ' + tick + ', gap ' + gap);
+    }
+  }
+});
 
 void test('a Moon whiff leaves the cabin sealed and only landed changes of side reverse the milk jet', async (t) => {
   const { paper, state: s, find, draw } = await service(t, 5);

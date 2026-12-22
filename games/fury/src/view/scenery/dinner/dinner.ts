@@ -66,6 +66,7 @@ export class DinnerMotion {
     rig.scale.set(Math.max(floor, Math.min(1, room / height)));
     if (this.stage instanceof DinnerBell)
       this.stage.setTable(visible, focus, room);
+    else this.stage.fitChase(visible, focus);
   }
 
   /** The first special or wounded boss permanently turns the tables. @hot */

@@ -90,8 +90,20 @@ function engines() {
       name: 'chromium',
       use: { ...devices['Desktop Chrome'], launchOptions: { args } },
     },
-    { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
-    { name: 'webkit', use: { ...devices['Desktop Safari'] } },
+    {
+      name: 'firefox',
+      use: { ...devices['Desktop Firefox'] },
+      // Full tablet seeks can submit 200,000 GL draws each. Keep a third
+      // simultaneous Firefox arena off the shared Mac GPU.
+      ...(process.platform === 'darwin' ? { workers: 2 } : {}),
+    },
+    {
+      name: 'webkit',
+      use: { ...devices['Desktop Safari'] },
+      // On macOS a second WebKit fight can stall texture uploads during
+      // canvas recovery past the same three-second deadline players get.
+      ...(process.platform === 'darwin' ? { workers: 1 } : {}),
+    },
   ].map((project) => ({ ...project, testMatch, testIgnore: STILLS }));
 }
 

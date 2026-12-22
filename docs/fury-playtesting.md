@@ -305,6 +305,21 @@ We replayed the twenty careers through the game's input handlers with simulated 
 
 At 30 Hz, two consecutive frames are 33.33 ms apart. With no device timestamp, even a very tight pair can straddle that boundary. Test real controllers at both rates and check whether the browser reports timestamps before attributing misses to the player's hands. We stopped the level 41 comparison at the launch, with the same health and score in all three cases.
 
+### Does controller timing change a whole run? · rules 102
+
+**Finishes alone hid the cost of retries.** We ran each of the 20 cases three more times. With individual touch timestamps or the controller’s latest button timestamp, 12 of 20 cleared level 56 and four cleared 100. With only frame time, 11 cleared 56 and three cleared 100. One practiced run stopped after ten losses on level 94.
+
+Each simulated player reacted to the last frame they saw and bought from their own offers. Effort built up with taps and eased during breaks. We compared levels from 20 through the last one all three runs cleared in each case, up to 56. A move counts once when it hits or saves a heart. Plans include interrupted attempts.
+
+| On those same levels | Touch | Controller timestamp | Frame time only |
+| --- | ---: | ---: | ---: |
+| Returning, scoring moves per 100 plans | 43.9 | 43.1 | 38.8 |
+| Returning, deaths | 93 | 88 | 102 |
+| Practiced, scoring moves per 100 plans | 43.6 | 43.3 | 42.0 |
+| Practiced, deaths | 42 | 35 | 61 |
+
+Across these two play styles, losing the controller timestamp raised deaths from 62 to 111 on the 30 Hz course and lowered them from 61 to 52 on the 60 Hz course. Each course had a different hand model. Try both rates with the same people, controllers and course before drawing a conclusion about refresh rate.
+
 ## Ask people after the fight
 
 Start uncoached. Let people stop when they want. Ask what they came for before introducing a strategy. A short, satisfied visit is a valid outcome. Keep attempts with breaks, failures and abandoned routes in the notes.

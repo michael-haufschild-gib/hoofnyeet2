@@ -16,6 +16,7 @@ import {
   callFury,
   furyState,
   storedFury,
+  continueFifth,
   continueSaved,
   openSavedTitle,
   startRun,
@@ -23,6 +24,14 @@ import {
   seekTick,
   tapsIn,
 } from '../fury-fixtures';
+
+/** Cash in one SPECIAL on the fifth stop, then hold the full animated results. */
+export async function fifthFuneral(page: Page) {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await continueFifth(page);
+  await seekTick(page, 12_000, [[200, 'S']]);
+  return page.getByRole('region', { name: 'Results' });
+}
 
 /** Four cards and enough coins to pay for another draw. */
 export function fourTickets() {

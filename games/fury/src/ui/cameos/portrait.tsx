@@ -2,6 +2,9 @@ import { useContext } from 'react';
 import { coatAt, resultPicture, resultPose } from '../../content/coats';
 import { PaperPicture } from '../paper/pictures';
 import { CURTAIN_PIECES } from './joints';
+import { watchPortrait } from './encore';
+
+const TRIM = ['hat', 'stars', 'gasp', 'corn', 'feather'];
 
 interface Print {
   stop: number;
@@ -18,6 +21,10 @@ export function CurtainPony({ stop, fresh, deaths, place }: Print) {
   const pose = resultPose(fresh, deaths);
   const src = get(resultPicture(stop, fresh, deaths));
   const { style, parts } = CURTAIN_PIECES[coat][pose];
+  // Keep the tail moving unless a drink, nod or trophy carries the pose.
+  const restTail = parts.some(
+    ({ act }) => act === 'glass' || act === 'nod' || act === 'cup',
+  );
   return (
     <span
       aria-hidden="true"
@@ -26,7 +33,7 @@ export function CurtainPony({ stop, fresh, deaths, place }: Print) {
       data-pose={pose}
       data-place={place}
     >
-      <span className="fury-paper-act" key={coat + pose}>
+      <span className="fury-paper-act" key={coat + pose} ref={watchPortrait}>
         <img
           className={
             place === 'report' ? 'fury-portrait' : 'fury-rosette-print'
@@ -41,6 +48,11 @@ export function CurtainPony({ stop, fresh, deaths, place }: Print) {
           <img
             key={part.act}
             data-cut={part.act}
+            data-accent={
+              TRIM.includes(part.act) ||
+              (restTail && part.act === 'tail') ||
+              undefined
+            }
             src={src}
             width={512}
             height={512}

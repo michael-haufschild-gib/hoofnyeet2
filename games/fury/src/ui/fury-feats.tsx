@@ -12,6 +12,7 @@ import { bestGrade, gradeId, SOUVENIRS, souvenirsIn } from '../sim/gear/tour';
 import { REALMS, realmName, type RealmId } from '../sim/content/realms';
 import type { Venue } from '../sim/content/venues';
 import { TitleGlyph } from './fury-title-art';
+import { watchPortrait } from './cameos/encore';
 import './fury-tour.css';
 import './paper/ledger.css';
 import './cameos/mugshots.css';
@@ -152,7 +153,7 @@ function Suspect({ done }: { done: number }) {
   };
   return (
     <div className="fury-suspect" data-record={record}>
-      <i aria-hidden="true" />
+      <i aria-hidden="true" ref={watchPortrait} />
       <div>
         <h2>Rap sheet</h2>
         <p>{charge[record]}</p>

@@ -11,6 +11,9 @@
       animation-timing-function: ease-in-out;
       animation-iteration-count: infinite;
     }
+    .fury-paper-act[data-resting] img[data-accent] {
+      animation-play-state: paused;
+    }
     [data-cut='hat'] {
       animation-name: fury-loose-helmet;
     }

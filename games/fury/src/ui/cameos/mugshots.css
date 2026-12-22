@@ -4,6 +4,9 @@
       fury-fidget 5.2s ease-in-out infinite,
       var(--reaction, fury-laugh) 5.2s steps(1, end) infinite;
   }
+  .fury-suspect i[data-resting]::after {
+    animation-play-state: paused, running;
+  }
   .fury-suspect[data-record='innocent'] i {
     --reaction: fury-pop;
   }

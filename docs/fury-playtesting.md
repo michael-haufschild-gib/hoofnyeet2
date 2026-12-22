@@ -37,6 +37,77 @@ There is no measured tap-rate distribution for Fury. Treat each number above as 
 | Players describe both playful repetition and accomplishment as reasons to relax. [Mella et al.](https://eprints.whiterose.ac.uk/id/eprint/198161/1/Gaming_for_Post_Work_Recovery_Mella_et_al_2023_accepted.pdf) In a 1,699-player study, feedback tied to success increased perceived impact and curiosity. More variety didn't extend voluntary playtime. [Kao et al.](https://people.csail.mit.edu/dkao/pdf/3613904.3642656.pdf) | Ask players what **they caused**. A satisfied exit after one perfect splat counts separately from a frustrated exit after six deaths. |
 | In a 93-player runner experiment, intense arcs with pauses improved reported flow over steady adaptive demand. Enjoyment and flow had different patterns. [Baumann et al.](https://www.uni-trier.de/fileadmin/fb1/prof/PSY/PGA/unterlagen/BaumannL%C3%BCrigEngeser_Flow_MOEM_2016.pdf) | Compare player-chosen breathers with forced downtime. Measure control, absorption, enjoyment and fatigue separately. Completion time cannot measure flow. |
 
+## When does a move pay off? · rules 108
+
+**Learned moves give the thumbs a break.** In simulated level 40 wins, a player alternating at a target of ten presses per second used 263 physical presses on average. A player with up to six moves used 146. Across the first three attempts, time in gaps of at least one second with both thumbs up grew from 3.35% to 19.08%. The players averaged 8.10 and 4.23 presses per combat second respectively, including their rests. A chord counts as two presses.
+
+### Hitting the wall
+
+The table compares a player aiming for 7.25 alternating presses per second with one who knew up to six commands. We also ran slow and fast alternation at targets of five and ten presses per second. Players tried SPECIAL on noticing gold. We varied reaction time around 270 ms, added 60 ms of feedback delay and gave players a 15% chance of missing a glance. They could accidentally repeat a side. None planned from enemy positions. Each comparison starts at the same checkpoint with earned equipment.
+
+| Level | Starts | First wins, alternating | First wins, learned | Wave one · s | Wave two · s | Boss · s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 4 | 8 | 8 | — | 9.6 | 12.0 | 7.8 |
+| 10 | 8 | 8 | — | 12.6 | 12.8 | 7.7 |
+| 20 | 11 | 11 | 11 | 13.3 | 13.2 | 6.8 |
+| 25 | 14 | 14 | 14 | 12.8 | 13.6 | 8.5 |
+| 30 | 14 | 10 | 13 | 14.8 | 16.6 | 6.9 |
+| 35 | 13 | 6 | 12 | 15.6 | 15.2 | 8.0 |
+| 40 | 22 | 5 | 13 | 12.6 | 12.4 | 8.1 |
+| 48 | 9 | 1 | 8 | 12.5 | 12.5 | 11.9 |
+| 56 | 9 | 1 | 7 | 12.3 | 11.8 | 9.6 |
+
+Wave and boss times average the winning attempts at the 7.25 target. Level 4 brought the first enemy into reach after 1.80 seconds, down from 3.80 on level 3. Through three attempts, all 145,427 charted entrants crossed their edge within one step of schedule. Attacks killed 254 on that same step. That check alone cannot tell us how much players saw. Level 24 ran longer than its neighbors. The two waves took 26.74 seconds, then the bosses added 18.32.
+
+The four playing styles supplied 681 matched starts across 17 levels. Some early routes had identical conditions before the first perk choice, leaving 657 distinct combinations of style and starting state. First wins rose from 480 under rules 102 to 491 under 108. Both reached 660 by attempt three. The 7.25 player cleared every listed start within four attempts. One slow player on level 56, seed 37442017, needed twelve tries with first-card perks. Switching to the 7.25 player at the ninth entry gave a win in 199 presses with the same gear.
+
+### Four fresh tours at two sampling rates
+
+We held back four seed and participant pairs for these tours. Each player ran each course at 30 and 60 Hz with the same approach to picking perks, a limit of eight attempts per level and no mid-run coaching. The effort figures include unsuccessful attempts. These controlled runs cannot estimate how often real players will finish.
+
+| Player | Last level cleared across eight runs | Presses per combat second | Combat time in long rests |
+| --- | ---: | ---: | ---: |
+| Supercasual | 36–47 | 4.07 | 4.0% |
+| Regular | 43–84 | 4.90 | 18.6% |
+| Enthusiast | 104–140 | 3.27 | 48.7% |
+| Speedrunner | 200 in all eight | 3.55 | 47.9% |
+
+Repeat the first course with the [career runner](../games/fury/scripts/players/README.md). The other seed, participant and perk combinations are `2122091083 39493 shell`, `3654026037 46989 crew` and `3540455607 11725 rage`.
+
+```sh
+node --import tsx games/fury/scripts/players/run.mjs \
+  --cohort=all --seeds=3307769793 --participant=25111 --pick-style=first \
+  --levels=200 --tries=8 --hz=30,60 --sight=feel --from-memory --pinch --paced --stamped
+```
+
+### The third kick
+
+A helmet marked ×3 takes two clangs and a kick. In a level 40 match against Tennis Doc, shifting one return 33 ms earlier used to cost the player a heart and the fight. Replaying those exact taps after the crowded-turn fix left the winner with two hearts either way. A clean single stayed PERFECT. A miss or a second enemy entering reach can still make the timing decisive.
+
+From level 49, stay on the cracked helmet and Buttercup has up to 25 ticks (208 ms) to finish. Turning or missing with the other leg can shorten the reply. At a 166 ms minimum repeat, the old 17 ticks (142 ms) ruled out every same-thumb finish we tested on the opening riders in levels 98 and 200. Now 308 of 364 schedules work at 98 and 152 of 297 at 200. Most of the others run into another attacker.
+
+We checked seed 11 on levels 98, 129 and 200 in six layouts with 20 ticks between clangs and 25 before the last press. The hoof, contact marker and enemy met on all 54 strikes. Waiting one more tick cost two hearts. Another enemy can still hit after a successful kick.
+
+### A crowded screen at 129 and 200
+
+In Free Play we compared 17 input profiles on the same 48 seeds at 30 and 60 Hz on both levels. The new helmet rule added one first win across those 3,264 matched starts. Neither mash pattern won a first attempt. The faster one still got six of the 96 level 200 starts through by the eighth try.
+
+| Hand | Level 129 first wins | Level 200 first wins | Level 200 within eight attempts |
+| --- | ---: | ---: | ---: |
+| Enthusiast with six paced moves | 38 | 23 | 58 |
+| Enthusiast with twelve | 79 | 42 | 83 |
+| Speedrunner with twelve | 87 | 73 | 96 |
+| Speedrunner with the book | 95 | 93 | 96 |
+| Same book with 20% phrase slips and 2% wrong keys | 75 | 69 | 95 |
+
+Each row has 96 starts per level. The twelve-move enthusiast’s median first win on 200 took 50.32 seconds of combat, including 25.67 against the bosses. Those wins took a median 126 physical presses and ten chords. A simulation shows which inputs can win. Learning the book and repeating those inputs under pressure still need human playtests.
+
+### What the longer route rewards
+
+The next wave arrives sooner when the player clears space. On two other routes, we compared all 322 entrances from levels 40 through 200 using the same controls with spawn acceleration on and off. With twelve practiced moves and clean inputs, 312 pairs reached the boss on both first attempts. The player got there **3.59 seconds sooner** on average. Thirty-eight saved at least five seconds. Across the 320 pairs won within three attempts, the saving including retries averaged 3.45 seconds. Aiming for five seconds on every level would cut into approach warnings and the gaps players use to rest.
+
+From level 101, boss fights give a quarter of the usual bonus protection for varying moves. The move still protects through its last strike plus a full second. Standard SPECIAL and wave protection stay intact. Across four matched tours with the full move book, Buttercup finished 309 of 400 late boss encounters without taking a hit, down from 386 in the earlier test build. The players averaged 3.37 presses per combat second in those late fights on each build. All four tours with 5% phrase slips and no separate key errors also finished. Limiting the same practiced players to twelve moves produced finishes at 139, 200, 180 and 200 with 231 late deaths between them. The larger repertoire made a long run more reliable. The game never checks how many moves a player has learned.
+
 ## Run a fair comparison
 
 1. Hold the course seed, person, orientation, input rate and buying style fixed. Change one setting. Start at level 1 and earn every pick. Use a saved door for a controlled comparison of one encounter.

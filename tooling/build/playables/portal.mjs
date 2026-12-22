@@ -1,3 +1,40 @@
+const sandbox = 'allow-pointer-lock allow-same-origin allow-scripts';
+
+// YouTube enforces sandbox in the response header, which a meta element cannot do.
+// https://developers.google.com/youtube/gaming/playables/reference/test_suite_guide
+const policy = [
+  "default-src 'none'",
+  "script-src 'report-sample' 'self' 'unsafe-eval' 'unsafe-inline' blob: https://www.youtube.com/game_api/v0 https://www.youtube.com/game_api/v0/ https://www.youtube.com/game_api/v1 https://www.youtube.com/game_api/v1/",
+  "object-src 'none'",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "img-src 'self' blob: data:",
+  "media-src 'self' blob:",
+  "font-src 'self' data: https://fonts.googleapis.com https://fonts.gstatic.com",
+  "connect-src 'self' blob: data:",
+  'sandbox ' + sandbox,
+  "base-uri 'self'",
+  "manifest-src 'self'",
+  "worker-src 'self' blob:",
+].join('; ');
+
+/** Apply the published policy only to the entry document, leaving the ZIP bytes intact. */
+export function portalResponse(entry, url, file) {
+  if (url !== entry) return file;
+  return { ...file, headers: { 'Content-Security-Policy': policy } };
+}
+
+/** Match the document restrictions even in engines that ignore the header's sandbox directive. */
+export function portalFrame(entry) {
+  return (
+    '<!doctype html><style>body{margin:0}iframe{display:block;border:0;width:100vw;height:100vh}</style>' +
+    '<iframe src="' +
+    entry +
+    '" sandbox="' +
+    sandbox +
+    '" allow="autoplay"></iframe>'
+  );
+}
+
 function holdDownload(signal, download) {
   return new Promise((resolve, reject) => {
     if (!signal || signal.aborted) throw new Error('Missing recording signal');

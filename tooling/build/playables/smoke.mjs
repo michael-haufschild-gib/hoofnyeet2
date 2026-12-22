@@ -7,11 +7,12 @@ import { archiveMembers } from '../../desktop/archive.mjs';
 import { repo } from '../../portable/source.mjs';
 import { digest } from '../../portable/identity.mjs';
 import { playerContentType } from '../renderer.mjs';
-import { testPortal } from './portal.mjs';
+import { portalFrame, portalResponse, testPortal } from './portal.mjs';
 import { playPortal } from './journey.mjs';
 
 const sdk = 'https://www.youtube.com/game_api/v1';
 const guest = 'https://game.invalid/channel/build-1/';
+const entry = guest + 'index.html';
 const player = 'https://player.invalid/';
 const timeout = 45000;
 
@@ -39,6 +40,37 @@ function compressed(file) {
     : file.body.length;
 }
 
+// Install before the SDK. A blocked first script would otherwise look like a slow cloud read.
+function watchPolicy() {
+  if (window === window.top) return;
+  const describe = (value) => {
+    if (!value) return 'unknown';
+    const url = URL.parse(value);
+    if (!url) return value;
+    if (url.origin === location.origin) return url.pathname;
+    return url.origin === 'null' ? url.protocol : url.origin;
+  };
+  document.addEventListener(
+    'securitypolicyviolation',
+    (event) => {
+      const { effectiveDirective, blockedURI, sourceFile, lineNumber } = event;
+      throw new Error(
+        'Playables CSP ' +
+          event.disposition +
+          ' ' +
+          effectiveDirective +
+          ' blocked ' +
+          describe(blockedURI) +
+          ' from ' +
+          describe(sourceFile) +
+          ':' +
+          lineNumber,
+      );
+    },
+    true,
+  );
+}
+
 async function serve(page, files, kind, previous) {
   const matches =
     kind === 'fresh'
@@ -49,30 +81,27 @@ async function serve(page, files, kind, previous) {
       : [];
   const rejected = [];
   const seen = [];
-  const errors = [];
-  page.on('pageerror', (e) => errors.push(e.message));
-  await page.route('**/*', (route) => {
+  await page.addInitScript(watchPolicy);
+  await page.context().route('**/*', (route) => {
     const url = route.request().url();
     if (url === player)
       return route.fulfill({
         contentType: 'text/html',
-        body:
-          '<!doctype html><style>body{margin:0}iframe{display:block;border:0;width:100vw;height:100vh}</style><iframe src="' +
-          guest +
-          'index.html" allow="autoplay"></iframe>',
+        body: portalFrame(entry),
       });
     if (url === sdk)
       return route.fulfill({
         contentType: 'text/javascript',
         body: testPortal(kind, previous, matches),
       });
-    const file = files.get(url.split('?')[0]);
+    const path = url.split('?')[0];
+    const file = files.get(path);
     if (!file) {
       rejected.push(url);
       return route.abort('failed');
     }
     seen.push(file);
-    return route.fulfill(file);
+    return route.fulfill(portalResponse(entry, path, file));
   });
   const loaded = page.waitForEvent('framenavigated', (frame) =>
     frame.url().startsWith(guest),
@@ -80,7 +109,7 @@ async function serve(page, files, kind, previous) {
   await page.goto(player, { waitUntil: 'domcontentloaded' });
   const frame = await loaded;
   await frame.waitForFunction(() => window.probe?.events.includes('read'));
-  return { frame, seen, errors, rejected };
+  return { frame, seen, rejected };
 }
 
 const button = (frame, name) =>
@@ -142,6 +171,12 @@ async function recover(frame, kind) {
   }
 }
 
+async function enterPortal(frame, kind) {
+  if (kind === 'hold') await firstFrame(frame);
+  else if (kind !== 'restore' && kind !== 'fresh') await recover(frame, kind);
+  await frame.waitForFunction(() => window.probe.events.includes('ready'));
+}
+
 async function exercise(browser, files, kind, previous = '') {
   const small = kind !== 'hold' && kind !== 'fresh';
   const page = await browser.newPage({
@@ -152,16 +187,9 @@ async function exercise(browser, files, kind, previous = '') {
     serviceWorkers: 'block',
   });
   page.setDefaultTimeout(timeout);
-  try {
-    const { frame, seen, errors, rejected } = await serve(
-      page,
-      files,
-      kind,
-      previous,
-    );
-    if (kind === 'hold') await firstFrame(frame);
-    else if (kind !== 'restore' && kind !== 'fresh') await recover(frame, kind);
-    await frame.waitForFunction(() => window.probe.events.includes('ready'));
+  const run = async () => {
+    const { frame, seen, rejected } = await serve(page, files, kind, previous);
+    await enterPortal(frame, kind);
     const startup = seen.reduce((sum, file) => sum + compressed(file), 0);
     assert.ok(startup < 30 * 1024 * 1024, 'Startup exceeds 30 MiB');
     const timing = await playPortal(kind, page, frame);
@@ -175,7 +203,6 @@ async function exercise(browser, files, kind, previous = '') {
         }) + '\n',
       );
     assert.deepEqual(rejected, []);
-    assert.deepEqual(errors, []);
     const result = await frame.evaluate(() => ({
       forbidden: window.probe.forbidden,
       events: window.probe.events,
@@ -202,15 +229,40 @@ async function exercise(browser, files, kind, previous = '') {
     if (kind === 'hold')
       assert.ok(payload.length > 0 && Buffer.byteLength(payload) < 65536);
     return payload;
+  };
+  try {
+    const failed = page.waitForEvent('pageerror', { timeout: 0 }).then((e) => {
+      throw new Error(
+        browser.browserType().name() + ' ' + kind + ' ' + e.message,
+        { cause: e },
+      );
+    });
+    return await Promise.race([failed, run()]);
   } finally {
     await page.close();
   }
+}
+
+// A separate page with no game bytes. A matching violation in any real run still fails.
+async function checkPolicy(browser) {
+  const probe = {
+    contentType: 'text/html',
+    body: '<!doctype html><script src="data:text/javascript,throw%20Error(1)"></script>',
+  };
+  await assert.rejects(
+    exercise(browser, new Map([[entry, probe]]), 'policy'),
+    /Playables CSP enforce script-src(?:-elem)? blocked data/,
+  );
+  process.stdout.write(
+    browser.browserType().name() + ' blocked the isolated data: script\n',
+  );
 }
 
 const files = await inventory();
 for (const engine of [chromium, firefox, webkit]) {
   const browser = await engine.launch({ headless: true });
   try {
+    await checkPolicy(browser);
     await exercise(browser, files, 'fresh');
     const career = await exercise(browser, files, 'hold');
     await exercise(browser, files, 'restore', career);

@@ -8,6 +8,7 @@ import { digest } from '../../portable/identity.mjs';
 import { deliverPlayer, verifyPlayer } from '../delivery.mjs';
 import { playerBuild } from '../player.mjs';
 import { playablesBundle } from '../playables.mjs';
+import { portalFrame, portalResponse } from '../playables/portal.mjs';
 
 const sdk = '<script src="https://www.youtube.com/game_api/v1"></script>';
 const moduleTag =
@@ -18,6 +19,25 @@ const html =
   moduleTag +
   '</head><body><div id="saddling" role="status"></div></body></html>';
 const root = join(import.meta.dirname, '../../..');
+
+void test('the local Playables iframe restricts only the entry response and keeps the SDK exception separate from network access', () => {
+  const entry = 'https://game.invalid/channel/build-1/index.html';
+  const file = { body: Buffer.from(html), contentType: 'text/html' };
+  const document = portalResponse(entry, entry, file);
+  const policy = document.headers['Content-Security-Policy'].split('; ');
+  const sandbox = 'allow-pointer-lock allow-same-origin allow-scripts';
+  assert.ok(portalFrame(entry).includes('sandbox="' + sandbox + '"'));
+  assert.ok(policy.includes('sandbox ' + sandbox));
+  assert.ok(policy.includes("default-src 'none'"));
+  assert.ok(policy.includes("connect-src 'self' blob: data:"));
+  assert.ok(policy.includes("worker-src 'self' blob:"));
+  const scripts = policy.find((line) => line.startsWith('script-src '));
+  assert.match(scripts, / https:\/\/www\.youtube\.com\/game_api\/v1 /);
+  assert.doesNotMatch(scripts, /data:|\*/);
+  assert.equal(document.body, file.body);
+  assert.equal(portalResponse(entry, entry + '.js', file), file);
+  assert.equal(file.headers, undefined);
+});
 
 function sample(page = html) {
   const entries = [

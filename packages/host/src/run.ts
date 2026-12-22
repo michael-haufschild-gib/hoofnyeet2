@@ -233,7 +233,7 @@ export class LiveRun<
     else this.scene?.reset(level.view);
     render.resize(this.layout.get());
     render.loaded(platform.frames.now());
-    this.dispatch({ type: 'loaded' });
+    this.dispatch({ type: 'loaded', audio: this.d.audio.device.state });
     pump.start(level);
     this.frameEnd ??= platform.frames.onFrame((ms) =>
       this.guard(() => this.survive(this.pump?.frame(ms) ?? 0)),

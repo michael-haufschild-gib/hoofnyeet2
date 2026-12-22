@@ -117,6 +117,17 @@ void test('hostReducer starts a loaded level running, paused at once when the pa
         [{ type: 'token', to: 'unclean' }],
       ],
       [
+        'a device interrupted before the runner existed',
+        INITIAL_HOST,
+        { type: 'loaded', audio: 'interrupted' },
+        at({ reasons: ['audio-interrupted'] }),
+        [
+          { type: 'token', to: 'unclean' },
+          { type: 'pause', reason: 'audio-interrupted' },
+          SUSPEND,
+        ],
+      ],
+      [
         'loaded while hidden',
         { ...INITIAL_HOST, page: 'hidden' },
         { type: 'loaded' },

@@ -50,7 +50,8 @@ export type PlatformEvent =
 /** What the run and its player ask. */
 export type HostCommand =
   | { readonly type: 'pause' | 'resume'; readonly reason?: 'user' | 'loading' }
-  | { readonly type: 'loaded' | 'restart' }
+  | { readonly type: 'restart' }
+  | { readonly type: 'loaded'; readonly audio?: AudioState }
   | { readonly type: 'outcome'; readonly outcome: Outcome }
   | ({ readonly type: 'fail' } & HostFailure);
 
@@ -158,14 +159,17 @@ function wake(s: HostState, reason: 'user' | 'loading' = 'user'): HostStep {
   ];
 }
 
-/** A level is ready: the run plays, paused at once if the page hid meanwhile. */
-function loaded(s: HostState): HostStep {
+/** A device may have been interrupted before the run could listen for it. */
+function loaded(s: HostState, audio: AudioState | undefined): HostStep {
   if (s.phase !== 'loading') return [s, []];
   const running: HostState = { ...s, phase: 'running', reasons: [] };
   const token: HostEffect = { type: 'token', to: 'unclean' };
-  if (s.page === 'visible' && !s.reasons.includes('hidden'))
-    return [running, [token]];
-  const [paused, effects] = pauseFor(running, 'hidden');
+  const hidden = s.page === 'hidden' || s.reasons.includes('hidden');
+  if (!hidden && audio !== 'interrupted') return [running, [token]];
+  const [paused, effects] = pauseFor(
+    running,
+    hidden ? 'hidden' : 'audio-interrupted',
+  );
   return [paused, [token, ...effects]];
 }
 
@@ -214,7 +218,7 @@ function command(s: HostState, e: HostCommand): HostStep {
     case 'resume':
       return wake(s, e.reason);
     case 'loaded':
-      return loaded(s);
+      return loaded(s, e.audio);
     case 'restart':
       return restart(s);
     case 'outcome':

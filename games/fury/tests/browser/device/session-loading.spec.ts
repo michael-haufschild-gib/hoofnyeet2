@@ -65,6 +65,70 @@ for (const [name, module] of [
   });
 }
 
+const phone = test.extend({
+  hasTouch: true,
+  viewport: { width: 390, height: 844 },
+});
+
+phone(
+  'a phone interruption before the arena arrives opens the first playable frame on Pause and resumes the saved fight',
+  async ({ page, context }) => {
+    await prepare(context, {
+      save: { tutorialDone: true, run: FIFTH_LEVEL },
+      boot: { seed: 11 },
+    });
+    await page.addInitScript(() => {
+      const gain = Reflect.get(AudioContext.prototype, 'createGain');
+      Object.defineProperty(AudioContext.prototype, 'createGain', {
+        value(this: AudioContext) {
+          Reflect.set(window, 'menuOutput', this);
+          return Reflect.apply(gain, this, []);
+        },
+      });
+    });
+    let release = () => {};
+    const blocked = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route(SESSION, async (route) => {
+      await blocked;
+      await route.continue();
+    });
+    await page.goto('/');
+    const entry = page.waitForRequest(SESSION);
+    try {
+      await page.getByRole('button', { name: /Keep kicking/ }).tap();
+      await entry;
+      await page.waitForFunction(() => {
+        const output: unknown = Reflect.get(window, 'menuOutput');
+        return output instanceof AudioContext && output.state === 'running';
+      });
+      await page.evaluate(async () => {
+        const output: unknown = Reflect.get(window, 'menuOutput');
+        if (!(output instanceof AudioContext))
+          throw new Error('No title output');
+        const heard = new Promise<void>((resolve) => {
+          output.addEventListener('statechange', () => resolve(), {
+            once: true,
+          });
+        });
+        await output.suspend();
+        await heard;
+      });
+    } finally {
+      release();
+    }
+    const resume = page.getByRole('button', { name: 'Back to the violence' });
+    await expect(resume).toBeVisible();
+    expect(await page.evaluate(() => window.__kiln?.log().end)).toBe(0);
+    await resume.tap();
+    await runPlaying(page);
+    await page.waitForFunction(() => (window.__kiln?.log().end ?? 0) >= 12);
+    expect((await furyState(page)).stop).toBe(4);
+    await expect(resume).toHaveCount(0);
+  },
+);
+
 async function missArena(page: Page) {
   const keep = page.getByRole('button', { name: /Keep kicking.*level 5/ });
   await expect(keep).toBeVisible();

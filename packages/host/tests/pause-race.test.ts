@@ -84,6 +84,77 @@ void test('a hidden page suspends during loading and the completed load cannot w
   );
 });
 
+async function interruptedLaunch(moment: 'before' | 'loading' | 'recovered') {
+  const r = rig();
+  r.context.gesture(() => r.platform.input.gesture('touchend'));
+  await r.context.settle();
+  if (moment === 'before') {
+    r.context.interrupt();
+    await r.context.settle();
+  }
+  r.render.uploads.hold = true;
+  const run = r.host.start(
+    game([], { clock: 'audio', groups: () => ['level'] }),
+    O,
+  );
+  if (moment !== 'before') r.context.interrupt();
+  await r.context.settle();
+  assert.deepEqual(r.render.uploads.calls, [['level', true]]);
+  assert.deepEqual(
+    [run.status.get().kind, r.host.audio.device.state],
+    ['loading', 'interrupted'],
+  );
+  if (moment === 'recovered') {
+    r.context.endInterruption();
+    await r.context.settle();
+  }
+  const first = settled(run);
+  r.render.uploads.release();
+  const status = await first;
+  if (moment !== 'recovered') {
+    assert.deepEqual(status, {
+      kind: 'paused',
+      reasons: ['audio-interrupted'],
+    });
+    await r.context.settle();
+    play(r.platform, 60, r.platform.frames.ms + 2000);
+    assert.deepEqual(
+      [run.log().end, r.host.audio.device.state],
+      [0, 'suspended'],
+    );
+    r.context.gesture(() => run.resume());
+    await r.context.settle();
+  } else assert.deepEqual(status, { kind: 'running' });
+  play(r.platform, 60, r.platform.frames.ms + 1000);
+  const result = [run.status.get(), r.host.audio.device.state, run.log().end];
+  r.host.dispose();
+  return result;
+}
+
+void test('a call before the game starts opens on pause and the first second after Resume advances 120 ticks', async () => {
+  assert.deepEqual(await interruptedLaunch('before'), [
+    { kind: 'running' },
+    'running',
+    120,
+  ]);
+});
+
+void test('a call during the upload opens on pause and the first second after Resume advances 120 ticks', async () => {
+  assert.deepEqual(await interruptedLaunch('loading'), [
+    { kind: 'running' },
+    'running',
+    120,
+  ]);
+});
+
+void test('an interruption that ends during the upload leaves the first second playable without Resume', async () => {
+  assert.deepEqual(await interruptedLaunch('recovered'), [
+    { kind: 'running' },
+    'running',
+    120,
+  ]);
+});
+
 void test('a run started behind another tab leaves suspended audio asleep and holds tick zero until the player resumes on return', async () => {
   const r = rig();
   await r.host.audio.device.suspend();

@@ -48,6 +48,12 @@ const PRIZES = [
 const LASER = costumePath('orbital');
 const EARLY_PRIZES = PRIZES.filter((path) => path !== LASER);
 
+/** Combat and prize art reserved at launch, including pages first seen after the opening. */
+export function fightProps(s: FuryState) {
+  const prizes = orbitalBooked(s) ? PRIZES : EARLY_PRIZES;
+  return new Set([...prizes, ...fightPictures(s)]);
+}
+
 interface FightPreparation {
   readonly engine?: Promise<unknown>;
   readonly reserve?: ReadonlySet<string>;
@@ -86,8 +92,7 @@ export async function prepareFight(
     when === 'all' && s.checkpoint.pending === 'demolition'
       ? 'demolition'
       : when;
-  const prizes = orbitalBooked(s) ? PRIZES : EARLY_PRIZES;
-  const paths = new Set([...prizes, ...fightPictures(s)]);
+  const paths = fightProps(s);
   const props = reserve
     ? [...reserve].filter((path) => paths.delete(path))
     : [];

@@ -7,9 +7,7 @@ import { VIBRATION_SAVE } from '../save/vibration';
 
 /** A sound-only host can omit phone settings entirely. */
 export type PlaybackDevice = Pick<Platform, 'frames' | 'haptics'> &
-  Partial<
-    Pick<Platform, 'deviceClass' | 'kv' | 'lifecycle' | 'caps' | 'suspendMedia'>
-  >;
+  Partial<Pick<Platform, 'deviceClass' | 'kv' | 'lifecycle' | 'caps'>>;
 
 // A single short tap can punctuate a big moment. Let a whole flurry go by
 // before another. No queued work can spill into a pause or the next level.

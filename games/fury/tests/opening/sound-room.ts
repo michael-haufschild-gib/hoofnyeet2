@@ -4,12 +4,14 @@ import {
   createBudget,
   DEVICE_BUDGETS,
   type DeviceClass,
+  type MemoryBudget,
 } from '../../../../packages/core/src/index';
 import {
   FakeAudioContext,
   FakeFrames,
   FakeHaptics,
 } from '../../../../packages/testkit/src/index';
+import { soundPageFiles } from '../support/sound-page';
 import { FuryAudio } from '../../src/audio/audio';
 import type { AudioId } from '../../src/audio/ids';
 import { theatre } from '../support/theatre';
@@ -32,21 +34,35 @@ export async function soundHall(
   });
   const frames = new FakeFrames(1000);
   const context = new FakeAudioContext({ page: frames, autoplay: 'allowed' });
+  const budget: MemoryBudget = createBudget(DEVICE_BUDGETS[deviceClass]);
   const engine = new AudioEngine({
     createContext: () => context,
-    budget: createBudget(DEVICE_BUDGETS.mobile),
+    budget,
     voices: { music: 2, sfx: 16, ui: 2 },
   });
-  const audio = new FuryAudio(engine, {
-    frames,
-    haptics: new FakeHaptics(),
-    deviceClass,
-  });
+  const audio = new FuryAudio(
+    engine,
+    {
+      frames,
+      haptics: new FakeHaptics(),
+      deviceClass,
+    },
+    soundPageFiles(budget),
+  );
   await context.settle();
   t.after(() => engine.dispose());
   const held = (...ids: AudioId[]) =>
     ids.filter((id) => engine.sounds.buffer(id) !== null);
-  return { requests, corruptOnce, context, engine, audio, held, frames };
+  return {
+    requests,
+    corruptOnce,
+    context,
+    engine,
+    audio,
+    held,
+    frames,
+    budget,
+  };
 }
 
 /** The same audio with the browser's image and display font APIs available to the real opening loader. */

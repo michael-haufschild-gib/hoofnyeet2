@@ -55,9 +55,7 @@ export async function createFuryHost(
 
 /** The title can use its one audio engine without making a renderer to decode pictures. */
 export function furyAudio(host: PreparedHost) {
-  return new FuryAudio(host.audio, host.platform, () =>
-    playingHost(host.current.get())?.render.uploads.beforeBitmap?.(),
-  );
+  return new FuryAudio(host.audio, host.platform, host.loader);
 }
 
 /** Only a ready renderer can accept art or a run. The page handles terminal device failures. */

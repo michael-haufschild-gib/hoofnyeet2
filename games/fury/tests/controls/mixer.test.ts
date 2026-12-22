@@ -8,24 +8,24 @@ import {
 import {
   FakeAudioContext,
   FakeFrames,
-  FakeHaptics,
   FakeLifecycle,
   type FakeAudioOptions,
 } from '../../../../packages/testkit/src/index';
-import { FuryAudio } from '../../src/audio/audio';
+import { soundOnFrames } from '../support/sound-page';
 
 const BOTH = { music: true, effects: true };
 
 async function stage(options: Partial<FakeAudioOptions> = {}) {
   const frames = new FakeFrames(9000);
   const context = new FakeAudioContext({ page: frames, ...options });
+  const budget = createBudget(DEVICE_BUDGETS.mobile);
   const engine = new AudioEngine({
     createContext: () => context,
-    budget: createBudget(DEVICE_BUDGETS.mobile),
+    budget,
     voices: { music: 2, sfx: 16, ui: 4 },
   });
   const life = new FakeLifecycle();
-  const audio = new FuryAudio(engine, { frames, haptics: new FakeHaptics() });
+  const audio = soundOnFrames(engine, frames, budget);
   await engine.sounds.decode(
     'barn-burner',
     new Uint8Array(42 * context.sampleRate),

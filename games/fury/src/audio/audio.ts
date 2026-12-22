@@ -1,10 +1,8 @@
-import { FURY_CATALOG, furyMediaPath } from '../media';
-import {
+import { furyMediaPath } from '../media';
+import type {
   AssetLoader,
-  type LoadReport,
-  type LoadPriority,
-  type MediaPort,
-  webMedia,
+  LoadReport,
+  LoadPriority,
 } from '../../../../packages/assets/src/index';
 import type {
   AudioEngine,
@@ -96,6 +94,7 @@ export class FuryAudio {
   readonly files: AssetLoader;
   private readonly limit: number;
   private decoding = 0;
+  private titleTransfer: Promise<unknown> | undefined;
   private readonly waiting: (() => void)[] = [];
   private readonly retiring = new Set<AudioId>();
   private readonly loading = new Map<AudioId, Promise<void>>();
@@ -109,12 +108,9 @@ export class FuryAudio {
   constructor(
     engine: AudioEngine<EngineContext>,
     page: PlaybackDevice,
-    beforeBitmap?: MediaPort['beforeBitmap'],
+    files: AssetLoader,
   ) {
-    this.files = new AssetLoader(
-      FURY_CATALOG,
-      webMedia(beforeBitmap, page.suspendMedia),
-    );
+    this.files = files;
     this.limit = page.deviceClass === 'desktop' ? 4 : 2;
     this.engine = engine;
     this.vibration = openVibration(page);
@@ -140,7 +136,14 @@ export class FuryAudio {
     return this.engine.latency;
   }
 
-  /** Let the title music and the button click finish before speculative downloads compete for bandwidth. */
+  /** A preview can fetch once the button is ready and the song is off the network. */
+  get previewReady() {
+    return this.titleTransfer
+      ? Promise.all([this.titleTransfer, this.loading.get(BUTTON_POP)])
+      : this.titleReady;
+  }
+
+  /** The title recordings have finished decoding or reported a failure. */
   get titleReady() {
     return Promise.all([
       this.loading.get(TITLE_TRACK),
@@ -311,6 +314,7 @@ export class FuryAudio {
     if (signal?.aborted) return;
     this.watch.keep(id);
     this.loading.delete(id);
+    if (id === TITLE_TRACK) this.titleTransfer = undefined;
     if (this.work.signal.aborted) return;
     if (this.retiring.delete(id)) this.engine.sounds.release(ownerOf(id));
     else if (failure !== null) {
@@ -390,7 +394,9 @@ export class FuryAudio {
     const theme = id === TITLE_TRACK && this.menu.wantsTheme;
     const owner = RECORDINGS.get(id);
     if (!owner) return 'Unknown recording: ' + id;
-    const bytes = await this.recording(id, owner, undefined, signal);
+    const recording = this.recording(id, owner, undefined, signal);
+    if (id === TITLE_TRACK) this.titleTransfer = recording;
+    const bytes = await recording;
     if (signal?.aborted) return null;
     this.watch.received(id);
     let retain = false;

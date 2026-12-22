@@ -33,6 +33,7 @@ function setup() {
       return renderer.task;
     });
   return {
+    loader: devices.loader,
     page,
     platform,
     context,
@@ -47,6 +48,11 @@ function setup() {
 void test('a title gesture unlocks the same audio device used by both simultaneous requests for play', async () => {
   const t = setup();
   assert.equal(t.loads(), 0);
+  assert.equal(
+    t.page.loader === t.loader,
+    true,
+    'the title and the arena use the same asset loader',
+  );
   assert.equal(t.page.current.get(), null);
   t.context.gesture(() => t.platform.input.gesture('touchend'));
   assert.equal(t.context.resumeCalls, 1);

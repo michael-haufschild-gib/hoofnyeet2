@@ -170,6 +170,8 @@ export class PreparedHost<R extends HostRender = HostRender> {
   private closed = false;
   readonly platform: Platform;
   readonly audio: AudioEngine<EngineContext>;
+  /** Title and fight share downloads, reservations and the page's compressed audio budget. */
+  readonly loader: AssetLoader;
   /** Empty across a missed download. Device setup failure requires a new page owner. */
   readonly current: Signal<Activation<R>> = this.state;
 
@@ -183,6 +185,7 @@ export class PreparedHost<R extends HostRender = HostRender> {
     this.load = load;
     this.platform = devices.platform;
     this.audio = devices.audio;
+    this.loader = devices.loader;
     this.unlock = this.platform.input.onGesture(this.audio.device.unlock);
   }
 
@@ -259,9 +262,16 @@ export function prepareHost(
   const wallMs = () => Date.now();
   const boot = openBoot(p.kv, wallMs());
   const budget = createBudget(DEVICE_BUDGETS[p.deviceClass]);
+  const beforeBitmap = () => {
+    const active = page.current.get();
+    if (active && active !== 'unsupported' && !(active instanceof Error))
+      return active.render.uploads.beforeBitmap?.();
+    return undefined;
+  };
   const loader = new AssetLoader(
     o.catalog,
-    webMedia(undefined, p.suspendMedia),
+    webMedia(beforeBitmap, p.suspendMedia),
+    budget,
   );
   const audio = new AudioEngine({
     createContext: webAudioContext,
@@ -269,7 +279,7 @@ export function prepareHost(
     voices: HOST_VOICES,
     audioOutput: o.audioOutput,
   });
-  return new PreparedHost<RenderHost>(
+  const page: PreparedHost<RenderHost> = new PreparedHost<RenderHost>(
     {
       platform: p,
       audio,
@@ -292,6 +302,7 @@ export function prepareHost(
           budget,
           tier: boot.plan.tier3 ? 3 : FIRST_TIER[p.deviceClass],
           thermal: p.thermal,
+          powerSaving: p.powerSaving,
           now: () => p.frames.now() / 1000,
           cpuCopy: p.deviceClass === 'mobile' ? 'encoded' : 'bitmap',
           catalog: o.catalog,
@@ -300,6 +311,7 @@ export function prepareHost(
         });
     },
   );
+  return page;
 }
 
 /** Start the page immediately for a game that draws from its first screen. */

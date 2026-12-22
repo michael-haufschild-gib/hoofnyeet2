@@ -9,10 +9,9 @@ import {
 } from '../../../../packages/core/src/index';
 import {
   FakeFrames,
-  FakeHaptics,
   FakeLifecycle,
 } from '../../../../packages/testkit/src/index';
-import { FuryAudio } from '../../src/audio/audio';
+import { soundOnFrames } from '../support/sound-page';
 import { SPECIAL_RECORDING } from '../../src/audio/cues';
 import { levelSounds } from '../../src/audio/stream';
 import { nextSpecial } from '../../src/sim/combat/charge';
@@ -34,7 +33,7 @@ const LASER = [
 ] as const;
 
 void test('a muted level has both loops and every playable special before entry and reuses them through unmute and Again', async (t) => {
-  const { audio, context, engine, held, requests } = await soundHall(t);
+  const { audio, context, engine, held, requests, budget } = await soundHall(t);
   audio.setMix({ music: false, effects: false });
   const leave = audio.menu.open(new FakeLifecycle());
   await audio.titleReady;
@@ -60,6 +59,7 @@ void test('a muted level has both loops and every playable special before entry 
   assert.equal(requests.length, ids.length);
   assert.equal(decode.mock.callCount(), ids.length - 1);
   assert.equal(audio.files.cpuBytesOf('audio'), ids.length * 192);
+  assert.equal(budget.used('encodedAudio'), ids.length * 192);
   audio.music.cue('farm', 1, 0);
   audio.setMix({ music: true, effects: true });
   audio.menu.press();
@@ -71,6 +71,9 @@ void test('a muted level has both loops and every playable special before entry 
   await audio.prepareLevel(levelSounds(createFury(FARM)));
   assert.equal(requests.length, ids.length);
   assert.equal(decode.mock.callCount(), ids.length - 1);
+  assert.equal(budget.used('encodedAudio'), ids.length * 192);
+  await engine.dispose();
+  assert.equal(budget.used('encodedAudio'), 0);
 });
 
 void test('the level 19 shop reserves all five laser recordings and level 20 admits them behind a carried move through Again', async (t) => {
@@ -229,17 +232,15 @@ void test('a corrupt laser recording blocks muted level 20 and Retry replaces on
 });
 
 void test('a browser without a Web Audio device admits the level silently without requesting recordings', async (t) => {
+  const budget = createBudget(DEVICE_BUDGETS.mobile);
   const engine = new AudioEngine({
     createContext() {
       throw new Error('No audio device');
     },
-    budget: createBudget(DEVICE_BUDGETS.mobile),
+    budget,
     voices: { music: 2, sfx: 16, ui: 2 },
   });
-  const audio = new FuryAudio(engine, {
-    frames: new FakeFrames(),
-    haptics: new FakeHaptics(),
-  });
+  const audio = soundOnFrames(engine, new FakeFrames(), budget);
   const fetch = t.mock.method(
     globalThis,
     'fetch',

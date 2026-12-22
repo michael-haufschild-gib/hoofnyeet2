@@ -13,9 +13,8 @@ import {
 import {
   FakeAudioContext,
   FakeFrames,
-  FakeHaptics,
 } from '../../../packages/testkit/src/index';
-import { FuryAudio } from '../src/audio/audio';
+import { soundOnFrames } from './support/sound-page';
 import { furySim } from '../src/sim/def';
 import type { FuryEvent } from '../src/sim/types/types';
 import { FURY_TRACKS } from '../src/audio/music';
@@ -43,13 +42,14 @@ async function page(decodedS: number | null) {
     autoplay: 'allowed',
     outputLatency: 0.04,
   });
+  const budget = createBudget(DEVICE_BUDGETS.desktop);
   const engine = new AudioEngine({
     createContext: () => context,
-    budget: createBudget(DEVICE_BUDGETS.desktop),
+    budget,
     voices: { music: 2, sfx: 16, ui: 4 },
   });
   await context.settle();
-  const audio = new FuryAudio(engine, { frames, haptics: new FakeHaptics() });
+  const audio = soundOnFrames(engine, frames, budget);
   const host = createAudioClock(engine.device, frames);
   const decode = (seconds: number) =>
     engine.sounds.decode(

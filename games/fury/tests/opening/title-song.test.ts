@@ -9,11 +9,10 @@ import {
 import {
   FakeAudioContext,
   FakeFrames,
-  FakeHaptics,
   FakeInput,
   FakeLifecycle,
 } from '../../../../packages/testkit/src/index';
-import { FuryAudio } from '../../src/audio/audio';
+import { soundOnFrames } from '../support/sound-page';
 import { levelSounds } from '../../src/audio/stream';
 import { createFury } from '../../src/sim/sim';
 import { buttonRoom } from './sound-room';
@@ -29,13 +28,14 @@ async function locked(t: TestContext, refusal: 'wait' | 'reject') {
   });
   const frames = new FakeFrames();
   const context = new FakeAudioContext({ page: frames, refusal });
+  const budget = createBudget(DEVICE_BUDGETS.mobile);
   const engine = new AudioEngine({
     createContext: () => context,
-    budget: createBudget(DEVICE_BUDGETS.mobile),
+    budget,
     voices: { music: 2, sfx: 16, ui: 4 },
   });
   t.after(() => engine.dispose());
-  const audio = new FuryAudio(engine, { frames, haptics: new FakeHaptics() });
+  const audio = soundOnFrames(engine, frames, budget);
   const input = new FakeInput();
   input.onGesture(engine.device.unlock);
   input.onGesture(audio.menu.gesture);

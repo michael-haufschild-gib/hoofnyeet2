@@ -532,6 +532,11 @@
           "value": 106,
           "wp": "Fury G889 · Resolve simultaneous crowd damage once",
           "reason": "Take one blow from the heaviest opponent reaching Buttercup on the same tick. Preserve the original protection, the two-blow minimum and one damage reaction regardless of approach order."
+        },
+        {
+          "value": 107,
+          "wp": "Fury G893 · Give the late headliners room to fight back",
+          "reason": "From level 101 reduce only the extra cover for varied POWER moves during a boss fight to a quarter. Keep the entire show, the guaranteed second, the wave bonus and ordinary SPECIAL intact."
         }
       ],
       "viewRules": [

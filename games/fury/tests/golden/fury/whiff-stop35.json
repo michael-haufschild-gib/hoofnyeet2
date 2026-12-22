@@ -2,7 +2,7 @@
   "header": {
     "format": 1,
     "game": "fury",
-    "rules": 107,
+    "rules": 108,
     "hz": 120,
     "options": {
       "seed": 11,
@@ -69,13 +69,13 @@
     "engine": { "sim": "lib/fury", "stateHash": "legacy" },
     "update": {
       "kind": "outcome",
-      "rules": 107,
-      "from": 106,
-      "reason": "From level 101 reduce only the extra cover for varied POWER moves during a boss fight to a quarter. Keep the entire show, the guaranteed second, the wave bonus and ordinary SPECIAL intact.",
+      "rules": 108,
+      "from": 107,
+      "reason": "From level 49 allow one recovery and buffer after opening a reinforced helmet. Keep earlier rebounds under earned cover, the short reply after a missed opposite swing or a turn, and incoming attacks from the other side.",
       "summary": {},
       "balance": {
         "seeds": 200,
-        "baselineRules": 106,
+        "baselineRules": 107,
         "rows": 72,
         "outside": []
       }

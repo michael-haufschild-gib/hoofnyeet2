@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { defaultFurySave } from '../../src/save/save';
+import { createFury } from '../../src/sim/sim';
+import { optionsFor, planRun } from '../../src/ui/selection';
 import { STEP } from '../../src/sim/tuning';
 import { marchingSheep, playButtons } from '../combat/entrants';
 import { stageWave } from '../combat/venue-run';
@@ -209,4 +212,136 @@ void test('a hoof keeps its first target when two strike times differ only by cl
     const hit = playButtons(s, 'R').find((e) => e.type === 'hit');
     assert.equal(hit?.uid, lead ? other.uid : first.uid);
   }
+});
+
+function opening(level: number, at: number, gap: number) {
+  const save = defaultFurySave();
+  const s = createFury(
+    optionsFor(planRun({ freeLevel: level }, save, 11), save),
+  );
+  const marks: [string, number][] = [];
+  const third = at + 20 + gap;
+  for (let tick = 1; tick <= third; tick++) {
+    const right = [at - 22, at, at + 20, third].includes(tick);
+    const pad = right ? 'R' : tick === at - 32 ? 'L' : undefined;
+    const out = pad ? playButtons(s, pad) : playButtons(s);
+    for (const e of out) {
+      if (e.type !== 'clang' && e.type !== 'hit' && e.type !== 'hurt') continue;
+      if (e.uid === 1) marks.push([e.type, tick]);
+    }
+  }
+  return marks;
+}
+
+void test('two paid clangs on the first riders at 98 and 200 leave a full third hoof through tick 25', () => {
+  for (const [level, at] of [
+    [98, 135],
+    [200, 142],
+  ] as const) {
+    const start = [
+      ['clang', at],
+      ['clang', at + 20],
+    ];
+    for (const gap of [18, 20, 22, 24, 25])
+      assert.deepEqual(opening(level, at, gap), [
+        ...start,
+        ['hit', at + 20 + gap],
+      ]);
+    assert.deepEqual(opening(level, at, 26), [...start, ['hurt', at + 45]]);
+  }
+});
+
+void test('the paired hooves open both level 129 helmets through a four-tick stagger and hit both before damage', () => {
+  const save = defaultFurySave();
+  const s = createFury(optionsFor(planRun({ freeLevel: 129 }, save, 11), save));
+  const paid: number[] = [];
+  for (let tick = 1; tick <= 199; tick++) {
+    const left = [133, 155, 175, 195].includes(tick);
+    const right = [123, 159, 179, 199].includes(tick);
+    const out = left
+      ? playButtons(s, 'L')
+      : right
+        ? playButtons(s, 'R')
+        : playButtons(s);
+    for (const e of out) {
+      if (e.type === 'hit' && e.uid <= 2) paid.push(e.uid);
+    }
+  }
+  assert.deepEqual(paid, [1, 2]);
+  assert.equal(s.tally.hurts, 0);
+});
+
+function lateContact(mercy: number, turn = 0) {
+  const { s, tin } = clang(101, 1400, 6);
+  s.pony.invuln = mercy * STEP;
+  while (s.step < 75) {
+    const next = s.step + 1;
+    const pad = next === 50 ? 'R' : next === turn ? 'L' : undefined;
+    const out = pad ? playButtons(s, pad) : playButtons(s);
+    for (const e of out) {
+      if ((e.type === 'bonk' || e.type === 'hurt') && e.uid === tin.uid)
+        return [e.type, next];
+    }
+  }
+  return [];
+}
+
+void test('a late opening preserves the covered rebound and a turn keeps the usual contact', () => {
+  assert.deepEqual(lateContact(55), ['hurt', 75]);
+  assert.deepEqual(lateContact(56), ['bonk', 55]);
+  assert.deepEqual(lateContact(67), ['bonk', 55]);
+  assert.deepEqual(lateContact(68), ['bonk', 67]);
+  assert.deepEqual(lateContact(0, 40), ['hurt', 67]);
+  assert.deepEqual(lateContact(0, 60), ['hurt', 67]);
+});
+
+void test('an opened heavy helmet on the heel cannot erase an unopposed opposite bite in either order', () => {
+  for (const reverse of [true, false]) {
+    const { s } = clang(101, 1400, 6);
+    const other = marchingSheep(s, 35 * STEP, -1);
+    if (reverse) s.enemies.reverse();
+    while (s.step < 66) {
+      if (s.step === 49) playButtons(s, 'R');
+      else playButtons(s);
+    }
+    const out = playButtons(s);
+    assert.equal(out.find((e) => e.type === 'hurt')?.uid, other.uid);
+    assert.equal(s.pony.hearts, 2);
+  }
+});
+
+void test('a scuffed opposite hoof cannot extend the opening in either paired input order', () => {
+  for (const pair of [
+    ['L', 'R'],
+    ['R', 'L'],
+  ] as const) {
+    const { s, tin } = clang(101, 1400, 6);
+    while (s.step < 49) playButtons(s);
+    const out = playButtons(s, ...pair);
+    assert.equal(out.find((e) => e.type === 'clang')?.uid, tin.uid);
+    assert.equal(
+      out.some(
+        (e) => e.type === 'kick' && e.side === -1 && e.grade === 'whiff',
+      ),
+      true,
+    );
+    while (s.step < 66) playButtons(s);
+    assert.equal(playButtons(s).find((e) => e.type === 'hurt')?.uid, tin.uid);
+  }
+});
+
+void test('earned cover through the first arrival bounces the opening on its last protected tick', () => {
+  const { s, tin } = clang(101, 1400, 6);
+  s.meter.guard = { atHit: s.tally.hits, untilTick: 54 };
+  s.meter.protectedUntil = 56;
+  while (s.step < 49) playButtons(s);
+  assert.equal(
+    playButtons(s, 'R').find((e) => e.type === 'clang')?.uid,
+    tin.uid,
+  );
+  while (s.step < 54) playButtons(s);
+  const rebound = playButtons(s).find((e) => e.type === 'bonk');
+  assert.equal(rebound?.uid, tin.uid);
+  assert.equal(rebound?.guarded, undefined);
+  assert.equal(s.tally.hurts, 0);
 });

@@ -6,7 +6,8 @@ import { awardFeats } from '../gear/feats';
 import { gooseGuards } from '../gear/gadgets';
 import { retreat, shoveQueueMember } from './paths';
 import { kickShot } from './strike';
-import { TIN_GUARD_FROM } from './carry';
+import { CHORD_TICKS } from '../footwork';
+import { BRIM_FOLLOW, TIN_GUARD_FROM } from './carry';
 import { overtime, pityCap } from '../content/realms';
 import { pityFor } from '../fresh';
 import {
@@ -161,16 +162,35 @@ function hitCover(s: FuryState) {
   return s.stop < SHARED_MERCY ? INVULN * 2 : 1.6;
 }
 
+// A steady finish needs both hooves planted. A second landed half of
+// the same paired kick does not spend the follow-through.
+function follows(s: FuryState, opened: number) {
+  const scuffed = s.pony.scuffedUntil;
+  const recovered = Math.max(scuffed?.[-1] ?? 0, scuffed?.[1] ?? 0);
+  return (
+    !beforeDeadline(opened, recovered) &&
+    !beforeDeadline(opened + CHORD_TICKS * STEP, s.pony.lastKick.at)
+  );
+}
+
 // Resolve existing protection first. Leave the contest, grade and movement
 // of every timely reply alone until this helmet would actually take a heart.
-function holdBrim(s: FuryState, e: Enemy) {
+function brimTicks(s: FuryState, e: Enemy) {
   const until = e.brimUntil;
-  if (until === undefined || !beforeDeadline(s.time, until)) return false;
-  if (e.rung !== s.pony.scuffedUntil?.[e.side]) return false;
-  if ((e.previousD ?? 0) <= CONTACT_EDGE) return false;
-  const ticks = Math.ceil((until - s.time) / STEP - 1e-7);
+  if (until === undefined || !beforeDeadline(s.time, until)) return 0;
+  if (e.rung !== s.pony.scuffedUntil?.[e.side]) return 0;
+  if ((e.previousD ?? 0) <= CONTACT_EDGE) return 0;
+  if (s.stop >= 48 && !follows(s, until - BRIM_FOLLOW)) return 0;
+  return Math.ceil((until - s.time) / STEP - 1e-7);
+}
+
+function holdBrim(s: FuryState, e: Enemy) {
+  const ticks = brimTicks(s, e);
+  if (!ticks) return false;
+  // Buckle at the heel and arrive back at this crossing, even on a fast dash.
+  if (s.stop >= 48) e.at += ticks * STEP;
+  else delete e.brimUntil;
   e.shove = { from: e.d, at: s.time, span: (ticks - 0.5) * STEP };
-  delete e.brimUntil;
   return true;
 }
 
@@ -264,6 +284,7 @@ function settleImpact(s: FuryState, e: Enemy, live: readonly Enemy[]) {
     if (
       !crowdBite(other) ||
       contactDamage(s, other, mail) <= damage ||
+      (s.stop >= 48 && brimTicks(s, other) > 0) ||
       !s.enemies.includes(other)
     )
       continue;

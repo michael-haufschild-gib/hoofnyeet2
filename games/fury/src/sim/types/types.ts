@@ -112,7 +112,7 @@ export interface Enemy extends Note {
   rung?: number;
   /** The first blow has peeled the reinforced brim. */
   dent?: true;
-  /** Original approach plus one recovery when turning back to an opened helmet. */
+  /** Deadline for the contested return or a committed follow-through on this opening. */
   brimUntil?: number;
   /** Last tick to catch the first set of airborne teeth with its mate. */
   kissBy?: number;

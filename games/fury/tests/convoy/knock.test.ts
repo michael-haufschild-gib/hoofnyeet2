@@ -215,8 +215,9 @@ function tower(
   tin.hard = true;
   if (riders) tin.riders = riders;
   const hit = side === 1 ? 'R' : 'L';
-  const play = (tick: number, press = true) => {
+  const play = (tick: number, press: boolean | 'turn' = true) => {
     while (s.step < offset + tick - 1) playButtons(s);
+    if (press === 'turn') return playButtons(s, side === 1 ? 'L' : 'R');
     return press ? playButtons(s, hit) : playButtons(s);
   };
   return { s, tin, play };
@@ -263,11 +264,14 @@ void test('a sixth rider at level sixty one remembers the early miss on Again wh
 });
 
 void test('a dented hat gives either hoof its last kick on the same frame as the collision across translated clocks', () => {
-  for (const [level, ticks] of [
-    [31, 22],
-    [49, 19],
-    [73, 17],
-    [104, 17],
+  for (const [level, ticks, away] of [
+    [31, 22, false],
+    [49, 19, 'turn'],
+    [73, 17, 'turn'],
+    [104, 17, 'turn'],
+    [49, 25, false],
+    [73, 25, false],
+    [104, 25, false],
   ] as const) {
     for (const offset of [0, 7599, 885303])
       for (const answer of [true, false]) {
@@ -277,6 +281,7 @@ void test('a dented hat gives either hoof its last kick on the same frame as the
         assert.equal(play(56).find((e) => e.type === 'clang')?.uid, tin.uid);
         assert.equal(tinGuard(s, tin), 'open');
         assert.equal(s.tally.hits, 0);
+        play(66, away);
         play(55 + ticks, false);
         assert.equal(s.tally.hurts, 0);
         const events = play(56 + ticks, answer);
@@ -312,28 +317,30 @@ void test('a clean opening, a buffered triple and a rampage all clear a reinforc
 });
 
 void test('only heavy helmeted loads crush a full late pony and even six riders cannot kill an unwounded pony in one hit', () => {
-  for (const [level, riders, hearts, max, remaining] of [
-    [84, 6, 3, 3, 2],
-    [85, 5, 3, 3, 2],
-    [85, 6, 3, 3, 1],
-    [97, 5, 3, 3, 1],
-    [97, 4, 3, 3, 2],
-    [101, 6, 2, 3, 1],
-    [101, 6, 2, 2, 1],
-  ] as const) {
-    const { s, play } = tower(level, riders);
-    play(1);
-    play(28);
-    play(56);
-    s.pony.hearts = hearts;
-    s.pony.maxHearts = max;
-    s.pony.mendAt = NEVER;
-    assert.equal(
-      play(73, false).find((e) => e.type === 'hurt')?.hearts,
-      remaining,
-    );
-    assert.equal(s.tally.hurts, 1);
-  }
+  for (const turn of [true, false])
+    for (const [level, riders, hearts, max, remaining] of [
+      [84, 6, 3, 3, 2],
+      [85, 5, 3, 3, 2],
+      [85, 6, 3, 3, 1],
+      [97, 5, 3, 3, 1],
+      [97, 4, 3, 3, 2],
+      [101, 6, 2, 3, 1],
+      [101, 6, 2, 2, 1],
+    ] as const) {
+      const { s, play } = tower(level, riders);
+      play(1);
+      play(28);
+      play(56);
+      s.pony.hearts = hearts;
+      s.pony.maxHearts = max;
+      s.pony.mendAt = NEVER;
+      play(66, turn ? 'turn' : false);
+      assert.equal(
+        play(turn ? 73 : 81, false).find((e) => e.type === 'hurt')?.hearts,
+        remaining,
+      );
+      assert.equal(s.tally.hurts, 1);
+    }
   const plain = tower(101, 6);
   plain.tin.hard = false;
   assert.equal(plain.play(62, false).find((e) => e.type === 'hurt')?.hearts, 2);

@@ -10,7 +10,7 @@ import { bystander, rampage } from './slay';
 import { FAN_STOP } from '../types/footwork';
 import { RIDERS_FROM } from '../chart/riders';
 import { overtime } from '../content/realms';
-import { HEAVY_FROM, KICK_LOCK, STEP, STRIKE, SWEET } from '../tuning';
+import { BUFFER, HEAVY_FROM, KICK_LOCK, STEP, STRIKE, SWEET } from '../tuning';
 import type { Enemy, FuryState, Side } from '../types/types';
 
 /** Stop where tin hats start watching the last miss on their own side. */
@@ -120,6 +120,22 @@ function contestedReturn(s: FuryState, e: Enemy) {
   return last.grade !== 'whiff' || crowdedHoof(s, e);
 }
 
+/** A committed hoof gets its normal recovery and buffer to finish the open helmet. */
+export const BRIM_FOLLOW = Math.round((KICK_LOCK + BUFFER) / STEP) * STEP;
+
+// A crack must not push a safe rebound past the end of earned cover.
+function coveredApproach(s: FuryState, e: Enemy, reply: number) {
+  const guard = s.meter.guard;
+  const end = guard
+    ? Math.max(guard.untilTick, s.meter.protectedUntil ?? 0)
+    : 0;
+  const mercy = Math.ceil(s.pony.invuln / STEP - 1e-6);
+  const last = Math.max(mercy, end) - 1;
+  return (
+    last >= s.step && last < s.step + reply && reachesDuringLock(e, last * STEP)
+  );
+}
+
 /** A dent stays on the same ticket. Only the last clang opens it to this hoof. */
 export function ringTin(s: FuryState, e: Enemy) {
   const until = s.pony.scuffedUntil?.[e.side];
@@ -139,10 +155,18 @@ export function ringTin(s: FuryState, e: Enemy) {
     giveGround(s, e);
     return;
   }
+  openTin(s, e, until);
+}
+
+function openTin(s: FuryState, e: Enemy, until: number) {
+  const late =
+    s.stop >= 48 && e.kind !== 'bomber' && !e.parade && e.rung === undefined;
   e.rung = until;
   if (!e.dent) return giveGround(s, e);
   const reply = s.stop < 48 ? 22 : s.stop < 72 ? 19 : 17;
+  if (late && coveredApproach(s, e, reply)) return;
   catchBrim(e, s.time, reply, contestedReturn(s, e));
+  if (late) e.brimUntil = s.time + BRIM_FOLLOW;
 }
 
 function giveGround(s: FuryState, e: Enemy) {

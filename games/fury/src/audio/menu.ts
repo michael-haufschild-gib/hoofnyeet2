@@ -34,6 +34,7 @@ type Recording = typeof TITLE_TRACK | typeof BUTTON_POP;
 /** Don't play a belated answer to a gesture that never unlocked the device. */
 const CLICK_WINDOW_MS = 180;
 const BUTTON_VOICES = 2;
+const POP_RATE = 1.125;
 /** Distinguish two buttons that became audible in the same audio quantum. */
 const WAKE_GAP_S = 0.035;
 
@@ -52,6 +53,9 @@ export class FuryMenuSound {
   private mix: FuryMix = { music: true, effects: true };
   private pendingTheme: 'unlock' | 'action' | null = null;
   private cancelFrame: (() => void) | null = null;
+  private pause?: { life: LifecyclePort; check: () => void };
+  private practising = false;
+  private popEndS = 0;
   private serial = 0;
   private readonly pressesMs: number[] = [];
   private readonly pops: (() => void)[] = [];
@@ -72,6 +76,7 @@ export class FuryMenuSound {
   /** Stay silent behind a hidden tab. A later Play gesture must never wait for resume(). */
   open(life: LifecyclePort) {
     this.title = life;
+    this.pause?.check();
     this.preload(BUTTON_POP);
     this.prepareTheme();
     const stop = life.on((event) => {
@@ -101,10 +106,8 @@ export class FuryMenuSound {
     const changed = this.mix.music !== music;
     this.mix = { music, effects };
     if (!effects) {
-      this.pressesMs.length = 0;
-      // A quick unmute must not bring back the second bounce of a previous click.
-      for (const release of this.pops) release();
-      this.pops.length = 0;
+      this.clearPops();
+      this.pause?.check();
     }
     if (!this.title) return;
     if (changed) {
@@ -138,11 +141,76 @@ export class FuryMenuSound {
     this.sync();
   }
 
+  /** Borrow the suspended fight's device for button sounds until this pause leaves. */
+  duringPause(life: LifecyclePort, current: () => boolean) {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const check = () => {
+      clearTimeout(timer);
+      if (this.pause?.check !== check || this.title || !current()) return;
+      if (this.practising) return;
+      const ms = this.settlePause(life);
+      if (ms > 0) timer = setTimeout(check, Math.ceil(ms));
+    };
+    this.pause = { life, check };
+    const off = life.on(check);
+    check();
+    return () => {
+      off();
+      clearTimeout(timer);
+      if (this.pause?.check === check) this.pause = undefined;
+    };
+  }
+
+  /** The rehearsal owns its pad sounds while it covers a paused run. */
+  duringPractice() {
+    this.practising = true;
+    this.pause?.check();
+    return () => {
+      this.practising = false;
+      this.pause?.check();
+    };
+  }
+
+  /** Return the time until the last click finishes, or zero if no check remains. */
+  private settlePause(life: LifecyclePort) {
+    const { device } = this.engine;
+    // The host suspends on the first pause reason. A later hide must
+    // still release a pop that woke the paused device.
+    if (life.visibility === 'hidden') {
+      this.clearPops();
+      if (device.state === 'running' || device.resumePending)
+        void device.suspend();
+      return 0;
+    }
+    if (!this.rendering) return 0;
+    const ms = this.popLeftMs();
+    if (ms > 0) return ms;
+    void device.suspend();
+    return 0;
+  }
+
+  private clearPops() {
+    this.pressesMs.length = 0;
+    this.popEndS = 0;
+    // A quick unmute must not bring back the second bounce of a previous click.
+    for (const release of this.pops) release();
+    this.pops.length = 0;
+  }
+
+  private popLeftMs() {
+    const stamp = this.pressesMs.at(-1);
+    const pending =
+      stamp === undefined ? 0 : stamp + CLICK_WINDOW_MS - this.frames.now();
+    const now = this.engine.device.context?.currentTime ?? 0;
+    return Math.max(pending, (this.popEndS - now) * 1000);
+  }
+
   /** Called from a DOM button click, after its action. The three fight pads live on the canvas. */
   press() {
     this.stayOnTitle();
     const { device } = this.engine;
     if (!this.mix.effects || device.state === 'closed') return;
+    if (this.pause?.life.visibility === 'hidden') return;
     // WebKit may still be waking from Pause when Flee arrives.
     if (this.pressesMs.length === BUTTON_VOICES) this.pressesMs.shift();
     this.pressesMs.push(this.frames.now());
@@ -152,6 +220,7 @@ export class FuryMenuSound {
       void device.resume();
     }
     this.playClick();
+    this.pause?.check();
   }
 
   /** A device transition or a decode can be the last thing preventing either channel. */
@@ -169,6 +238,7 @@ export class FuryMenuSound {
       });
     }
     this.playClick();
+    this.pause?.check();
   }
 
   private wake() {
@@ -255,12 +325,16 @@ export class FuryMenuSound {
   private playClick() {
     if (this.pressesMs.length === 0) return;
     const { device, sounds } = this.engine;
-    if (!this.rendering || !sounds.buffer(BUTTON_POP)) return;
+    const clip = sounds.buffer(BUTTON_POP);
+    if (!this.rendering || !clip) return;
     const now = this.frames.now();
     let whenS = device.context?.currentTime ?? 0;
     for (const stamp of this.pressesMs) {
       if (now - stamp > CLICK_WINDOW_MS) continue;
       this.pop(whenS);
+      // Recheck the rendering clock at the deadline. Page time can outrun it.
+      const start = Math.max(whenS, device.context?.currentTime ?? 0);
+      this.popEndS = Math.max(this.popEndS, start + clip.duration / POP_RATE);
       whenS += WAKE_GAP_S;
     }
     this.pressesMs.length = 0;
@@ -278,7 +352,7 @@ export class FuryMenuSound {
         whenS,
         offsetS: 0,
         gain: 0.59,
-        rate: 1.125,
+        rate: POP_RATE,
         priority: 3,
       },
     ]);

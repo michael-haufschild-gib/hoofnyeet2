@@ -236,6 +236,39 @@ function ArenaHud({
   );
 }
 
+function PausedFight({
+  host,
+  match,
+  state,
+  free,
+  onRestart,
+  onQuit,
+}: RunScreenProps & { state: FuryState }) {
+  const { run, kit } = match;
+  const { menu } = kit.audio;
+  useLayoutEffect(
+    () =>
+      menu.duringPause(host.platform.lifecycle, () => {
+        const now = run.status.get();
+        return (
+          now.kind === 'paused' && now.reasons.some((r) => r !== 'loading')
+        );
+      }),
+    [host, menu, run],
+  );
+  return (
+    <FuryPause
+      free={free}
+      host={host}
+      kit={kit}
+      state={state}
+      onResume={() => run.resume()}
+      onRestart={() => onRestart(state)}
+      onQuit={onQuit}
+    />
+  );
+}
+
 /** What covers the canvas while a run plays: the pause button and menu, the perks, the results. */
 export function RunScreens(props: RunScreenProps) {
   const { run, kit } = props.match;
@@ -263,17 +296,7 @@ export function RunScreens(props: RunScreenProps) {
   const { state } = ui;
   // A page can come back paused at the loot screen, where no picks can land until Resume.
   if (status?.kind === 'paused')
-    return (
-      <FuryPause
-        free={props.free}
-        host={props.host}
-        kit={props.match.kit}
-        state={state}
-        onResume={() => run.resume()}
-        onRestart={() => props.onRestart(state)}
-        onQuit={props.onQuit}
-      />
-    );
+    return <PausedFight {...props} state={state} />;
   if (ui.phase === 'pick' && ui.offer.length > 0)
     return (
       <OfferPerks

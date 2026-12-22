@@ -33,6 +33,8 @@ export interface Setup {
   /** Merged over a first-time player's save, stored as builds before the host stored it. */
   save?: Partial<FurySave>;
   boot?: FuryBoot;
+  /** Chromium needs a rendered graph to finish a pitched source at its playback rate. */
+  audio?: 'disconnect' | 'zero-gain';
 }
 
 /**
@@ -43,7 +45,7 @@ export interface Setup {
 export async function prepare(context: BrowserContext, setup: Setup) {
   const save = JSON.stringify({ ...defaultFurySave(), ...setup.save });
   await context.addInitScript(
-    ([key, value, boot]) => {
+    ([key, value, boot, audio]) => {
       localStorage.setItem(key, value);
       if (boot) window.__kilnBoot = boot;
       const native: unknown = Reflect.get(AudioNode.prototype, 'connect');
@@ -54,11 +56,23 @@ export async function prepare(context: BrowserContext, setup: Setup) {
           const live =
             target instanceof AudioDestinationNode &&
             !(target.context instanceof OfflineAudioContext);
-          return live ? target : Reflect.apply(native, this, [target, ...rest]);
+          if (!live) return Reflect.apply(native, this, [target, ...rest]);
+          if (audio === 'zero-gain') {
+            const mute = target.context.createGain();
+            mute.gain.value = 0;
+            Reflect.apply(native, this, [mute, ...rest]);
+            Reflect.apply(native, mute, [target]);
+          }
+          return target;
         },
       });
     },
-    [FURY_SAVE_KEY, save, setup.boot ?? null] as const,
+    [
+      FURY_SAVE_KEY,
+      save,
+      setup.boot ?? null,
+      setup.audio ?? 'disconnect',
+    ] as const,
   );
 }
 

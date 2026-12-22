@@ -11,7 +11,7 @@ import {
   type Setup,
 } from './fury-fixtures';
 
-/** Watch real Web Audio sources before prepare's cut at the speakers. */
+/** Watch real Web Audio sources upstream of the fixture's silent output. */
 async function listen(page: Page, setup: Setup = {}, delayTheme = false) {
   await prepare(page.context(), { boot: { hold: true, seed: 11 }, ...setup });
   await page.addInitScript((holdTitle) => {
@@ -58,14 +58,23 @@ async function listen(page: Page, setup: Setup = {}, delayTheme = false) {
         return Reflect.apply(start, this, args);
       },
     });
+    const pops = () =>
+      sources.filter(
+        (s) =>
+          !s.loop &&
+          s.playbackRate.value === 1.125 &&
+          (s.buffer?.duration ?? 0) < 0.6,
+      );
+    Object.defineProperty(window, 'lastPop', {
+      value: () => {
+        const all = pops();
+        const last = all.at(-1);
+        return last && [all.length, finished.has(last), last.context.state];
+      },
+    });
     Object.defineProperty(window, 'heard', {
       value: () => ({
-        pops: sources.filter(
-          (s) =>
-            !s.loop &&
-            s.playbackRate.value === 1.125 &&
-            (s.buffer?.duration ?? 0) < 0.6,
-        ).length,
+        pops: pops().length,
         loops: sources
           .filter((s) => s.loop && !finished.has(s))
           .map((s) => Math.round(s.loopEnd - s.loopStart)),
@@ -314,3 +323,36 @@ touch(
       .toEqual({ pops: 4, loops: [42], devices: 1, unrecorded: 0 });
   },
 );
+
+test('the paused fight sleeps after each button finishes and keeps the device running after Resume', async ({
+  page,
+}) => {
+  await listen(page, {
+    save: { tutorialDone: true },
+    boot: { seed: 11 },
+    audio: 'zero-gain',
+  });
+  // A fight can run on page time before Firefox unlocks audio. Start the
+  // device with a real gesture off the buttons before testing its sleep.
+  await page.getByRole('heading', { name: 'Hind Legs of Fury' }).click();
+  await expect(button(page, 'Sound on')).toBeVisible();
+  await startRun(page);
+  const before = 3; // Start kicking, From start and the desktop guide's Play.
+  await expect
+    .poll(() => heard(page))
+    .toEqual({ pops: before, loops: [30], devices: 1, unrecorded: 0 });
+  const last = () =>
+    page.evaluate(() => {
+      const read: unknown = Reflect.get(window, 'lastPop');
+      if (typeof read !== 'function') throw new Error('No button probe');
+      const observed: unknown = read();
+      return observed;
+    });
+  for (const [i, name] of ['Pause', 'Controls', 'Back'].entries()) {
+    await button(page, name).click();
+    await expect.poll(last).toEqual([before + i + 1, true, 'suspended']);
+  }
+  await button(page, 'Back to the violence').click();
+  await runPlaying(page);
+  await expect.poll(last).toEqual([before + 4, true, 'running']);
+});

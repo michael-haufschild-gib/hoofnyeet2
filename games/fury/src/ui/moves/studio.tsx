@@ -126,6 +126,8 @@ function usePad(
 /** A single drill owns the dialog and keeps its four inputs live through every verdict. */
 export function PracticeFloor(props: RoomProps) {
   const { host, art, figure, onBack } = props;
+  const { menu } = props.audio;
+  useLayoutEffect(() => menu.duringPractice(), [menu]);
   const { room, retry } = usePracticeRoom(props);
   const session = typeof room === 'string' ? null : room;
   const trial = useRehearsal(host.platform, figure, session);

@@ -1,37 +1,24 @@
-# Asset provenance and use
+# Asset sources and production
 
 ## Original artwork
 
-Generated for this game using the built-in image generation tool. The original pony, countryside, dark slapstick atlas, six-world scenery set, equipment, crash rig, and material props are original commissioned outputs. Production textures use WebP compression, isolated alpha silhouettes, and transparent gutters. Crop metadata and generation prompts are retained in `../hoof-and-yeet-assets/art/` and public art manifests. No existing franchise characters were requested.
+The built-in image generation tool produced the original pony, countryside, dark slapstick atlas, six-world scenery set, equipment, crash rig and material props. Production textures use WebP compression, isolated alpha silhouettes, and transparent gutters. Crop metadata and generation prompts are retained in `../hoof-and-yeet-assets/art/` and public art manifests.
 
 The materials atlas generated September 7, 2026 contains ordinary hay, a wooden crate, pastry, Swiss cheese, an office cabinet, a circus drum, a hazard barrel, bones, and a swim ring. Prompt: nine isolated illustrated cartoon objects, three-by-three transparent grid, bold dark outlines, warm shaded materials, no text or horse characters. Original: `materials-atlas.png` with `materials-crops.json`. Built-in image generation, one generation.
 
 ## Reused Slot effects
 
-Explicit user authorization, September 7, 2026, to reuse effects from `monetisation/projects/slot/packages/pixi-runtime/src`. A `quarry:` path was deleted with the original game; read it with `git show 2db1d57:<path>`.
+Effects adapted from `monetisation/projects/slot/packages/pixi-runtime/src`. A `quarry:` path was deleted with the original game; read it with `git show 2db1d57:<path>`.
 
 - `shaders/symbol/impact/kapowBurstFilter.ts` and `shaders/core/filterVertex.ts`: comic rays, halftone ring and manual progress uniforms. Adaptation in `quarry:lib/game/effects/comic-burst.ts`; source blending changed to transparent standalone output.
 - `particles/presets.ts`: shard lifetime/gravity and sparkle-tail curves. Adaptation in `quarry:lib/game/effects/impact-effects.ts`.
 - `particles/presetsAmbient.ts`: short-lived growing smoke/dust behavior.
 
-No remote Slot sprite-library frames are bundled. Their service was unavailable and source provenance was not established.
+No remote Slot sprite-library frames are bundled.
 
 ## ElevenLabs
 
-Generation receipts, exact prompts, models, filenames, lengths, normalization, and file verification: `public/audio/manifest.json`. Persistent originals and production files: `../hoof-and-yeet-assets/audio/`. Runtime uses bundled MP3s; no API credentials are sent to players. No spoken TTS was generated because that permission was unavailable.
-
-Intended use is a free, unmonetized browser game and audiovisual gameplay clips. No standalone sound-library download or resale feature is provided. Music is not submitted to content-identification systems or streaming catalogs.
-
-Official terms reviewed September 7, 2026:
-
-- Eleven Music model-specific terms, May 26, 2026: https://elevenlabs.io/eleven-music-model-specific-terms
-- Sound effects documentation: https://elevenlabs.io/docs/overview/capabilities/sound-effects
-- Prohibited Use Policy: https://elevenlabs.io/use-policy
-- Publication guidance: https://help.elevenlabs.io/hc/en-us/articles/13313564601361-Can-I-publish-the-content-I-generate-on-the-platform
-
-The music terms define the restricted Studio Games category through monetization and multiple platforms. This release's stated use does not meet that definition. Integrated game sound and audiovisual use are supported; standalone SFX redistribution is restricted. Exported player clips are treated as integrated audiovisual use and do not grant broader rights to the underlying assets.
-
-Account-specific plan and agreement proof could not be read with the available MCP permissions. Successful API generation receipts are available but are not represented as a full license audit. No paid/Enterprise license was bought during this work. Recheck the applicable plan and terms before adding advertisements, selling the game, releasing on other platforms, or licensing assets separately.
+Music and sound effects were generated with ElevenLabs. `public/audio/manifest.json` records prompts, models, filenames, durations, normalization and verification results. Originals and production files live in `../hoof-and-yeet-assets/audio/`. The game plays bundled MP3s locally.
 
 ## Content version 5 escalation assets
 
@@ -51,7 +38,7 @@ Physics contact geometry stays tied to the original silhouettes in `quarry:lib/g
 
 Two original, individually generated organ characters extend the existing injury layer: an indignant heart and a smug escaping brain. Full prompts, generator source paths, retained originals, dimensions, alpha checks and production bytes are recorded in `public/art/carnage/manifest.json`. Transparent lossless masters are in `assets/source-art/masters/carnage/`; the two runtime WebPs total 28,712 bytes and load during world preparation. Lower-intensity play substitutes existing pastry and doughnut illustrations.
 
-Additional shader adaptations use the same explicit Slot reuse authorization:
+### Shaders adapted from Slot
 
 - The contact lens in `quarry:lib/game/effects/impact-lens.ts` adds bounded impact refraction using recorded event time. It is disabled before gameplay is affected by a reduced rendering budget.
 - The local black-hole and ghost vortex in `games/fury/src/view/supers/vortex.ts` adapts polar spiral/noise techniques from Slot's `featurePortalVortexFilter` and reverses at the recorded ability release.
@@ -65,15 +52,15 @@ Finite ignition fire/smoke in `quarry:lib/game/effects/combustion.ts` shares the
 
 The liquid-spray pass adds three more individually generated alpha illustrations: a glossy cherry-red droplet, irregular jelly splat, and gold-filled molar. Full prompts and source/original/master paths are in the carnage manifest. The optimized96/192/128-pixel runtime assets total11,976 bytes and load with prepared-world art. Their rotations, ground contacts and magnetic curves are sampled from existing recorded cues. Existing eyes, bones, material debris and floor marks remain; no additional physics bodies are created.
 
-The nuclear ability pass adds an original illustrated mushroom cloud (533×640 WebP, 80,986 bytes), loaded only for the dynamite loadout, including clip export. Its lossless master and original are retained alongside the other carnage assets. Mesh articulation and local heat rays use the existing recorded crash clock. A 4.8-second atomic blast and comic sting was generated through ElevenLabs MCP; exact prompt, receipt, source path and measured normalization are in the audio manifest. The 58,349-byte mono production MP3 has a measured -3.6 dBFS decoded peak. No existing effects or music were replaced. The existing account-specific rights limitations above still apply.
+The nuclear ability pass adds an original illustrated mushroom cloud (533×640 WebP, 80,986 bytes), loaded only for the dynamite loadout, including clip export. Its lossless master and original are retained alongside the other carnage assets. Mesh articulation and local heat rays use the existing recorded crash clock. A 4.8-second atomic blast and comic sting was generated through ElevenLabs MCP; exact prompt, receipt, source path and measured normalization are in the audio manifest. The 58,349-byte mono production MP3 has a measured -3.6 dBFS decoded peak. No existing effects or music were replaced.
 
 ## September 10 performance and wardrobe expansion
 
 Three individually generated transparent accessories reward style and exploration: the specimen-brain bonnet, mirrored disco skull, and carnivorous sausage crown. Complete prompts, original/master paths, alpha measurements, and mounting artwork are retained in `assets/source-art/costumes.json` and `public/art/costumes/manifest.json`. The built-in image generator produced each separately; no generator model version is exposed by the tool. Original PNGs remain in `../hoof-and-yeet-assets/art/costumes/originals/`. Runtime WebPs are at most384 pixels and total120,960bytes, with transparent gutters; they load only when selected or required by recorded footage. `scripts/prepare-headwear.mjs` reproduces the optimized derivatives without recompressing prior runtime output.
 
-Four new ElevenLabs MCP sound effects accompany real equipment combinations: anatomical applause, gas spring, electrical eyeball discharge, and haunted piano encore. Exact prompts and generation receipts are in `assets/audio/polish-20260910.json` and the public audio manifest. The tool does not expose its sound model identifier. Immutable originals and mono96kbps production copies remain in the established sibling audio directories; `scripts/prepare-polish-audio.mjs` reproduces measured normalization and verifies decoded peaks. These four production files total72,898bytes. Existing soundtrack, effects, and the account-specific rights limitations above remain unchanged.
+Four new ElevenLabs MCP sound effects accompany real equipment combinations: anatomical applause, gas spring, electrical eyeball discharge, and haunted piano encore. Exact prompts and generation receipts are in `assets/audio/polish-20260910.json` and the public audio manifest. The tool does not expose its sound model identifier. Immutable originals and mono96kbps production copies remain in the established sibling audio directories; `scripts/prepare-polish-audio.mjs` reproduces measured normalization and verifies decoded peaks. These four production files total72,898bytes.
 
-Six world atmosphere treatments in `games/fury/src/view/fx/world-atmosphere.ts` adapt the polynomial noise/veil and sweeping spotlight techniques from Slot's `shaders/anticipation/nebulaStarfallVeilFilter.ts` and `shaders/target/celebration/spotlightSweepFilter.ts`, under the same explicit reuse authorization. A single transparent native mesh sits behind the course, samples recorded scene time, and adds no image download or intermediate framebuffer. Reduced motion stops ambient animation; constrained rendering budgets remove the atmosphere before affecting gameplay.
+Six world atmosphere treatments in `games/fury/src/view/fx/world-atmosphere.ts` adapt the polynomial noise/veil and sweeping spotlight techniques from Slot's `shaders/anticipation/nebulaStarfallVeilFilter.ts` and `shaders/target/celebration/spotlightSweepFilter.ts`. A single transparent native mesh sits behind the course, samples recorded scene time, and adds no image download or intermediate framebuffer. Reduced motion stops ambient animation; constrained rendering budgets remove the atmosphere before affecting gameplay.
 
 The world encores add three individually authored machine bodies: a carnivorous ice-cream cart, transparent lunar blender, and afterlife toaster. Full generation prompts and original paths are in `assets/source-art/encores.json`; the shared carnage manifest records retained originals, lossless masters, production dimensions, measured alpha bottoms, and runtime paths. `scripts/prepare-encores.mjs` produces the384px WebPs, totaling126,098bytes. They use the established world-specific spectator asset catalog, so none joins initial home startup; each is decoded and uploaded with its selected world. Moving contents reuse existing isolated artwork and the fixed192sprite pool. Paper/toast backing and foreground cords occupy separate native layers. No existing artwork or catastrophe was replaced.
 
@@ -87,15 +74,15 @@ The original game's `quarry:scripts/prepare-arcade.mjs` derived responsive title
 
 `quarry:scripts/measure-art.mjs` measured the original game's Rapier contact outlines from opaque pixels in the full-size cells. Display resolution and the order in which textures arrive cannot change the body geometry.
 
-The title and menu use local Lilita One and Nunito. The original TTF files are in `assets/source-fonts/`. Run `uv run scripts/prepare-fonts.py` for the WOFF2 builds. Both [Lilita One](../public/fonts/lilitaone-OFL.txt) and [Nunito](../public/fonts/nunito-OFL.txt) ship with the SIL Open Font License.
+The title and menu use local Lilita One and Nunito. The original TTF files are in `assets/source-fonts/`. Run `uv run scripts/prepare-fonts.py` for the WOFF2 builds.
 
 ### Foley pit
 
-The [audio manifest](../public/audio/manifest.json) records 75 samples, including ten music tracks. The later six courses reuse existing backing tracks. There are six new ElevenLabs sources under `assets/audio/pit/` alongside sixteen earlier effects used as mixer inputs.
+The [audio manifest](../public/audio/manifest.json) lists the samples and ten music tracks. The later six courses reuse existing backing tracks. There are six new ElevenLabs sources under `assets/audio/pit/` alongside sixteen earlier effects used as mixer inputs.
 
 - The squish is the second of four takes of a rubber boot pulling free of custard. Its [separate receipt](../assets/audio/pit/custard-boot.json) preserves the request.
 - The two barbershop phrases, contralto, wobble and streetlight line have per-track generation records in the audio manifest. The streetlight uses a newly performed French exclamation. All playback is local.
-- The mixer adds original synthesized reeds, wood, bells and bass, with filtering and level correction for small speakers. The 22 mono prints total 232,825 bytes at 22.05 kHz. The underlying source terms above still apply.
+- The mixer adds original synthesized reeds, wood, bells and bass, with filtering and level correction for small speakers. The 22 mono prints total 232,825 bytes at 22.05 kHz.
 
 Run `node scripts/audio/print.mjs` using FFmpeg with libmp3lame. An optional output directory creates separate audition copies. Then run `node scripts/audio/envelopes.mjs` to derive animation amplitudes from the released prints. Set `FFMPEG` if the executable is outside the search path. The quartet uses four frequency bands. These recorded curves keep the mouths in time on mute, during a freeze and when scrubbing a replay. Wind, storm, crowd and impact accents also use local Web Audio synthesis.
 

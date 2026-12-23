@@ -20,7 +20,7 @@ export type PadPage = Pick<
   readonly navigator: Partial<Pick<Navigator, 'getGamepads'>>;
 };
 
-/** One standard controller's changed buttons, stamped exactly as its gameplay actions. */
+/** Standard input edges. An optional legend identifies the button markings, never a device ID. */
 export type PadChange = Readonly<Omit<Slot, 'held'>>;
 
 /** A screen consumes the whole sample. Read the per-device changes synchronously, before the poller reuses them. */
@@ -75,11 +75,52 @@ function heldMask(pad: Gamepad) {
 
 interface Slot {
   index: number;
+  legend?: 'xbox' | 'deck' | 'playstation';
   held: number;
   pressed: number;
   released: number;
   atMs: number;
   cancelled: boolean;
+}
+
+// Firefox puts the USB pair first, Chromium appends Vendor and Product.
+// 045e:028e also backs emulated Xbox 360 pads, including Steam Input.
+function usbLegend(vendor: string, product: string): Slot['legend'] {
+  if (vendor === '28de' && product === '1205') return 'deck';
+  if (vendor === '054c' && /^(05c4|09cc|0ba0|0ce6|0df2)$/u.test(product))
+    return 'playstation';
+  if (
+    vendor === '045e' &&
+    /^(02d1|02dd|02e0|02e3|02ea|02fd|0b00|0b05|0b12|0b13|0b20|0b22)$/u.test(
+      product,
+    )
+  )
+    return 'xbox';
+  return undefined;
+}
+
+// Standard defines positions only. Unknown devices and virtual bridges
+// keep the positional guide, even when a driver advertises an Xbox name.
+function padLegend(pad: Gamepad): Slot['legend'] {
+  if (!pad.connected || pad.mapping !== 'standard') return;
+  const id = pad.id?.toLowerCase();
+  if (!id || /virtual|xinput|emulat|vigem|adapter/u.test(id)) return;
+  const usb = /\b([\da-f]{4})(?:[-:]|\s+product:\s*)([\da-f]{4})\b/u.exec(id);
+  if (usb) return usbLegend(usb[1] ?? '', usb[2] ?? '');
+  const name = id.replace(/ \(standard gamepad\)$/u, '');
+  if (/^(valve )?steam deck( (built-?in )?controller)?$/u.test(name))
+    return 'deck';
+  if (
+    /^(sony )?(dualsense( edge)?|dualshock 4|playstation [45])( wireless)?( controller)?$/u.test(
+      name,
+    )
+  )
+    return 'playstation';
+  if (
+    /^(microsoft )?xbox( one| series [xs])?( wireless)? controller$/u.test(name)
+  )
+    return 'xbox';
+  return undefined;
 }
 
 /** Reads the pads each frame and presses the mapped buttons that went down. */
@@ -135,14 +176,17 @@ class PadPoller {
   connect(pad: Gamepad): void {
     if (this.slots.has(pad.index)) return;
     const held = this.focused && this.visible ? heldMask(pad) : -1;
-    this.slots.set(pad.index, {
+    const slot: Slot = {
       index: pad.index,
       held,
       pressed: 0,
       released: 0,
       atMs: 0,
       cancelled: false,
-    });
+    };
+    const legend = padLegend(pad);
+    if (legend) slot.legend = legend;
+    this.slots.set(pad.index, slot);
     this.update();
   }
 
@@ -160,9 +204,10 @@ class PadPoller {
     for (const slot of this.slots.values())
       if (slot.held > 0) this.current |= slot.held;
     this.changes.length = 0;
-    if (slot && slot.held > 0) {
+    // The last controller used still owns the prompts with all buttons up.
+    if (slot && !slot.cancelled) {
       slot.pressed = 0;
-      slot.released = slot.held;
+      slot.released = Math.max(0, slot.held);
       slot.atMs = atMs;
       slot.cancelled = true;
       this.changes.push(slot);

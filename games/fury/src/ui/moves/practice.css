@@ -169,6 +169,9 @@
     system-ui,
     sans-serif;
 }
+.fury-drums .fury-pad-only {
+  line-height: normal;
+}
 .fury-drums .fury-key-only span + span::before {
   content: ' · ';
 }

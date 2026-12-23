@@ -286,7 +286,7 @@ test('reconnecting a controller with SPECIAL held cancels the first charge and w
   await prepare(context, {
     boot: { seed: 11, hold: true },
   });
-  await controller(page);
+  await controller(page, 'DualSense Wireless Controller');
   await continueSaved(
     page,
     { ...defaultFurySave(), tutorialDone: true, runs: 3, run },
@@ -295,6 +295,9 @@ test('reconnecting a controller with SPECIAL held cancels the first charge and w
   expect((await furyState(page)).tally.drawnSpecial).toBe('copter');
   await sample(page, 0);
   await seekTick(page, 147);
+  const arena = page.getByRole('region', { name: 'Arena' });
+  const prompts = /L1.*HOOF.*R1.*YEET.*Cross.*SPECIAL.*L2.*Options.*Circle/;
+  await expect(arena).toHaveAccessibleDescription(prompts);
   expect((await furyState(page)).meter.solo?.kind).toBe('gold');
   await page.evaluate(() => {
     const gamepad = navigator.getGamepads()[0];
@@ -306,6 +309,7 @@ test('reconnecting a controller with SPECIAL held cancels the first charge and w
   });
   await sample(page, 0);
   await seekTick(page, 160);
+  await expect(arena).not.toHaveAccessibleDescription(prompts);
   expect(await applied(page)).toEqual(['sDown', 'cancel']);
   const after = await furyState(page);
   expect([after.meter.special?.id, after.tally.drawnSpecial]).toEqual([
@@ -317,6 +321,7 @@ test('reconnecting a controller with SPECIAL held cancels the first charge and w
   await sample(page, 0);
   await sample(page);
   await seekTick(page, 164);
+  await expect(arena).toHaveAccessibleDescription(prompts);
   expect((await furyState(page)).meter.solo).toMatchObject({
     kind: 'gold',
     untilTick: 165,

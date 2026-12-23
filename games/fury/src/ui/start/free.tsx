@@ -5,6 +5,7 @@ import { venueAt } from '../../sim/content/venues';
 import { FREE_PLAY_LIMIT } from '../selection';
 import { TitleGlyph } from '../fury-title-art';
 import { MenuButton } from '../paper/button';
+import { usePadLegend } from '../keyboard/description';
 import { TicketWindow } from './gate';
 import './free.css';
 
@@ -64,11 +65,12 @@ function useLevelEntry(desktop: boolean, initial: number) {
 }
 
 function LevelLabel() {
+  const pad = usePadLegend();
   return (
     <label htmlFor="fury-level">
       Level
       <span className="fury-pad-only" aria-hidden="true">
-        ←→ 1 · ↑↓ 10 · LB RB 50
+        ←→ 1 · ↑↓ 10 · {pad?.L.short} {pad?.R.short} 50
       </span>
     </label>
   );

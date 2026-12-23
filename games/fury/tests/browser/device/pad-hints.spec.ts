@@ -108,6 +108,48 @@ async function readAt(
 const guideItems =
   '.fury-method,.fury-bindings li,.fury-pad-key,.fury-charge-tip,.fury-play';
 
+for (const [device, caps, menu] of [
+  [
+    'DualSense Wireless Controller',
+    ['L1', 'L2', '✕', 'R1'],
+    '○ Back · Options',
+  ],
+  ['Steam Deck', ['L1', 'L2', 'A', 'R1'], 'B Back · Menu'],
+  ['Xbox Wireless Controller', ['LB', 'LT', 'A', 'RB'], 'B Back · Menu'],
+] as const) {
+  phone(
+    `the ${device} guide, paired score and rehearsal show the same markings`,
+    async ({ page }) => {
+      await mountStandardPad(page, device);
+      const moves = await titleBook(page);
+      await page.getByRole('button', { name: 'Controls' }).tap();
+      const guide = page.getByRole('dialog', { name: 'Controls' });
+      await press(page, 6);
+      await expect(guide.locator('.fury-pad-key')).toHaveText([...caps]);
+      await expect(guide.locator('.fury-method')).toContainText(menu);
+      await readAt(guide, guideItems);
+      await press(page, 1);
+      await moves.tap();
+      const book = page.getByRole('dialog', { name: 'Moves' });
+      await book.getByRole('button', { name: 'All 50' }).tap();
+      await book.getByRole('button', { name: /Factory Reset/ }).tap();
+      await press(page, 4);
+      const [l, p, s, r] = caps;
+      const chart = [p, r, p + r, l + r, p + s, p, l + r, p + s, s];
+      await expect(book.locator('.fury-steps b')).toHaveText(chart);
+      await press(page, 0);
+      const floor = page.getByRole('dialog', { name: 'Practice' });
+      await expect(floor.locator('.fury-drums .fury-pad-only')).toHaveText([
+        ...caps,
+      ]);
+      await expect(floor.locator('.fury-steps b')).toHaveText(chart);
+      await readAt(floor, '.fury-steps b span,.fury-drums small');
+      await floor.getByRole('heading').tap();
+      await expect(floor.locator('.fury-steps b').first()).toHaveText('POWER');
+    },
+  );
+}
+
 phone(
   'a controller on a level 19 phone shows three buttons until touch retakes the guide',
   async ({ page, context }) => {

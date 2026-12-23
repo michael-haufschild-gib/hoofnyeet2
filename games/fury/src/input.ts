@@ -1,7 +1,6 @@
 import type {
   DeviceClass,
   Signal,
-  SignalSource,
   ViewportInfo,
 } from '../../../packages/core/src/index';
 import type {
@@ -13,6 +12,7 @@ import type {
   ZoneRect,
 } from '../../../packages/platform/src/index';
 import { demolitionPads, furyControls, type FuryButton } from './controls';
+import type { FuryKeyboard } from './keyboard';
 import type { FuryAction } from './sim/def';
 import type { FootPad } from './sim/types/footwork';
 import { CHORD_MS, PRESS_MS } from './sim/footwork';
@@ -322,13 +322,7 @@ function routePad(
   root: HTMLElement,
   pressed: number,
   changes: readonly PadChange[],
-  pad?: SignalSource<boolean>,
 ) {
-  if (!root.isConnected || !ownsPad(root)) return true;
-  if (pressed && root.dataset.kilnPad === undefined) {
-    root.dataset.kilnPad = '';
-    pad?.set(true);
-  }
   const dialogs = root.querySelectorAll<HTMLDialogElement>('dialog[open]');
   const top = dialogs[dialogs.length - 1];
   const pause = top
@@ -340,6 +334,37 @@ function routePad(
   return true;
 }
 
+// Several pads can change together. Use the latest down, keeping slot order on a tie.
+function latestPad(changes: readonly PadChange[]) {
+  let source: PadChange | undefined;
+  for (const change of changes)
+    if (change.pressed && (!source || change.atMs > source.atMs))
+      source = change;
+  return source;
+}
+
+function padPrompts(root: HTMLElement, pad?: FuryKeyboard['pad']) {
+  let owner: number | undefined;
+  function clear() {
+    owner = undefined;
+    delete root.dataset.kilnPad;
+    pad?.set(false);
+  }
+  return {
+    clear,
+    disconnect(changes: readonly PadChange[]) {
+      for (const change of changes)
+        if (change.cancelled && change.index === owner) clear();
+    },
+    show(changes: readonly PadChange[]) {
+      const source = latestPad(changes);
+      owner = source?.index;
+      root.dataset.kilnPad ??= '';
+      pad?.set(source?.legend ?? 'standard');
+    },
+  };
+}
+
 /**
  * Keep the page's controller connected while its gameplay map changes.
  * Only a live arena has a Pause button. Other screens, including the
@@ -348,22 +373,22 @@ function routePad(
 export function wireFuryPad(
   input: PlatformInput,
   root: HTMLElement | null,
-  pad?: SignalSource<boolean>,
+  pad?: FuryKeyboard['pad'],
 ) {
   if (!root) return undefined;
-  const clear = () => {
-    delete root.dataset.kilnPad;
-    pad?.set(false);
-  };
+  const prompts = padPrompts(root, pad);
   const offGesture = input.onGesture((kind) => {
-    if (kind === 'keydown' || kind === 'pointerdown') clear();
+    if (kind === 'keydown' || kind === 'pointerdown') prompts.clear();
   });
-  const offPad = input.onPad((pressed, _held, changes) =>
-    routePad(root, pressed, changes, pad),
-  );
+  const offPad = input.onPad((pressed, _held, changes) => {
+    prompts.disconnect(changes);
+    if (!root.isConnected || !ownsPad(root)) return true;
+    if (pressed) prompts.show(changes);
+    return routePad(root, pressed, changes);
+  });
   return () => {
     offPad();
     offGesture();
-    clear();
+    prompts.clear();
   };
 }

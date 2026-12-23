@@ -5,6 +5,7 @@ import {
 } from '../../../packages/core/src/index';
 import {
   openStore,
+  type PadChange,
   type Platform,
   type SaveStore,
 } from '../../../packages/platform/src/index';
@@ -66,15 +67,63 @@ export function mouseChange(
   return { keys: { ...layout, mouse }, occupied };
 }
 
+function button(position: string, short: string, cap = short) {
+  const spoken = cap.replace(' / ', ' or ').replace('✕', 'Cross');
+  return { position, short, cap, spoken };
+}
+
+const NUMBERED = {
+  L: button('Left shoulder', 'L1'),
+  P: button('Left trigger', 'L2'),
+  R: button('Right shoulder', 'R1'),
+};
+const LETTERS = {
+  S: button('Bottom face', 'A'),
+  back: 'B',
+  backName: 'B',
+  pause: 'Menu',
+};
+
+/** Deck combines numbered shoulders with lettered face buttons. Only the last press chooses a guide. */
+export const PAD_GUIDES = {
+  standard: {
+    L: button('Left shoulder', 'LB', 'LB / L1'),
+    P: button('Left trigger', 'LT', 'LT / L2'),
+    S: button('Bottom face', 'A', 'A / ✕'),
+    R: button('Right shoulder', 'RB', 'RB / R1'),
+    back: 'B',
+    backName: 'B or Circle',
+    pause: 'Start',
+  },
+  xbox: {
+    ...LETTERS,
+    L: button('Left shoulder', 'LB'),
+    P: button('Left trigger', 'LT'),
+    R: button('Right shoulder', 'RB'),
+  },
+  deck: { ...NUMBERED, ...LETTERS },
+  playstation: {
+    ...NUMBERED,
+    S: button('Bottom face', '✕'),
+    back: '○',
+    backName: 'Circle',
+    pause: 'Options',
+  },
+};
+
+type Guide = 'standard' | NonNullable<PadChange['legend']>;
+
 /** A page owns one keyboard. A write in a different tab cannot retarget a held key here. */
 export class FuryKeyboard {
   readonly layout: SignalSource<KeyLayout> = signal(FACTORY_KEYS);
-  readonly pad: SignalSource<boolean> = signal(false);
+  readonly pad = signal<Guide | false>(false);
   private store?: SaveStore<KeyLayout>;
 
   /** Keep controller prompts independent of the desktop player's physical layout. */
   get legend() {
-    return this.pad.get() ? FACTORY_KEYS : this.layout.get();
+    const guide = this.pad.get();
+    if (!guide) return this.layout.get();
+    return guide === 'standard' ? FACTORY_KEYS : PAD_GUIDES[guide];
   }
 
   /** Load local controls independently of the campaign or its current owner. */

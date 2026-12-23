@@ -1,7 +1,8 @@
-import type { PointerEvent } from 'react';
+import { useId, type PointerEvent } from 'react';
 import { KEY_ROWS, mouseLabel } from '../../save/keyboard';
+import { PAD_GUIDES } from '../../keyboard';
 import { useKeyLayout, useTouchLabels } from '../keyboard/context';
-import { usePadLegend } from '../keyboard/description';
+import { padGlyph, usePadLegend } from '../keyboard/description';
 import {
   CHORD_MS,
   PRESS_MS,
@@ -46,12 +47,14 @@ function PracticePad({
   const layout = useKeyLayout();
   const touch = useTouchLabels();
   const pad = usePadLegend();
+  const description = useId();
   return (
     <button
       type="button"
       data-kick={button}
       data-cue={cue.key.includes(button) || undefined}
       aria-label={name}
+      aria-describedby={pad ? description : undefined}
       onKeyDown={(event) => {
         if (event.repeat) event.preventDefault();
       }}
@@ -68,7 +71,14 @@ function PracticePad({
     >
       <span>{name}</span>
       {pad ? (
-        <small className="fury-pad-only">{pad[button].cap}</small>
+        <>
+          <small className="fury-pad-only" aria-hidden="true">
+            {pad[button].cap}
+          </small>
+          <span id={description} hidden>
+            {pad[button].spoken}
+          </span>
+        </>
       ) : (
         !touch && (
           <small className="fury-key-only">
@@ -115,8 +125,12 @@ export function MoveTiming() {
                 {!controller && icon !== label ? icon + ' ' : ''}
                 {MOVE_CALLS[pad].name}{' '}
                 {controller ? (
-                  <kbd className="fury-pad-only">
-                    {pad === 'S' ? controller.S.cap : controller[pad].short}
+                  <kbd>
+                    {padGlyph(
+                      pad === 'S' ? controller.S.cap : controller[pad].short,
+                      controller[pad].spoken,
+                      'fury-pad-only',
+                    )}
                   </kbd>
                 ) : (
                   <kbd className="fury-key-only">{label}</kbd>
@@ -180,12 +194,23 @@ function boxSymbols(
       <span className="fury-sr">
         {buttons
           ? pads
-              .map((pad) => MOVE_CALLS[pad].name + ' on ' + buttons[pad].short)
+              .map((pad) => {
+                const cap = buttons[pad];
+                const keyName =
+                  buttons === PAD_GUIDES.standard ? cap.short : cap.spoken;
+                return MOVE_CALLS[pad].name + ' on ' + keyName;
+              })
               .join(' and ')
           : name}
       </span>
     </>
   );
+}
+
+// For an unidentified controller, Practice calls the action instead of guessing a button marking.
+function useScoreButtons(cue: Cue | undefined) {
+  const pad = usePadLegend();
+  return cue && pad === PAD_GUIDES.standard ? null : pad;
 }
 
 /** The score stays on its chosen page. The lit box and the playable pads share one instruction. */
@@ -203,8 +228,7 @@ export function CountStrip({
   const strip = moveStrip(figure);
   const layout = useKeyLayout();
   const touch = useTouchLabels();
-  const controller = usePadLegend();
-  const buttons = cue ? null : controller;
+  const buttons = useScoreButtons(cue);
   const labels = touch ? 'touch' : layout;
   const active = round.mode === 'watch' ? round.slot : cue?.slot;
   const signs = cue ? 'touch' : labels;
@@ -222,7 +246,7 @@ export function CountStrip({
         }
       >
         {strip.map(({ key, first: start, end }, slot) => {
-          const actual = pressedSigns(round, start, end, labels);
+          const actual = pressedSigns(round, start, end, advice);
           return (
             <li
               key={slot}

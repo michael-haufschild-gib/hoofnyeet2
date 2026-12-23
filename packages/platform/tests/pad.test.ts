@@ -13,11 +13,13 @@ function gamepad(
   down: readonly number[],
   timestamp: number,
   connected = true,
+  id = '',
 ): Gamepad {
   const buttons = Array.from({ length: 17 }, (_, button) => ({
     pressed: down.includes(button),
   }));
   return {
+    id,
     index,
     timestamp,
     buttons,
@@ -61,6 +63,53 @@ function padded() {
     connect,
   };
 }
+
+void test('only identified standard controllers expose a button guide and neutral unplug retires it without another lift', () => {
+  const pad = padded();
+  const samples: unknown[] = [];
+  pad.bind({ 4: 'left' }, (_, _held, changes) => {
+    for (const change of changes) {
+      const { legend, pressed, released, cancelled } = change;
+      samples.push([legend, pressed, released, cancelled, 'id' in change]);
+    }
+    return false;
+  });
+  for (const [id, legend] of [
+    ['054c-09cc-Wireless Controller', 'playstation'],
+    [
+      'Wireless Controller (STANDARD GAMEPAD Vendor: 054C Product: 0CE6)',
+      'playstation',
+    ],
+    ['DualSense Edge Wireless Controller', 'playstation'],
+    ['Steam Deck Controller', 'deck'],
+    ['28de-1205-Valve', 'deck'],
+    ['Xbox Wireless Controller', 'xbox'],
+    ['045e-0b13-Wireless Controller', 'xbox'],
+    ['Xbox 360 Controller (XInput STANDARD GAMEPAD)', undefined],
+    ['045e-028e-Xbox 360 Controller', undefined],
+    ['28de-11ff-Steam Deck', undefined],
+    ['Steam Virtual Gamepad (Vendor: 28de Product: 1205)', undefined],
+    ['Xbox Wireless Controller (Vendor: 1234 Product: 5678)', undefined],
+    ['Wireless Controller', undefined],
+    ['', undefined],
+  ] as const) {
+    const game = gamepad(0, [], 0, true, id);
+    pad.page.fire('gamepadconnected', { gamepad: game });
+    pad.setPads([gamepad(0, [4], 11)]);
+    pad.page.frame(16);
+    pad.setPads([gamepad(0, [], 23)]);
+    pad.page.frame(32);
+    pad.page.fire('gamepaddisconnected', { gamepad: game });
+    assert.deepEqual(samples.splice(0), [
+      [legend, 16, 0, false, false],
+      [legend, 0, 16, false, false],
+      [legend, 0, 0, true, false],
+    ]);
+    assert.deepEqual(pad.presses.splice(0), ['"left" at 11']);
+    assert.deepEqual(pad.lifts.splice(0), [[23, false]]);
+  }
+  pad.scope.dispose();
+});
 
 void test('a disconnected sample before the unplug event cancels the same hold exactly once for the screen and the fight', () => {
   for (const buttons of [[], [0]]) {

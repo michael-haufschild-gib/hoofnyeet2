@@ -2,7 +2,12 @@ import type { Run } from '../../../../../packages/host/src/index';
 import { useContext } from 'react';
 import { useGame, useSignal } from '../../../../../packages/react/src/index';
 import type { FuryTypes, FuryUi } from '../../game';
-import { mouseLabel, type MouseBinding } from '../../save/keyboard';
+import { PAD_GUIDES } from '../../keyboard';
+import {
+  FACTORY_KEYS,
+  mouseLabel,
+  type MouseBinding,
+} from '../../save/keyboard';
 import { powerAvailable } from '../../sim/types/footwork';
 import { STEP } from '../../sim/tuning';
 import { specialCost } from '../../sim/types/special';
@@ -13,17 +18,57 @@ import {
   useTouchLabels,
 } from './context';
 
-const CONTROLLER = {
-  L: { cap: 'LB / L1', short: 'LB', position: 'Left shoulder' },
-  P: { cap: 'LT / L2', short: 'LT', position: 'Left trigger' },
-  S: { cap: 'A / ✕', short: 'A', position: 'Bottom face' },
-  R: { cap: 'RB / R1', short: 'RB', position: 'Right shoulder' },
-} as const;
-
 /** The poster, score and arena follow the last device used, even on a touch screen. */
 export function usePadLegend() {
   const page = useContext(KeyboardPage);
-  return useSignal(page?.keyboard.pad ?? null) ? CONTROLLER : null;
+  const legend = useSignal(page?.keyboard.pad ?? null);
+  return legend ? PAD_GUIDES[legend] : null;
+}
+
+/** Pair each printed symbol with the name a player hears. */
+export function padGlyph(cap: string, spoken: string, className?: string) {
+  if (cap === spoken) return <span className={className}>{cap}</span>;
+  return (
+    <>
+      <span className="fury-sr">{spoken}</span>
+      <span className={className} aria-hidden="true">
+        {cap}
+      </span>
+    </>
+  );
+}
+
+function menuGuide(select: string, back: string, pause: string) {
+  return `D-pad menus · ${select} Select · ${back} Back · ${pause} Pause`;
+}
+
+/** Name the active layout and the bindings available at this stop. */
+export function useControlsMethod(desktop: boolean, power: boolean) {
+  const layout = useKeyLayout();
+  const pad = usePadLegend();
+  if (pad)
+    return padGlyph(
+      menuGuide(pad.S.short, pad.back, pad.pause),
+      menuGuide(pad.S.spoken, pad.backName, pad.pause),
+    );
+  if (!desktop) return 'Tap either side. Or both, you animal.';
+  if (layout !== FACTORY_KEYS) return 'Use any key shown or the mouse.';
+  return power
+    ? 'Arrow keys, W A S D or mouse.'
+    : 'Arrow keys, A W D or mouse buttons.';
+}
+
+/** Preserve the button’s accessible name while showing the desktop shortcut. */
+export function DesktopHint() {
+  const pad = usePadLegend();
+  return (
+    <small aria-hidden="true">
+      <span className="fury-key-only">Enter / Space</span>
+      <span className="fury-pad-only">
+        {pad && pad.S.cap === pad.S.short ? pad.S.cap : 'Bottom face button'}
+      </span>
+    </small>
+  );
 }
 
 function mouseHint(value: MouseBinding) {
@@ -49,11 +94,17 @@ function yardDescription(ui: FuryUi) {
   return result + ' ' + (round.ticks * STEP).toFixed(3) + ' seconds.';
 }
 
-function yardAnnouncement(yard: string | number, pad: boolean) {
+function yardAnnouncement(
+  yard: string | number,
+  pad: ReturnType<typeof usePadLegend>,
+) {
   const instruction = yard === '' || typeof yard === 'number';
+  const prompt = pad
+    ? 'Mash ' + pad.L.short + ' for HOOF and ' + pad.R.short + ' for YEET!'
+    : MASH;
   return (
     <p id="fury-pads" className="fury-sr">
-      {instruction && (pad ? 'Mash LB for HOOF and RB for YEET!' : MASH)}{' '}
+      {instruction && prompt}{' '}
       <span aria-live="polite" aria-atomic="true">
         {yard === 0 ? 'GO!' : yard}
       </span>
@@ -68,19 +119,24 @@ export function PadDescription({ run }: { run: Run<FuryTypes> | null }) {
   const pad = usePadLegend();
   const stop = useGame(run, activeStop) ?? 0;
   const yard = useGame(run, yardDescription);
-  if (yard !== null) return yardAnnouncement(yard, !!pad);
+  if (yard !== null) return yardAnnouncement(yard, pad);
   const power = powerAvailable(stop);
   const cost = specialCost(stop);
   if (pad)
     return (
       <p id="fury-pads" className="fury-sr">
-        LB or L1 on the left shoulder kicks left with HOOF. RB or R1 on the
-        right shoulder kicks right with YEET. Land {cost} kicks, then press A or
-        Cross on the bottom face to fire SPECIAL when gold.
-        {power &&
-          ' LT or L2 on the left trigger links POWER moves. Pair POWER with SPECIAL to keep your charge.'}{' '}
-        When AUTO fills, kick toward an enemy to fire. Start pauses. B or Circle
-        goes back in menus.
+        {pad.L.spoken} on the left shoulder kicks left with HOOF. {pad.R.spoken}{' '}
+        on the right shoulder kicks right with YEET. Land {cost} kicks, then
+        press {pad.S.spoken} on the bottom face to fire SPECIAL when gold.
+        {power && (
+          <>
+            {' '}
+            {pad.P.spoken} on the left trigger links POWER moves. Pair POWER
+            with SPECIAL to keep your charge.
+          </>
+        )}{' '}
+        When AUTO fills, kick toward an enemy to fire. {pad.pause} pauses.{' '}
+        {pad.backName} goes back in menus.
       </p>
     );
   if (touch)

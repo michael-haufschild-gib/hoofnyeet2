@@ -2,12 +2,33 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { signal } from '../../../../packages/core/src/index';
 import { FACTORY_KEYS } from '../../src/save/keyboard';
-import { keyChange } from '../../src/keyboard';
+import { FuryKeyboard, keyChange } from '../../src/keyboard';
 import { createFury } from '../../src/sim/sim';
 import { STRIKE } from '../../src/sim/tuning';
 import { SideHint } from '../../src/view/controls/hint';
 import { inkLabel } from '../../src/view/controls/keycap';
 import { playButtons } from '../combat/entrants';
+
+void test('the opening lesson follows the active controller without changing the player’s keyboard', (t) => {
+  const text = inkLabel('', 34);
+  const cue = new SideHint(text);
+  t.after(() => cue.view.destroy({ children: true }));
+  const keys = new FuryKeyboard();
+  const s = createFury({ seed: 11, tutorial: 'hints' });
+  while (s.phase === 'intro' && s.step < 720) playButtons(s);
+  for (const [pad, expected] of [
+    ['xbox', 'HOOF LEFT · LB\nYEET RIGHT · RB'],
+    ['playstation', 'HOOF LEFT · L1\nYEET RIGHT · R1'],
+    ['deck', 'HOOF LEFT · L1\nYEET RIGHT · R1'],
+    ['standard', 'HOOF LEFT\nYEET RIGHT'],
+    [false, 'HOOF LEFT\nYEET RIGHT'],
+  ] as const) {
+    keys.pad.set(pad);
+    assert.equal(cue.teach(s, keys.legend), true);
+    assert.equal(text.text, expected);
+    assert.equal(keys.layout.get(), FACTORY_KEYS);
+  }
+});
 
 void test('the opening lesson names both primary bindings, follows the remaining leg and reflects a pause edit on the next frame', (t) => {
   const text = inkLabel('', 34);

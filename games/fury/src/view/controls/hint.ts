@@ -2,7 +2,8 @@ import { Container, Graphics, Text } from 'pixi.js';
 import { rampage } from '../../sim/combat/slay';
 import { specialCost } from '../../sim/types/special';
 import { STRIKE } from '../../sim/tuning';
-import { FACTORY_KEYS, type KeyLayout } from '../../save/keyboard';
+import { FACTORY_KEYS } from '../../save/keyboard';
+import type { FuryKeyboard } from '../../keyboard';
 import type { FuryState, Side } from '../../sim/types/types';
 import { fitWord } from './keycap';
 import { DISPLAY_FONT } from '../popups';
@@ -35,16 +36,19 @@ function waiting(s: FuryState) {
   return side;
 }
 
-function cap(keys: KeyLayout, pad: 'L' | 'R' | 'S') {
+type Legend = FuryKeyboard['legend'];
+
+function cap(keys: Legend, pad: 'L' | 'R' | 'S') {
+  if (!('mouse' in keys)) return keys[pad].short;
   const first = keys[pad][0];
   return first?.code === 'Space' ? 'SPACE' : (first?.label ?? '');
 }
 
-function tip(keys: KeyLayout, pad: 'L' | 'R' | 'S') {
+function tip(keys: Legend, pad: 'L' | 'R' | 'S') {
   return keys === FACTORY_KEYS ? '' : ' · ' + cap(keys, pad);
 }
 
-function choice(keys: KeyLayout) {
+function choice(keys: Legend) {
   return keys === FACTORY_KEYS
     ? 'EITHER SIDE'
     : cap(keys, 'L') + ' OR ' + cap(keys, 'R');
@@ -70,7 +74,7 @@ export class SideHint {
   }
 
   /** Offer either hoof together, then point to the survivor the player left behind. */
-  teach(s: FuryState, keys = FACTORY_KEYS, covered = false) {
+  teach(s: FuryState, keys: Legend = FACTORY_KEYS, covered = false) {
     if (s.stop || s.wave) {
       this.retire();
       return false;

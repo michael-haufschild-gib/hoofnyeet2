@@ -17,7 +17,7 @@ import type { FuryKit, FuryTypes } from '../game';
 import type { FuryPrints } from '../prints';
 import type { FuryState } from '../sim/types/types';
 import { optionsFor, type FuryPlan } from './selection';
-import { PadDescription } from './keyboard/description';
+import { PadDescription, usePadLegend } from './keyboard/description';
 import { PaperPicture, paperSheets } from './paper/pictures';
 import {
   FuryLoading,
@@ -100,6 +100,16 @@ export type RunScreenProps = ArenaProps & {
   status: RunStatus | null;
 };
 
+function WatchDescription() {
+  const pad = usePadLegend();
+  return (
+    <p id="fury-pads" className="fury-sr">
+      The computer plays. Use Stop, Escape or the controller’s{' '}
+      {pad?.backName ?? 'Back'} button to return to the title.
+    </p>
+  );
+}
+
 /** The playfield: the page's canvas, taking the pads’ presses, and the screens over it. */
 function FuryArena(props: ArenaProps) {
   const { match } = props;
@@ -112,10 +122,7 @@ function FuryArena(props: ArenaProps) {
       aria-describedby="fury-pads"
     >
       {props.watching ? (
-        <p id="fury-pads" className="fury-sr">
-          The computer plays. Use Stop, Escape or the controller’s Back button
-          to return to the title.
-        </p>
+        <WatchDescription />
       ) : (
         <PadDescription run={match?.run ?? null} />
       )}

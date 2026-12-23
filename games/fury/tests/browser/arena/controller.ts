@@ -8,8 +8,8 @@ declare global {
 }
 
 /** A neutral standard controller at boot. Browser frames keep polling while the test holds the sim. */
-export async function mountStandardPad(page: Page) {
-  await page.addInitScript(() => {
+export async function mountStandardPad(page: Page, model = '') {
+  await page.addInitScript((id) => {
     window.furyTestPad = { down: [], reads: 0 };
     Object.defineProperty(navigator, 'getGamepads', {
       value: () => {
@@ -17,6 +17,7 @@ export async function mountStandardPad(page: Page) {
         pad.reads++;
         return [
           {
+            id,
             mapping: 'standard',
             index: 0,
             connected: true,
@@ -28,7 +29,7 @@ export async function mountStandardPad(page: Page) {
         ];
       },
     });
-  });
+  }, model);
 }
 
 function setButtons(page: Page, down: number[]) {

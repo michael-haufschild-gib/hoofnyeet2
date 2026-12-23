@@ -7,7 +7,12 @@ import { PrizePicture } from './fury-demo';
 import { KeyboardSettings } from './keyboard/settings';
 import { useFuryDialog } from './keyboard/back';
 import { useKeyLayout } from './keyboard/context';
-import { usePadLegend } from './keyboard/description';
+import {
+  DesktopHint,
+  padGlyph,
+  useControlsMethod,
+  usePadLegend,
+} from './keyboard/description';
 import { FACTORY_KEYS, mouseLabel, type KeyLayout } from '../save/keyboard';
 import { useLayoutEffect, useContext } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
@@ -34,17 +39,6 @@ const MOVES = [
   { name: 'SPECIAL', action: 'Both sides', key: 'S' },
   { name: 'YEET', action: 'Kick right', key: 'R' },
 ] as const;
-
-function useMethod(desktop: boolean, power: boolean) {
-  const layout = useKeyLayout();
-  const pad = usePadLegend();
-  if (pad) return 'D-pad menus · A Select · B Back · Start Pause';
-  if (!desktop) return 'Tap either side. Or both, you animal.';
-  if (layout !== FACTORY_KEYS) return 'Use any key shown or the mouse.';
-  return power
-    ? 'Arrow keys, W A S D or mouse.'
-    : 'Arrow keys, A W D or mouse buttons.';
-}
 
 function desktopKeys(layout: KeyLayout, key: (typeof MOVES)[number]['key']) {
   return (
@@ -82,7 +76,7 @@ function MoveLegend({ desktop, power }: { desktop: boolean; power: boolean }) {
             <p>{action}</p>
             {pad ? (
               <>
-                <span className="fury-pad-key">{pad[key].cap}</span>
+                {padGlyph(pad[key].cap, pad[key].spoken, 'fury-pad-key')}
                 <span>{pad[key].position}</span>
               </>
             ) : (
@@ -116,13 +110,6 @@ interface PosterProps extends ControlsProps {
 }
 
 const KEYS = { mobile: null, desktop: { play: 'Enter Space', back: 'Escape' } };
-
-const desktopHint = (
-  <small aria-hidden="true">
-    <span className="fury-key-only">Enter / Space</span>
-    <span className="fury-pad-only">Bottom face button</span>
-  </small>
-);
 
 function PosterHeading({ title }: Pick<PosterProps, 'title'>) {
   const picture = useContext(PaperPicture);
@@ -198,7 +185,7 @@ function Poster({
       aria-keyshortcuts={keys?.play}
     >
       {onPlay ? 'Play' : 'Back'}
-      {title !== 'Gear' && keys && desktopHint}
+      {title !== 'Gear' && keys && <DesktopHint />}
     </MenuButton>
   );
   return (
@@ -250,7 +237,7 @@ export function FuryControls(props: ControlsProps & { stop: number }) {
   const price: CSSProperties & { '--tooth-kicks': number } = {
     '--tooth-kicks': cost / SPECIAL_TEETH,
   };
-  const method = useMethod(desktop, power);
+  const method = useControlsMethod(desktop, power);
   return (
     <Poster title="Controls" power={power} style={price} {...props}>
       <p className="fury-method">{method}</p>

@@ -4,16 +4,14 @@ import {
   createScope,
 } from '../../../../packages/core/src/index';
 import {
-  compileRig,
   composeSkin,
   createPose,
   POSE_STRIDE,
-  type Rig,
   type RigEvent,
 } from '../../../../packages/rig/src/index';
 import { RigView } from '../../../../packages/rig-pixi/src/index';
 import { coatAt } from '../content/coats';
-import { PONY, PONY_BODY_Y, PONY_FRAMES } from '../rigs/pony';
+import { PONY_BODY_Y } from '../rigs/pony';
 import { ponyGround } from '../rigs/pony-ground';
 import { ponyPoseLayer, type PonyPoseInput } from '../rigs/pony-layer';
 import { rampage } from '../sim/combat/slay';
@@ -24,12 +22,13 @@ import type { FuryArt } from './art';
 import { Flies } from './gear/flies';
 import { Flight } from './gear/flight';
 import { HatTower } from './gear/hats';
+import { HatSeat } from './outfit/hat-seat';
 import { PonyOutfit } from './outfit/wardrobe';
 import { Backfire } from './pony/backfire';
 import { type CoatPainter, PonyArt } from './pony/coats';
 import { extraTargets, jigKick, kickStrength, poseExtras } from './pony/extras';
 import { duckBelowPress } from './pony/duck';
-import { PonyMoves } from './pony/moves';
+import { PonyMoves, ponyRig } from './pony/moves';
 import { PonyPortrait } from './pony/portrait';
 import { Somersault } from './pony/somersault';
 import { PonySpatter } from './pony/spatter';
@@ -57,20 +56,6 @@ type Jig = ReturnType<typeof jigKick>;
 const FLIES_ABOVE = 27;
 /** How much the burst's pop grows the pony for each unit of rampage swagger the rig's layer takes. */
 const SWAGGER_GROWTH = 0.2;
-
-let compiled: Rig | null = null;
-
-/** The pony rig, compiled once and shared by every PonyView. */
-function ponyRig(): Rig {
-  if (compiled !== null) return compiled;
-  const made = compileRig(PONY, PONY_FRAMES);
-  if (!made.ok)
-    throw new Error(
-      `[AGENT FIX]: games/fury/src/rigs/pony.ts does not compile: ${JSON.stringify(made.error)}`,
-    );
-  compiled = made.value;
-  return compiled;
-}
 
 /** How far through the grid's current beat `time` is, from 0 to 1. */
 export function beatPhase(s: FuryState, time: number) {
@@ -128,6 +113,7 @@ export class PonyView {
   motion: CapsPort['motion'] = 'full';
   private wet = 0;
   private readonly hats: HatTower;
+  private readonly headwear: HatSeat;
   private readonly flight: Flight;
   private readonly flies = new Flies();
   /** The same leg textures dress the demolition double between fights. */
@@ -160,7 +146,7 @@ export class PonyView {
     this.flight = new Flight(art);
     this.back.addChild(this.flight.farWing);
     this.front.addChild(this.flight.jetpack, this.flight.nearWing);
-    this.drawn.socket('hats').addChild(this.hats.view);
+    this.headwear = new HatSeat(this.rig, this.drawn, this.hats.view);
     this.view.addChild(this.back, this.drawn.view, this.front, this.flies.view);
   }
 
@@ -276,6 +262,7 @@ export class PonyView {
     const coat = coatAt(stop);
     if (!this.pictures.wear(coat)) return;
     this.drawn.skin(composeSkin(this.rig, [coat]));
+    this.headwear.dress();
     this.portrait.dress(coat);
     this.spatter.dress(this.drawn.view);
     this.outfit.button(this.portrait.fringe);
@@ -430,6 +417,7 @@ export class PonyView {
     this.hats.view.y = this.outfit.hatLift;
     this.hats.wear(s);
     this.hats.update(s, time, dt, kick);
+    this.headwear.fit(this.portrait.take.face, dt);
     const w = this.pose.world;
     const fliesAt = (w[this.body + 5] ?? 0) - FLIES_ABOVE;
     const amount = (this.wet - 0.55) / 0.4;

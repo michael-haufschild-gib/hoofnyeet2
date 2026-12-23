@@ -1,6 +1,7 @@
 import {
   advance,
   type Affine,
+  compileRig,
   createPose,
   playClip,
   type Pose,
@@ -10,12 +11,27 @@ import {
   solveWorld,
   type Track,
 } from '../../../../../packages/rig/src/index';
+import { PONY, PONY_FRAMES } from '../../rigs/pony';
 import { PONY_MOVES } from '../../rigs/pony-moves';
 import { rampage } from '../../sim/combat/slay';
 import { KNOCKOUT_CUES } from '../../content/finish';
 import { STEP } from '../../sim/tuning';
 import type { FuryState, Side } from '../../sim/types/types';
 import { PonyAttacks } from './attacks';
+
+let compiled: Rig | null = null;
+
+/** The pony rig, compiled once and shared by every PonyView. */
+export function ponyRig(): Rig {
+  if (compiled !== null) return compiled;
+  const made = compileRig(PONY, PONY_FRAMES);
+  if (!made.ok)
+    throw new Error(
+      `[AGENT FIX]: games/fury/src/rigs/pony.ts does not compile: ${JSON.stringify(made.error)}`,
+    );
+  compiled = made.value;
+  return compiled;
+}
 
 /** The loop the pony stands in, by what the run is doing. */
 type PonyStance = 'breathe' | 'gallop' | 'rampage' | 'dizzy' | 'exhausted';

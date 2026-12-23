@@ -1,4 +1,4 @@
-import { Container, Matrix, Sprite } from 'pixi.js';
+import { Container, Matrix, type Sprite } from 'pixi.js';
 import { ease } from '../../../../../packages/core/src/index';
 import {
   definePass,
@@ -13,8 +13,9 @@ import { SPECIAL_TICKS } from '../../sim/combat/special';
 import { DETONATION_TICKS } from '../../sim/combat/detonation';
 import type { FuryState, Side } from '../../sim/types/types';
 import { KNOCKOUT_TIME } from '../../sim/tuning';
-import { HATS, hatsWorn, MAX_HATS } from '../../sim/gear/rank';
+import { hatsWorn, MAX_HATS } from '../../sim/gear/rank';
 import type { FuryArt } from '../art';
+import { FittedBrim, HAT_PIVOT, rankHat } from '../outfit/brims';
 import type { CoatPainter } from '../pony/coats';
 import type { FuryStage } from '../stage';
 
@@ -53,19 +54,12 @@ void main() {
 });
 
 interface Worn {
-  readonly sprite: Sprite;
+  readonly sprite: Sprite | FittedBrim;
   readonly scale: number;
   press: number;
   speed: number;
   /** Seconds since it was added; a hat is in the air until DROP. */
   age: number;
-}
-
-/** A hat picture by its place in the pile: seven, repeating, then the crown. */
-function hatPath(index: number) {
-  if (index >= MAX_HATS - 1) return '/art/sprites/crown.webp';
-  const hat = HATS[index % HATS.length] ?? HATS[0];
-  return '/art/costumes/' + hat.id + '.webp';
 }
 
 /**
@@ -104,8 +98,8 @@ export class HatTower {
     const m = new Matrix();
     return this.worn.map(({ sprite }) => {
       sprite.getGlobalTransform(m).prepend(local);
-      const { texture, anchor } = sprite;
-      const centre = (0.5 - anchor.y) * texture.height;
+      const { texture } = sprite;
+      const centre = (0.5 - HAT_PIVOT) * texture.height;
       return {
         texture,
         x: facing * (m.tx + centre * m.c),
@@ -120,10 +114,8 @@ export class HatTower {
   }
 
   private add(landed: boolean) {
-    const texture = this.art.get(hatPath(this.worn.length));
-    const sprite = new Sprite(texture);
-    sprite.anchor.set(0.5, 0.92);
-    const scale = WIDTH / Math.max(1, texture.width);
+    const sprite = rankHat(this.art, this.worn.length, landed);
+    const scale = WIDTH / Math.max(1, sprite.texture.width);
     sprite.scale.set(scale);
     this.view.addChild(sprite);
     this.worn.push({
@@ -217,7 +209,7 @@ export class HatTower {
       const fall = drop(hat, dt);
       hat.sprite.position.set(x * i, y - fall);
       hat.sprite.rotation =
-        sway * 0.03 * i -
+        rock(hat, i, sway) -
         drag * tier * 0.47 -
         flop * tier * (3.03 - 1.78 * tier);
     }
@@ -264,6 +256,11 @@ function timeUnderCrown(s: FuryState, salute: boolean) {
   );
 }
 
+/** The bottom bun rocks on the sloping visor. The tiers above can swing freely. @hot */
+function rock(hat: Worn, tier: number, sway: number) {
+  return tier ? sway * 0.03 * tier : -0.135 + hat.speed * 0.065;
+}
+
 /** Each brim springs back against its neighbour. An implicit step stays stable when frames are missed. @hot */
 function recoil(hat: Worn, load: number, step: number) {
   if (step <= 0) return;
@@ -285,7 +282,9 @@ function drop(hat: Worn, dt: number) {
   const settle = Math.max(0, 1 - (hat.age - DROP) / SETTLE);
   const squash = fall > 0 ? 0 : Math.sin(settle * Math.PI) * 0.25;
   hat.sprite.scale.set(hat.scale * (1 + squash), hat.scale * (1 - squash));
-  return fall * fall * 420;
+  const gap = fall * fall * 420;
+  if (hat.sprite instanceof FittedBrim) hat.sprite.approach(gap);
+  return gap;
 }
 
 function bowsForMill(s: FuryState) {

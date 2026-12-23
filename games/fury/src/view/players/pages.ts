@@ -10,8 +10,18 @@ function visitorProps(art: FuryArt, actor: PlayerRole, parts: Texture[]) {
   if (actor === 'downsizer') parts.push(art.fan('clerkFan'));
   const face = parts[1];
   if (actor === 'moderator' && face) {
-    parts.push(art.frame(art.fan('cowFan'), 90, 3, 36, 60));
-    parts.push(art.frame(face, 40, 0, 72, 36));
+    // Leave the fan's yellow rays and the face's red hatband in their original cells.
+    parts.push(art.frame(art.fan('cowFan'), 93, 4, 31, 58));
+    parts.push(art.frame(face, 40, 0, 72, 28));
+  }
+  if (actor === 'toastonaut' && parts[0]) {
+    // Only the near edge of the collar belongs in front of the toast.
+    parts.push(art.frame(parts[0], 33, 54, 78, 78));
+  }
+  if (actor === 'grinder' && parts[0] && face) {
+    // Both cells have a funnel. Keep the mill's opening and lift just the toque from the other.
+    parts.push(art.frame(face, 46, 0, 83, 55));
+    parts.push(art.frame(parts[0], 66, 17, 68, 68));
   }
   return parts;
 }

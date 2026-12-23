@@ -11,7 +11,7 @@ import {
   type PonyCoat,
 } from '../../rigs/pony';
 import type { FuryArt } from '../art';
-import { coatColours, PONY_PALETTE } from './palette';
+import { coatColours, PONY_JOINT, PONY_PALETTE } from './palette';
 
 /** What baking a coat takes: the page's render host, whose level scope keeps the bakes. */
 export type CoatPainter = Pick<RenderHost, 'renderer' | 'passes' | 'scope'>;
@@ -30,6 +30,26 @@ function isCoat(name: string | undefined): name is PonyCoat {
 
 function faceOf(name: string | undefined): PonyFace | null {
   return PONY_FACES.find((face) => face === name) ?? null;
+}
+
+function seam(frame: string, art: Texture) {
+  switch (frame) {
+    case 'sprites/straightLeg':
+    case 'sprites/bentLeg':
+      return { uLeg: 1 };
+    case 'forelock/0':
+      return { uNeck: 1 };
+    // Each painted ear meets the mane and helmet at different points.
+    case 'sprites/head':
+      return {
+        uHeadSize: [art.width, art.height],
+        uEar: [0.27, 0.47, 0.205, 0.103],
+      };
+    case 'faces/smirk':
+      return { uEar: [0.206, 0.418, 0.295, 0.17] };
+    default:
+      return null;
+  }
 }
 
 /**
@@ -63,7 +83,8 @@ export class PonyArt {
   /** The texture of rig frame `frame`; throws a RangeError for one the pony rig does not draw. */
   readonly frame = (frame: string): Texture => {
     const coat = COAT_FRAME.exec(frame);
-    if (coat === null) return this.picture(frame);
+    if (coat === null)
+      return this.coated('buttercup', frame, this.picture(frame));
     const [, name, drawn = ''] = coat;
     if (!isCoat(name))
       throw new RangeError(
@@ -75,7 +96,7 @@ export class PonyArt {
   /** Only the mane, ears, neck and eyelids take the dye. */
   detail(coat: PonyCoat, cell: number) {
     const texture = this.art.cutout('forelock', cell);
-    if (cell > 4 || coat === 'buttercup') return texture;
+    if (cell > 4) return texture;
     return this.coated(coat, 'forelock/' + cell, texture);
   }
 
@@ -94,18 +115,25 @@ export class PonyArt {
   private coated(coat: PonyCoat, frame: string, art: Texture): Texture {
     const painter = this.painter;
     if (painter === null) return art;
+    const edge = seam(frame, art);
+    if (!edge && coat === 'buttercup') return art;
     const key = coat + '/' + frame;
     const known = this.baked.get(key);
     if (known !== undefined) return known;
     const scope = (this.scope ??= painter.scope('level').child('coat'));
-    const made = bake(
-      painter,
-      scope,
-      art,
-      PONY_PALETTE,
-      coatColours(coat),
-      art.width > BODY_SCRATCH.width / 2 ? BODY_SCRATCH : undefined,
-    );
+    const scratch =
+      art.width > BODY_SCRATCH.width / 2 ? BODY_SCRATCH : undefined;
+    const made =
+      coat === 'buttercup'
+        ? bake(painter, scope, art, PONY_JOINT, edge ?? {}, scratch)
+        : bake(
+            painter,
+            scope,
+            art,
+            PONY_PALETTE,
+            { ...coatColours(coat), ...edge },
+            scratch,
+          );
     this.baked.set(key, made);
     return made;
   }

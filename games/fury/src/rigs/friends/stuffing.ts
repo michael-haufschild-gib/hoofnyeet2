@@ -1,7 +1,7 @@
 import { across, heave, hinge } from '../joints';
 import type { PlayerPlan } from '../players/repertory';
 import { FAR_LIMB, springboard, tread } from '../players/steps';
-import { HEAVE, OVERSHOOT, SNAP } from '../pony-keys';
+import { HEAVE, LATE_SWEEP, OVERSHOOT, SNAP } from '../pony-keys';
 
 const stuffedHen: PlayerPlan = {
   id: 'stuffedhen',
@@ -21,7 +21,13 @@ const stuffedHen: PlayerPlan = {
     hinge('patch', [0, -0.09], [0.53, 0.14], [1, -0.09]),
     hinge('head', [0, 0.11], [0.34, -0.19], [0.77, 0.15], [1, 0.11]),
     heave('head', [0, 3], [0.31, -7], [0.65, -2], [0.89, 4], [1, 3]),
-    hinge('wing', [0, -0.39, HEAVE], [0.42, 0.95], [0.71, 0.17], [1, -0.39]),
+    hinge(
+      'wing',
+      [0, -0.39, LATE_SWEEP],
+      [0.42, 0.95],
+      [0.71, 0.17],
+      [1, -0.39],
+    ),
     hinge('beat', [0, 0.31], [0.47, -0.76], [0.86, 0.49], [1, 0.31]),
     hinge('toe', [0, -0.11], [0.36, 0.81], [0.74, -0.41], [1, -0.11]),
     hinge('leg', [0, -0.01], [0.46, -1.24], [0.8, 0.25], [1, -0.01]),

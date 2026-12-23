@@ -5,7 +5,7 @@ import { venueAt } from '../../src/sim/content/venues';
 import { fitLayout } from '../../src/view/stage';
 import { Painting } from '../../src/view/scenery/painting';
 import { composePicture } from '../../src/view/scenery/composition';
-import { theatre } from '../support/theatre';
+import { isPaintedSprite, theatre } from '../support/theatre';
 
 const SCREENS = [
   [320, 480],
@@ -73,6 +73,14 @@ void test('all four sails share a spindle as the hen rides, tumbles and returns 
   const hen = part('hen');
   const vane = part('weathercock').children[1];
   if (!vane) throw new Error('Missing arrow');
+  const rooster = vane.children[1];
+  if (!isPaintedSprite(rooster)) throw new Error('Missing weathercock');
+  const claw = {
+    x: 62 - 144 * rooster.anchor.x,
+    y: 136 - 144 * rooster.anchor.y,
+  };
+  let facing = 1;
+  let turns = 0;
   const position = rotor.toGlobal({ x: 0, y: 0 });
   const point = { x: 0, y: 0 };
   let left = 1;
@@ -86,7 +94,17 @@ void test('all four sails share a spindle as the hen rides, tumbles and returns 
       assert.ok(rotor.rotation > last);
       assert.ok(Math.hypot(hen.x - point.x, hen.y - point.y) < 4);
     }
+    assert.ok(Math.abs(hen.scale.x) >= 0.13, 'hen turned edge-on at ' + tick);
+    if (hen.scale.x * facing < 0) {
+      turns++;
+      facing = -facing;
+    }
     if (tick % 30 === 0) {
+      const perch = vane.toLocal(claw, rooster);
+      assert.ok(
+        perch.y >= -2 && perch.y < 1,
+        'rooster lost the arrow at ' + tick,
+      );
       assert.equal(rotor.children.length, 4);
       for (const [index, blade] of rotor.children.entries()) {
         assert.equal(blade.rotation, (index * Math.PI) / 2);
@@ -101,9 +119,37 @@ void test('all four sails share a spindle as the hen rides, tumbles and returns 
     right = Math.max(right, vane.scale.x);
     left = Math.min(left, vane.scale.x);
   }
+  assert.equal(turns, 6);
   assert.ok(last > Math.PI * 15);
   assert.ok(right - left > 1.8);
   assert.ok(high < -100 && low >= 94);
+});
+
+void test('the balloon passenger keeps a hoof in the basket while peeking over either side', async (t) => {
+  const { frame, painting, part } = await hillside(t);
+  frame(390, 844);
+  const car = part('flying mutton').children[1];
+  const pilot = car?.children[0];
+  const basket = car?.children[1];
+  if (!isPaintedSprite(pilot) || !isPaintedSprite(basket))
+    throw new Error('missing balloon crew');
+  const rim = 32 - 144 * basket.anchor.y;
+  let left = false;
+  let right = false;
+  const hoof = (x: number) =>
+    basket.toLocal(
+      { x: x - 144 * pilot.anchor.x, y: 120 - 144 * pilot.anchor.y },
+      pilot,
+    ).y;
+  for (let i = 0; i < 960; i += 3) {
+    painting.place(0, i / 120, 0);
+    const a = hoof(36);
+    const b = hoof(109);
+    assert.ok(Math.max(a, b) >= rim, 'both hooves lifted at ' + i);
+    if (a < rim - 3) left = true;
+    if (b < rim - 3) right = true;
+  }
+  assert.equal(left && right, true);
 });
 
 void test('a travelling horizon never takes the hot air balloon off stage in mid flight', async (t) => {

@@ -4,6 +4,7 @@ import { SPECIAL_TICKS } from '../../src/sim/combat/special';
 import { Player } from '../../src/view/players/player';
 import { fenceSeats, standsLayout } from '../controls/stand-fixture';
 import { marchingSheep } from '../combat/entrants';
+import { isPaintedSprite } from '../support/theatre';
 
 void test('Dung Fu carries both actual attackers round the banked phone lane and peels them into a flat carpet', async (t) => {
   const { row, s, art, play, stage, until, heard } = await fenceSeats(t, 20, 1);
@@ -42,6 +43,15 @@ void test('Dung Fu carries both actual attackers round the banked phone lane and
   assert.ok(positive.view.x > 110 && negative.view.x < -110);
   assert.equal(positive.view.rotation, -negative.view.rotation);
   assert.ok(positive.view.rotation > 1);
+  const brushes = stage.decor.getChildrenByLabel('bottlebrush', true);
+  const feet = stage.decor.getChildrenByLabel('pedal', true);
+  assert.equal(brushes.length, 2);
+  for (let tick = 51; tick <= 67; tick++) {
+    until(tick);
+    assert.ok(noses.every((nose) => Math.abs(nose.scale.x) >= 0.24));
+    assert.ok(brushes.every((tail) => Math.abs(tail.scale.x) >= 0.25));
+    assert.ok(feet.filter((paw) => Math.abs(paw.scale.x) > 0.2).length >= 4);
+  }
   until(70);
   assert.ok(noses.every((nose) => nose.x < -20));
   until(103);
@@ -56,6 +66,41 @@ void test('Dung Fu carries both actual attackers round the banked phone lane and
     [true, true],
   );
   assert.equal(s.tally.lastSpecial?.uses, 2);
+});
+
+void test('the corn handles spin in the fighters’ hands and both expressions keep the same eyeline', async (t) => {
+  const { s, art, play, stage, until } = await fenceSeats(t, 20, 1);
+  await art.prepareStop(s.route, 0);
+  play('S');
+  const twins = stage.decor.getChildrenByLabel('sensei', true);
+  assert.equal(twins.length, 2);
+  const faces = new Set<'grit' | 'kiai'>();
+  for (let tick = 3; tick <= 43; tick++) {
+    until(tick);
+    for (const fighter of twins) {
+      const palm = fighter.getChildByLabel('grip', true);
+      const handle = fighter.getChildByLabel('handle', true);
+      const rest = fighter.getChildByLabel('grit', true);
+      const shout = fighter.getChildByLabel('kiai', true);
+      if (!isPaintedSprite(palm) || !isPaintedSprite(handle) || !rest || !shout)
+        throw new Error('Incomplete fighter');
+      const knot = handle.toGlobal({
+        x: 62 - 144 * handle.anchor.x,
+        y: 112 - 144 * handle.anchor.y,
+      });
+      const at = palm.toLocal(knot);
+      const gaze = rest.toLocal(shout.getGlobalPosition());
+      assert.ok(
+        Math.hypot(
+          at.x + 144 * palm.anchor.x - 93,
+          at.y + 144 * palm.anchor.y - 68,
+        ) < 0.001,
+      );
+      assert.ok(Math.hypot(gaze.x, gaze.y) < 0.001);
+      faces.add(rest.visible ? 'grit' : 'kiai');
+    }
+  }
+  assert.equal(faces.size, 2);
 });
 
 void test('a new realm releases a mid-turn Dung Fu rig before the reused uid can take another seat', async (t) => {

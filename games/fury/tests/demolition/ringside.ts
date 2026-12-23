@@ -11,6 +11,7 @@ import { furySim, type FuryAction } from '../../src/sim/def';
 import { STEP } from '../../src/sim/tuning';
 import type { ScrapRecord } from '../../src/view/demolition/board';
 import { ScrapStage } from '../../src/view/demolition/stage';
+import { PonyArt } from '../../src/view/pony/coats';
 import { fitLayout } from '../../src/view/stage';
 import { playButtons } from '../combat/entrants';
 import { compiledPony } from '../rigs/compiled-pony';
@@ -48,7 +49,7 @@ export async function demolitionRing(
   const ring = new ScrapStage(
     stage,
     art,
-    { rig: compiledPony(), motion },
+    { rig: compiledPony(), pictures: new PonyArt(art, null), motion },
     { play: (cue) => cues.push(cue) },
     s,
     previous,

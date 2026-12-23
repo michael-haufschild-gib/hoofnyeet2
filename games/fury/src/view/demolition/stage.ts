@@ -11,10 +11,9 @@ import {
 import { STEP } from '../../sim/tuning';
 import type { DemolitionTarget } from '../../sim/types/demolition';
 import type { FuryEvent, FuryState } from '../../sim/types/types';
-import type { CapsPort } from '../../../../../packages/core/src/index';
-import type { Rig } from '../../../../../packages/rig/src/index';
 import type { FuryArt } from '../art';
 import { venuePainting } from '../players/program';
+import type { PonyView } from '../pony-view';
 import type { FuryStage, Layout } from '../stage';
 import { ScrapBoard, type ScrapRecord } from './board';
 import { ScrapBuck } from './buck';
@@ -56,7 +55,7 @@ export class ScrapStage {
   constructor(
     stage: Pick<FuryStage, 'scene' | 'fight' | 'screen'>,
     art: FuryArt,
-    pony: { readonly rig: Rig; readonly motion: CapsPort['motion'] },
+    pony: Pick<PonyView, 'rig' | 'motion' | 'pictures'>,
     cues: Pick<FuryCues, 'play'>,
     s: FuryState,
     previous: ScrapRecord,
@@ -73,7 +72,7 @@ export class ScrapStage {
     this.target = new ScrapTarget(art, round, this.motion === 'reduced');
     this.board = new ScrapBoard(round, previous, art);
     this.salute = new ScrapSalute(art, round.target);
-    this.buck = new ScrapBuck(art, pony.rig);
+    this.buck = new ScrapBuck(pony.pictures, pony.rig);
     this.room.addChild(this.buck.shadow, this.target.view, this.buck.view);
     this.view.addChild(
       this.floor.view,

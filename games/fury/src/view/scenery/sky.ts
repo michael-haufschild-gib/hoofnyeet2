@@ -41,7 +41,7 @@ export class FarmWinds {
       return this.view.addChild(bank);
     });
     const silk = millPart(art, 8, 72, 100);
-    this.pilot = millPart(art, 10, 72, 100);
+    this.pilot = millPart(art, 10, 72, 119);
     this.pilot.scale.set(0.26);
     const basket = millPart(art, 9, 72, 12);
     basket.scale.set(0.31);
@@ -98,7 +98,9 @@ export class FarmWinds {
     this.balloon.rotation = 0.082 * Math.sin(t * 1.7 - 0.7);
     this.carriage.rotation = 0.23 * Math.cos(t * 3.2);
     const peek = Math.sin(t * 2.67);
-    this.pilot.y = -2 + peek * 9;
-    this.pilot.rotation = Math.sin(t * 3.2 + 0.6) * 0.36;
+    // Roll over the planted hoof as the other one clears the wicker.
+    const lean = Math.sin(t * 3.2 + 0.6);
+    this.pilot.rotation = lean * 0.36;
+    this.pilot.y = 10 + peek * 3 - 3.4 * lean * lean;
   }
 }

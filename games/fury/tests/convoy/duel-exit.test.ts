@@ -6,7 +6,7 @@ import { fitLayout } from '../../src/view/stage';
 import { knockoutScreen } from '../interval/knockout';
 import { pressTicket } from '../../src/view/headliners/epitaph';
 import { marchingSheep, playButtons } from '../combat/entrants';
-import { findPerformer } from '../headliners/rehearsal';
+import { cuckooMallet, findPerformer } from '../headliners/rehearsal';
 import { shoeTip } from '../rigs/shoe-tip';
 import { manualPair, pressStage, returnStage } from './press-stage';
 
@@ -185,7 +185,7 @@ void test('the spare bell clocks the cuckoo then swings clear of its eye before 
     assert.ok(centre().y < -86);
     const pin = face.toLocal({ x: 0, y: 0 }, bell);
     assert.ok(Math.abs(pin.x + 12) < 1);
-    const mallet = face.toLocal({ x: 62, y: -64 }, hammer);
+    const mallet = face.toLocal(cuckooMallet(hammer), hammer);
     assert.ok(mallet.y > 42);
     stage.advance(7);
     assert.equal(stage.remains.length, 13);

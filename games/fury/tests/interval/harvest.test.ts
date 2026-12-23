@@ -101,6 +101,41 @@ void test('a GOOD on the first sheep spins the cloth one quarter turn and a late
   assert.deepEqual(sounds, ['veneers']);
 });
 
+void test('the cat claps and presents the sheep without wrenching either sleeve off its wrist', async (t) => {
+  const { s, step, place } = await farm(t, 20);
+  marchingSheep(s, 0, 1);
+  step('S');
+  const shoulders = place('barn cat').getChildrenByLabel('shoulder');
+  assert.equal(shoulders.length, 2);
+  const arms = shoulders.map((part) => {
+    const sleeve = part.getChildByLabel('sleeve');
+    const hand = part.getChildByLabel('black cat hand');
+    const open = hand?.getChildByLabel('open palm');
+    const cuff = hand?.getChildByLabel('gold cuff');
+    if (!sleeve || !cuff || !open) throw new Error('missing cat arm');
+    return { sleeve, cuff, open, turn: sleeve.rotation };
+  });
+  for (let tick = 1; tick <= 96; tick++) {
+    step();
+    for (const arm of arms) {
+      const { sleeve, cuff, open } = arm;
+      assert.ok(
+        Math.abs(sleeve.rotation - arm.turn) < 0.13,
+        'wrist flipped at ' + tick,
+      );
+      arm.turn = sleeve.rotation;
+      const hem = sleeve.toGlobal({ x: 105, y: 0 });
+      const wrist = cuff.getGlobalPosition();
+      assert.ok(
+        Math.hypot(hem.x - wrist.x, hem.y - wrist.y) < 0.01,
+        'sleeve slipped at ' + tick,
+      );
+      if (open.visible) assert.ok(open.scale.x > 0.4);
+    }
+  }
+  assert.equal(place('sheep print').visible, true);
+});
+
 void test('the busier launch takes the real rotor once and the other post still bowls its own sheep', async (t) => {
   const { s, mill, step, stage, place, sounds, seek } = await farm(t, 20);
   const left = marchingSheep(s, 0, -1);

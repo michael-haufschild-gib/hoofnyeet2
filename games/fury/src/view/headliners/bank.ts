@@ -13,6 +13,30 @@ import type { Side } from '../../sim/types/types';
 
 type Point = { x: number; y: number };
 const PROFILE = 0.78;
+const LEAD = -0.16;
+
+// Measured from the studs to the middle feather and the red mallet head.
+// The wings fold up and the hammer swings down through the mirrored pose.
+const FOLD = Math.atan2(139 * PROFILE, 30);
+const SWEEP = Math.PI / 2 + Math.atan2(131, 128 * PROFILE);
+
+// From the pianist's elbow (32,79) to his middle fingertip (248,166).
+const FINGERS = Math.atan2(216 * PROFILE, 87);
+
+function pivotAngle(rig: Rig, slot: number) {
+  if (rig.id === 'pianomancer' && rig.slots[slot] === 'hand') return FINGERS;
+  if (rig.id !== 'early-bird') return 0;
+  switch (rig.slots[slot]) {
+    case 'hammer':
+      return SWEEP;
+    case 'wing':
+      return -FOLD;
+    case 'far':
+      return FOLD;
+    default:
+      return 0;
+  }
+}
 
 // The two long-handled props swing tip-first. The saucer's rim is already
 // pitched in the painting, so level that edge rather than the atlas cell.
@@ -23,8 +47,8 @@ function blade(rig: Rig, slot: number) {
   return 0;
 }
 
-function centre(cell: Attachment | null, axis: 0 | 1) {
-  if (cell?.type !== 'region') return 0;
+function centre(cell: Attachment | null, axis: 0 | 1, pinned: number) {
+  if (pinned || cell?.type !== 'region') return 0;
   return (0.5 - cell.pivot[axis]) * (axis ? cell.h : cell.w);
 }
 
@@ -41,6 +65,12 @@ function bend(rig: Rig, pose: Pose, bone: number, lever: number) {
     rest = (rig.setup[o + LOCAL_OFFSET.rotate] ?? 0) + rest * flip;
   }
   if (lever) return tilt - lever * Math.PI * 0.5;
+  return levelEdge(rig, bone, tilt, rest);
+}
+
+function levelEdge(rig: Rig, bone: number, tilt: number, rest: number) {
+  if (rig.id === 'pianomancer' && rig.bones[bone] === 'lid')
+    return tilt + Math.atan2(12, 253 * PROFILE);
   if (rig.bones[bone] === 'saucer') return tilt + Math.atan2(59, 260 * PROFILE);
   return tilt - Math.round(rest / Math.PI) * Math.PI;
 }
@@ -90,7 +120,7 @@ function swivel(
 // painted surface. Carry a returning shot smoothly through that change.
 function project(
   out: Point,
-  socket: SocketTable,
+  socket: SocketTable | undefined,
   w: Float64Array,
   i: number,
   cx: number,
@@ -98,16 +128,164 @@ function project(
   lever: number,
   reach: number,
 ) {
+  if (!socket || socket.bone * POSE_STRIDE !== i) return;
   const x = lever ? socket.tx : cx + (socket.tx - cx) * reach;
   const y = lever ? cy + (socket.ty - cy) * reach : socket.ty;
   out.x = (w[i + 4] ?? 0) + (w[i] ?? 0) * x + (w[i + 2] ?? 0) * y;
   out.y = (w[i + 5] ?? 0) + (w[i + 1] ?? 0) * x + (w[i + 3] ?? 0) * y;
 }
 
-function delay(rig: Rig, slot: number, face: boolean, hand: boolean) {
-  if (face) return -0.16;
+function delay(
+  rig: Rig,
+  slot: number,
+  face: boolean,
+  hand: boolean,
+  hinge: number,
+) {
+  if (hinge) return 0;
+  // The lid and case turn as one, even with the lid wide open.
+  if (rig.id === 'pianomancer' && rig.slots[slot] === 'lid') return -0.05;
+  if (face || (rig.id === 'ray-de-plume' && rig.slots[slot] === 'shade'))
+    return LEAD;
   if (hand || rig.slots[slot] === 'knuckles') return 0.16;
   return 0.1 * (slot / rig.slots.length - 0.5);
+}
+
+// Lift the elbow behind the jaw while the long fingers sweep the keyboard.
+// The lid hinge follows the same point on the wood even as it foreshortens.
+function pianoTurn(rig: Rig, pose: Pose, bone: number, yaw: number) {
+  if (rig.id !== 'pianomancer') return;
+  const w = pose.world;
+  const i = bone * POSE_STRIDE;
+  if (rig.bones[bone] === 'hand')
+    w[i + 5] = (w[i + 5] ?? 0) - 36 * (1 - yaw * yaw);
+  if (rig.bones[bone] !== 'lid') return;
+  const p = (rig.parent[bone] ?? 0) * POSE_STRIDE;
+  mount(pose, i, p);
+}
+
+// Project both painted bolts onto their moving joints. The shaft shortens
+// into depth while the spring keeps its thickness.
+function springLink(
+  w: Float64Array,
+  i: number,
+  length: number,
+  mirror: number,
+  x: number,
+  y: number,
+  endX: number,
+  endY: number,
+) {
+  const a = (x - endX) / length;
+  const b = (y - endY) / length;
+  const height = mirror / Math.max(0.01, Math.sqrt(a * a + b * b));
+  w[i] = a;
+  w[i + 1] = b;
+  w[i + 2] = -b * height;
+  w[i + 3] = a * height;
+  w[i + 4] = x;
+  w[i + 5] = y;
+}
+
+function mount(pose: Pose, child: number, parent: number) {
+  const w = pose.world;
+  const x = pose.local[child + LOCAL_OFFSET.x] ?? 0;
+  const y = pose.local[child + LOCAL_OFFSET.y] ?? 0;
+  w[child + 4] =
+    (w[parent + 4] ?? 0) + x * (w[parent] ?? 0) + y * (w[parent + 2] ?? 0);
+  w[child + 5] =
+    (w[parent + 5] ?? 0) + x * (w[parent + 1] ?? 0) + y * (w[parent + 3] ?? 0);
+}
+
+// The screw is the free end of the arm. Keep the bulb on the original
+// return-shot trajectory and slide the shade over its moving socket.
+function fitShade(pose: Pose, cap: number, lamp: number, head: number) {
+  const w = pose.world;
+  const reach = Math.abs(head) / (PROFILE + (1 - PROFILE) * head * head);
+  const x = (pose.local[lamp + LOCAL_OFFSET.x] ?? 0) * reach;
+  const y = pose.local[lamp + LOCAL_OFFSET.y] ?? 0;
+  w[cap + 4] = (w[lamp + 4] ?? 0) - x * (w[cap] ?? 0) - y * (w[cap + 2] ?? 0);
+  w[cap + 5] =
+    (w[lamp + 5] ?? 0) - x * (w[cap + 1] ?? 0) - y * (w[cap + 3] ?? 0);
+}
+
+// The flash hides the bulb but the socket still has the same depth.
+// Restore its projected offset on the shade alone, leaving aim untouched.
+function hiddenSocket(
+  rig: Rig,
+  skin: Skin,
+  pose: Pose,
+  cap: number,
+  i: number,
+  yaw: number,
+) {
+  const slot = rig.slotIndex.get('chick') ?? -1;
+  if ((pose.attachment[slot] ?? -1) >= 0) return;
+  const bulb = skinAttachment(rig, skin, slot, rig.setupAttachment[slot] ?? -1);
+  const depth = centre(bulb, 1, 0);
+  const angle = bend(rig, pose, i / POSE_STRIDE, 0);
+  const x = -Math.sin(angle) * yaw,
+    y = Math.cos(angle);
+  const w = pose.world;
+  const c = w[3] ?? 1,
+    s = w[2] ?? 0;
+  w[cap + 4] = (w[cap + 4] ?? 0) + depth * (x * c + y * s - (w[i + 2] ?? 0));
+  w[cap + 5] = (w[cap + 5] ?? 0) + depth * (y * c - x * s - (w[i + 3] ?? 0));
+}
+
+function rayLink(rig: Rig, slot: number) {
+  if (rig.id !== 'ray-de-plume') return false;
+  return rig.slots[slot] === 'elbow' || rig.slots[slot] === 'wrist';
+}
+
+function lampTurn(rig: Rig, skin: Skin, pose: Pose, yaw: number, head: number) {
+  const lower = (rig.boneIndex.get('elbow') ?? 0) * POSE_STRIDE;
+  const upper = (rig.boneIndex.get('wrist') ?? 0) * POSE_STRIDE;
+  const cap = (rig.boneIndex.get('shade') ?? 0) * POSE_STRIDE;
+  const lamp = (rig.boneIndex.get('chick') ?? 0) * POSE_STRIDE;
+  const base = (rig.boneIndex.get('iron') ?? 0) * POSE_STRIDE;
+  const ash = (rig.boneIndex.get('ash') ?? 0) * POSE_STRIDE;
+  mount(pose, lower, base);
+  fitShade(pose, cap, lamp, head);
+  hiddenSocket(rig, skin, pose, cap, lamp, head);
+  mount(pose, ash, cap);
+  fold(pose, lower, upper, cap, yaw);
+}
+
+// Fold the two springs around one bolt. Measure its position along
+// the base-to-shade line in the original pose. Only its perpendicular
+// offset crosses that line as the lamp turns edge-on.
+function fold(
+  pose: Pose,
+  lower: number,
+  upper: number,
+  cap: number,
+  yaw: number,
+) {
+  const span = Math.max(1, -(pose.local[upper + LOCAL_OFFSET.x] ?? 0));
+  const reach = Math.max(1, -(pose.local[cap + LOCAL_OFFSET.x] ?? 0));
+  const angle = pose.local[upper + LOCAL_OFFSET.rotate] ?? 0;
+  const x = span + reach * Math.cos(angle),
+    y = reach * Math.sin(angle);
+  const scale = span / Math.max(1, x * x + y * y);
+  const along = x * scale,
+    bend = -y * scale * yaw;
+  const mirror = yaw < 0 ? -1 : 1;
+  const w = pose.world;
+  const ax = w[lower + 4] ?? 0,
+    ay = w[lower + 5] ?? 0;
+  const cx = w[cap + 4] ?? 0,
+    cy = w[cap + 5] ?? 0;
+  const dx = cx - ax,
+    dy = cy - ay;
+  const bx = ax + along * dx - bend * dy,
+    by = ay + along * dy + bend * dx;
+  springLink(w, lower, span, mirror, ax, ay, bx, by);
+  springLink(w, upper, reach, mirror, bx, by, cx, cy);
+}
+
+function facing(start: number, t: number, lag: number) {
+  return start * (1 - 2 * ease.smoothstep(0.5 + (t - 0.5 - lag) / 0.64));
 }
 
 // Pass the salute below the grin. The fist goes with the coffin handle
@@ -161,14 +339,22 @@ export function bankHeadliner(
   w[4] = w[2] * 125;
   w[5] = (w[3] - 1) * 125;
   for (let slot = 0; slot < rig.slotBone.length; slot++) {
+    if (rayLink(rig, slot)) continue;
     const bone = rig.slotBone[slot] ?? 0;
     const i = bone * POSE_STRIDE;
     const cell = skinAttachment(rig, skin, slot, pose.attachment[slot] ?? -1);
-    const lag = delay(rig, slot, eye?.bone === bone, hand?.bone === bone);
-    const yaw = start * (1 - 2 * ease.smoothstep(0.5 + (t - 0.5 - lag) / 0.64));
+    const hinge = pivotAngle(rig, slot);
+    const lag = delay(
+      rig,
+      slot,
+      eye?.bone === bone,
+      hand?.bone === bone,
+      hinge,
+    );
+    const yaw = facing(start, t, lag);
     const lever = blade(rig, slot);
-    const x = lever ? 0 : centre(cell, 0);
-    const y = centre(cell, 1);
+    const x = centre(cell, 0, lever || hinge);
+    const y = centre(cell, 1, hinge);
     const reach = swivel(
       w,
       i,
@@ -178,10 +364,13 @@ export function bankHeadliner(
       lag,
       from,
       lean,
-      bend(rig, pose, bone, lever),
+      bend(rig, pose, bone, lever) - hinge,
     );
+    pianoTurn(rig, pose, bone, yaw);
     pallbearer(rig, slot, w, i, t, from);
-    if (eye?.bone === bone) project(aim, eye, w, i, x, y, lever, reach);
-    if (hand?.bone === bone) project(contact, hand, w, i, x, y, lever, reach);
+    project(aim, eye, w, i, x, y, lever, reach);
+    project(contact, hand, w, i, x, y, lever, reach);
   }
+  if (rig.id === 'ray-de-plume')
+    lampTurn(rig, skin, pose, axis, facing(start, t, LEAD));
 }

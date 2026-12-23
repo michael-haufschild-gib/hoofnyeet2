@@ -204,6 +204,32 @@ void test('a perfect hoof compresses jelly and springs, swings the whisk, then l
   assert.equal(pony.view.alpha, 1);
 });
 
+void test('the jelly drop swings from the rolled rim as each boot squashes and turns', (t) => {
+  const { pony, state, step, draw } = ponyRing(t);
+  const feet = ['backLeg2', 'frontLeg2', 'frontLeg1', 'frontLeg2'] as const;
+  for (const [index, legName] of feet.entries()) {
+    state.perks = ['trifle', ...SHOES.slice(0, index)];
+    draw();
+    const boot = part(pony, legName, 'trifle');
+    const drip = part(pony, legName, 'drip');
+    const rest = drip.rotation;
+    let arc = 0;
+    for (let i = 0; i < 40; i++) {
+      if (i === 2 || i === 17) step(i === 2 ? 'L' : 'R');
+      else step();
+      draw();
+      const rim = boot.toLocal(drip.getGlobalPosition());
+      const box = boot.getLocalBounds();
+      const x = (144 * (rim.x - box.minX)) / box.width;
+      const y = (144 * (rim.y - box.minY)) / box.height;
+      assert.ok(y > 23 && y < 36, 'off the rim on ' + legName);
+      assert.ok(index < 2 ? x > 80 && x < 91 : x > 8 && x < 21);
+      arc = Math.max(arc, Math.abs(drip.rotation - rest));
+    }
+    assert.ok(arc > 0.5);
+  }
+});
+
 void test('dynamite burns down one step per kill and gets a fresh fuse on the blast', (t) => {
   const { pony, state, draw } = ponyRing(t);
   state.perks = ['dynamite'];

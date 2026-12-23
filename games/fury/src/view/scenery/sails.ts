@@ -36,15 +36,16 @@ export class FlywheelHen {
   frame(angle: number, time: number) {
     const phase = ((angle % (2 * TAU)) + 2 * TAU) % (2 * TAU);
     const flight = phase - RIDE;
-    if (flight < 0) this.ride(phase);
-    else if (flight < JUMP) this.fly(flight / JUMP);
-    else this.waddle(flight - JUMP);
     const speed = Math.min(
       1,
       Math.max(0, phase - 0.12),
       Math.max(0, 1 - flight / JUMP) * 6,
     );
     this.wing.rotation = -0.32 + (0.64 + Math.sin(time * 32) * 0.85) * speed;
+    this.bird.scale.set(0.26);
+    if (flight < 0) this.ride(phase);
+    else if (flight < JUMP) this.fly(flight / JUMP);
+    else this.waddle(flight - JUMP);
     const fall = flight / 3.55;
     this.feather.visible = fall >= 0 && fall < 1;
     if (!this.feather.visible) return;
@@ -59,7 +60,6 @@ export class FlywheelHen {
   private ride(phase: number) {
     this.bird.position.set(-94 * Math.sin(phase), 94 * Math.cos(phase));
     this.bird.rotation = phase - 0.12 * Math.sin(phase * 4);
-    this.bird.scale.x = 0.26;
   }
 
   /** The hen still tries to fly once her perch has gone through the crowd. */
@@ -73,7 +73,6 @@ export class FlywheelHen {
       -94 + 188 * k * k - 29 * Math.sin(Math.PI * k),
     );
     this.bird.rotation = Math.PI * (1 + 3 * k) + 0.22 * Math.sin(k * TAU);
-    this.bird.scale.x = 0.26;
   }
 
   private waddle(time: number) {
@@ -81,10 +80,26 @@ export class FlywheelHen {
     const stop = Math.max(0, time - STEP - 0.45);
     const step = Math.abs(Math.sin(k * 5 * Math.PI));
     const go = Math.min(1, time / 0.4) - Math.min(1, stop / 0.42);
-    this.bird.position.set(126 * (1 - k * k * (3 - 2 * k)), 94 - step * 5);
-    this.bird.scale.x = 0.26 * Math.cos(go * Math.PI);
+    // Meet the hillside on the belly, then tuck the wing and turn around the eye.
+    const drop = Math.min(1, time / 0.2);
+    const dip = 4 * drop * (1 - drop);
+    const yaw = Math.cos(go * Math.PI);
+    const tuck = 1 - yaw * yaw;
+    const side = yaw < 0 ? -1 : 1;
+    this.bird.position.set(
+      126 * (1 - k * k * (3 - 2 * k)),
+      94 - step * 5 + 2 * dip,
+    );
+    this.bird.scale.set(
+      side * (0.26 - 0.11 * tuck + 0.039 * dip),
+      0.26 - 0.039 * dip,
+    );
+    this.wing.rotation -= 0.37 * tuck;
     const peck = Math.max(0, Math.sin(stop * 4.1));
     const brace = Math.min(1, (2 * TAU - time - RIDE - JUMP) * 2);
-    this.bird.rotation = -0.18 * step + peck * peck * 0.72 * brace;
+    this.bird.rotation =
+      -0.18 * step +
+      peck * peck * 0.72 * brace * (1 - tuck) -
+      side * 0.36 * tuck;
   }
 }

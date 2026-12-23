@@ -1,11 +1,11 @@
-import { Container } from 'pixi.js';
+import { Container, Point } from 'pixi.js';
 import { ease } from '../../../../../packages/core/src/index';
 import { ASSQUAKE_DROP } from '../../rigs/pony-specials';
 import { SPECIAL_TICKS } from '../../sim/combat/special';
 import { STEP } from '../../sim/tuning';
 import type { Side } from '../../sim/types/types';
 import type { FuryArt } from '../art';
-import { stuntProp } from '../gear/acts';
+import { pictureOf, stuntProp } from '../gear/acts';
 import type { Layout } from '../stage';
 
 const LAND_TICK = ASSQUAKE_DROP * SPECIAL_TICKS.quake;
@@ -14,6 +14,8 @@ const SLAP = LAND_TICK * STEP;
 class Palm {
   private readonly reach;
   private readonly arm;
+  private readonly cuff;
+  private readonly wrist = new Point();
   private readonly hand;
   private readonly profile;
   private readonly open;
@@ -23,10 +25,19 @@ class Palm {
   constructor(body: Container, art: FuryArt, side: Side) {
     this.reach = body.addChild(new Container({ label: 'shoulder' }));
     this.reach.scale.x = side;
-    this.arm = stuntProp(art, 'haywire', this.reach, 2, 144, 'sleeve');
-    this.arm.anchor.set(0.04, 0.5);
-    this.arm.position.set(100, 32);
+    // The brass ring belongs to the wrist, outside the sleeve's lengthwise stretch.
+    const sleeve = art.cutout('haywire', 2);
+    this.arm = pictureOf(art.frame(sleeve, 0, 0, 110, 144), 144);
+    this.arm.label = 'sleeve';
+    this.reach.addChild(this.arm);
+    this.arm.anchor.set(5 / 110, 76 / 144);
     this.hand = this.reach.addChild(new Container({ label: 'black cat hand' }));
+    this.cuff = pictureOf(art.frame(sleeve, 109, 50, 33, 52), 53);
+    this.cuff.label = 'gold cuff';
+    this.cuff.rotation = -Math.PI / 2;
+    this.cuff.position.set(5, 67);
+    this.cuff.scale.x = 0.7;
+    this.hand.addChild(this.cuff);
     this.profile = stuntProp(
       art,
       'haywire',
@@ -36,6 +47,8 @@ class Palm {
       'edge of the hand',
     );
     this.open = stuntProp(art, 'haywire', this.hand, 3, 144, 'open palm');
+    this.open.anchor.set(79 / 144, 134 / 144);
+    this.open.position.set(5, 64);
     this.stain = this.hand.addChild(new Container({ label: 'sheep print' }));
     this.stain.position.set(8, 21);
     this.hooves = Array.from({ length: 4 }, (_, i) => {
@@ -54,6 +67,19 @@ class Palm {
     stuntProp(art, 'haywire', this.stain, 5, 75, 'one flat sheep');
   }
 
+  /** Aim the forearm at the ring on the stretched palm and turn its cut halfway to the rim. @hot */
+  private sleeve(reach: number) {
+    this.arm.position.set(63 + 39 * reach, 98 + 6 * reach);
+    this.hand.updateLocalTransform();
+    this.hand.localTransform.apply(this.cuff.position, this.wrist);
+    const dx = this.wrist.x - this.arm.x;
+    const dy = this.wrist.y - this.arm.y;
+    this.arm.rotation = Math.atan2(dy, dx);
+    this.arm.skew.x =
+      (this.arm.rotation - this.hand.rotation + Math.PI * 0.5) * 0.5;
+    this.arm.scale.set(Math.sqrt(dx * dx + dy * dy) / 105, 0.94);
+  }
+
   pose(age: number, t: number, caught: boolean) {
     const throwIn = ease.inQuad((age - 0.116) / (SLAP - 0.116));
     const recoil = 1 - ease.outQuad(t / 0.12);
@@ -66,18 +92,16 @@ class Palm {
     );
     this.hand.rotation =
       0.3 * width - 0.13 * reveal + 0.08 * Math.sin(12 * t) * reveal;
-    const wrist = 36 * this.hand.rotation;
-    const dx = this.hand.x - this.arm.x - wrist;
-    const dy = this.hand.y + 47 - this.arm.y;
-    this.arm.rotation = Math.atan2(dy, dx);
-    this.arm.scale.set((Math.sqrt(dx * dx + dy * dy) + 18) / 135, 0.93);
-    this.open.visible = fold > 0;
-    this.open.scale.x = 0.03 + 0.97 * fold;
-    this.profile.visible = fold < 1;
-    this.profile.scale.x = (0.93 - fold * 0.7) * (1 - 0.19 * recoil);
     this.hand.scale.y = 1 + 0.14 * throwIn * recoil;
+    this.sleeve(width + reveal);
+    this.open.visible = fold > 0;
+    this.open.scale.set(0.44 + 0.56 * fold, 0.94 + 0.06 * fold);
+    this.open.alpha = ease.smoothstep(fold / 0.06);
+    this.profile.visible = this.open.alpha < 1;
+    this.profile.scale.x = (0.93 - fold * 0.7) * (1 - 0.19 * recoil);
     this.stain.visible = caught && fold > 0;
-    this.stain.scale.x = fold;
+    this.stain.scale.x = this.open.scale.x;
+    this.stain.alpha = ease.smoothstep(fold / 0.25);
     for (let i = 0; i < this.hooves.length; i++) {
       const foot = this.hooves[i];
       if (foot) foot.rotation = 0.96 * Math.sin(i * 2.33 + 31 * t);
@@ -107,7 +131,7 @@ export class BlackCat {
     this.face = this.view.addChild(new Container({ label: 'dinner' }));
     stuntProp(art, 'haywire', this.face, 0, 191, 'cat');
     this.pupils = stuntProp(art, 'haywire', this.face, 7, 109, 'eyes');
-    this.pupils.y = -2;
+    this.pupils.y = -3;
     this.left = new Palm(this.view, art, -1);
     this.right = new Palm(this.view, art, 1);
   }
@@ -150,7 +174,7 @@ export class BlackCat {
     );
     this.face.rotation = 0.09 * Math.sin(t * 11);
     this.face.scale.set(1 + 0.23 * punch, 1 - 0.28 * punch);
-    this.pupils.scale.y = (109 / 144) * (1 - 0.6 * punch);
+    this.pupils.scale.y = (109 / 144) * (1 - 0.2 * punch);
     this.tail.rotation = 0.61 + 0.3 * Math.sin(age * 12);
     this.left.pose(age, t, this.caught);
     this.right.pose(age, t, this.caught);

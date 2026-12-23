@@ -42,6 +42,31 @@ void test('the moving parts of all sixteen curtain calls fit back over the origi
   assert.equal(files.size, 16);
 });
 
+void test('the mane tips, trophy hoof and kicking leg lift without taking or leaving a second outline', async () => {
+  const { buttercup, bubblegum, pistachio, midnight } = CURTAIN_PIECES;
+  // Sample painted details away from the overlap at each hinge.
+  const marks = [
+    [buttercup.cool, 193, 316, 'nod'],
+    [pistachio.cool, 141, 310, 'nod'],
+    [midnight.cool, 117, 292, 'tail'],
+    [bubblegum.cool, 117, 300, 'print'],
+    [bubblegum.dizzy, 357, 313, 'print'],
+    [bubblegum.dizzy, 437, 268, 'print'],
+    [bubblegum.dizzy, 395, 303, 'kick'],
+    [pistachio.cup, 325, 244, 'cup'],
+    [pistachio.cup, 323, 126, 'print'],
+  ] as const;
+  for (const [print, x, y, owner] of marks) {
+    const lifted = [];
+    for (const layer of [print, ...print.parts]) {
+      const mask = await coverage([layer.style['--cut']]);
+      if ((mask[y * 512 + x] ?? 0) > 128)
+        lifted.push('act' in layer ? layer.act : 'print');
+    }
+    assert.deepEqual(lifted, [owner], 'ink at ' + x + ', ' + y);
+  }
+});
+
 void test('the winning ticket uses the current coat at the last stop before each wardrobe change', () => {
   assert.deepEqual(
     [2, 5, 8, 11, 14].map((stop) => resultPicture(stop, true, 0)),

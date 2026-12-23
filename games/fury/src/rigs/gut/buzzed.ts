@@ -1,7 +1,7 @@
 import { across, heave, hinge } from '../joints';
 import type { PlayerPlan } from '../players/repertory';
 import { FAR_LIMB } from '../players/steps';
-import { HEAVE, OVERSHOOT, SNAP } from '../pony-keys';
+import { HEAVE, LATE_SWEEP, OVERSHOOT, SNAP } from '../pony-keys';
 
 const nurse: PlayerPlan = {
   id: 'nurse',
@@ -20,7 +20,7 @@ const nurse: PlayerPlan = {
     hinge('skirt', [0, -0.07], [0.49, 0.09], [1, -0.07]),
     hinge(
       'flit',
-      [0, -0.49, HEAVE],
+      [0, -0.49, LATE_SWEEP],
       [0.31, 0.96],
       [0.56, -0.35],
       [0.81, 0.75],

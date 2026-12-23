@@ -1,4 +1,5 @@
-import { holdPose } from './pose';
+import { holdPose, poseProgress } from './pose';
+import { CelIris } from './paint';
 import { REEL, type CartoonCel } from './take';
 
 type Pony = CartoonCel['pony'];
@@ -77,45 +78,58 @@ const HELMET = (
 
 function Lash({ p, far }: { p: Pony; far: boolean }) {
   const { lid, glance, smug, itch, buck } = p;
-  const open = 1 - lid;
+  const open = 1 - poseProgress(lid, 0, 0.86);
   const doubt =
     holdPose(p.t, 1.42, 1.64, 1.83, 2.02) +
     holdPose(p.t, 3.13, 3.38, 3.85, 4.17);
   const brow = -49 + 11 * smug + 4 * buck + (far ? -5 : 16) * doubt;
   const h = 41 + 5 * itch - 8 * smug;
+  // The glance and the smirk use the same corner of the eye.
+  const aside = glance * (1 - p.sniff);
   const pupil =
-    (far ? -4 : -2) - 10 * glance - 9 * smug - 4 * buck + 19 * p.sniff;
-  const rise = 1 - 9 * itch - 4 * glance - 13 * doubt + 11 * p.sniff;
+    (far ? -4 : -2) -
+    10 * glance -
+    (9 - 7 * aside) * smug -
+    4 * buck +
+    19 * p.sniff;
+  const rise =
+    1 - 9 * itch - 4 * glance - (13 - 6 * glance) * doubt + 11 * p.sniff;
   return (
     <g
       transform={far ? 'translate(55 -9) scale(.79 .94)' : 'translate(-22 -1)'}
     >
-      <g transform={`translate(0 ${16 * lid}) scale(1 ${open})`}>
-        <ellipse rx="36" ry={h} fill="url(#cel-eye)" strokeWidth="5" />
-        <g
-          transform={`translate(${pupil} ${rise}) scale(${1 - 0.45 * (buck + itch)})`}
-        >
-          <ellipse rx="17" ry="23" fill="url(#cel-iris)" strokeWidth="3" />
-          <ellipse rx="11" ry="17" cy="-2" fill="#260f27" stroke="none" />
-          <circle cx="-5" cy="-10" r="6.8" fill="white" stroke="none" />
-          <circle cx="6" cy="8" r="3.4" fill="white" stroke="none" />
+      {lid <= 0.65 ? (
+        <g transform={`translate(0 ${16 * lid}) scale(1 ${open})`}>
+          <ellipse rx="36" ry={h} fill="url(#cel-eye)" strokeWidth="5" />
+          <CelIris
+            rx={34}
+            ry={h - 2}
+            open={open}
+            x={pupil}
+            y={rise - 10 * lid}
+            size={1 - 0.45 * (buck + itch)}
+          >
+            <ellipse rx="17" ry="23" fill="url(#cel-iris)" strokeWidth="3" />
+            <ellipse rx="11" ry="17" cy="-2" fill="#260f27" stroke="none" />
+            <circle cx="-5" cy="-10" r="6.8" fill="white" stroke="none" />
+            <circle cx="6" cy="8" r="3.4" fill="white" stroke="none" />
+          </CelIris>
+          <path
+            d={`M-36 3Q-31 ${-h - 32} 23 ${-h + 8}Q1 ${-h - 4} -19 ${-h + 18}Q-29 -14 -36 3Z`}
+            stroke="none"
+            fill="#301027"
+          />
+          <path
+            d={
+              far
+                ? 'M31 -12Q45 -18 45 -30M23 -27Q33 -31 33 -43'
+                : 'M-34 -5Q-47 -6 -51 -15M-31 -16Q-46 -19 -49 -32M-25 -26Q-36 -30 -39 -43'
+            }
+            fill="none"
+            strokeWidth="5"
+          />
         </g>
-        <path
-          d={`M-36 3Q-31 ${-h - 32} 23 ${-h + 8}Q1 ${-h - 4} -19 ${-h + 18}Q-29 -14 -36 3Z`}
-          stroke="none"
-          fill="#301027"
-        />
-        <path
-          d={
-            far
-              ? 'M31 -12Q45 -18 45 -30M23 -27Q33 -31 33 -43'
-              : 'M-34 -5Q-47 -6 -51 -15M-31 -16Q-46 -19 -49 -32M-25 -26Q-36 -30 -39 -43'
-          }
-          fill="none"
-          strokeWidth="5"
-        />
-      </g>
-      {lid > 0.65 && (
+      ) : (
         <path
           d="M-47 7Q-32 18 -29 14Q-6 -6 30 14Q2 6 -22 26Z"
           strokeWidth="4"

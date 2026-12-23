@@ -254,7 +254,14 @@ export class Crowd {
     const down = this.startle(sprite, fan);
     this.faces.watch(this.art, fan, sprite, this.edge, down);
     if (fan.out === 0 && fan.sign)
-      this.placards.hold(cell, sprite, fan.shield, frame.dt, frame.hanging);
+      this.placards.hold(
+        cell,
+        sprite,
+        fan.shield,
+        frame.dt,
+        frame.hanging,
+        fan.sign,
+      );
   }
 
   private startle(body: Sprite, fan: Spectator) {

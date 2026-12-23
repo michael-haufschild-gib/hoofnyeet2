@@ -17,28 +17,30 @@ function gut() {
 }
 
 const LEFT = [
-  0, 115, 43, 119, 61, 128, 76, 145, 91, 150, 106, 173, 91, 193, 79, 201, 83,
-  226, 67, 262, 0, 258,
+  0, 116, 47, 116, 64, 120, 78, 129, 79, 146, 73, 156, 74, 166, 79, 176, 84,
+  170, 93, 165, 99, 165, 104, 169, 105, 174, 104, 180, 100, 188, 91, 196, 80,
+  212, 79, 224, 81, 240, 78, 250, 70, 256, 0, 264,
 ];
 const RIGHT = [
-  188, 149, 210, 134, 222, 115, 280, 110, 288, 244, 261, 260, 213, 255, 205,
-  227, 201, 204, 185, 182,
+  189, 165, 190, 159, 194, 155, 199, 154, 204, 156, 210, 162, 215, 168, 218,
+  163, 211, 127, 223, 113, 288, 108, 288, 252, 244, 258, 225, 253, 216, 249,
+  212, 242, 209, 221, 210, 202, 195, 187, 190, 178,
 ];
 const DOG = [
   83, 124, 111, 114, 139, 124, 188, 101, 190, 85, 288, 85, 288, 288, 24, 288,
   39, 151, 79, 137,
 ];
 
-const CUFF = new Point(0, 36);
-
 class Sleeve {
   private readonly line;
   private readonly from = new Point();
   private readonly to = new Point();
   private readonly seam: Point;
+  private readonly cuff: Point;
 
   constructor(stage: Container, x: number) {
-    this.seam = new Point(x, 75);
+    this.seam = new Point(x, 85);
+    this.cuff = x < 0 ? new Point(-4, 15) : new Point(6, 7);
     this.line = stage.addChild(new Graphics({ label: 'striped sleeve' }));
     this.line
       .rect(0, -25, 1, 50)
@@ -52,7 +54,7 @@ class Sleeve {
 
   stretch(stage: Container, chest: Container, glove: Container, u: number) {
     stage.toLocal(this.seam, chest, this.from);
-    stage.toLocal(CUFF, glove, this.to);
+    stage.toLocal(this.cuff, glove, this.to);
     rigLine(this.line, this.from.x, this.from.y, this.to.x, this.to.y, u);
   }
 }
@@ -61,8 +63,8 @@ class Sleeve {
 export class BloodBalloon {
   readonly view = new Container({ label: 'Blood Balloon', visible: false });
   private readonly sleeves = [
-    new Sleeve(this.view, -51),
-    new Sleeve(this.view, 51),
+    new Sleeve(this.view, -29),
+    new Sleeve(this.view, 29),
   ];
   private readonly clown;
   private readonly hands;
@@ -91,9 +93,10 @@ export class BloodBalloon {
       145,
       141,
       [
-        31, 0, 262, 0, 261, 105, 215, 115, 198, 140, 189, 148, 188, 179, 201,
-        201, 202, 230, 210, 257, 205, 287, 77, 287, 83, 220, 100, 187, 104, 170,
-        90, 150, 78, 145, 65, 128, 31, 116,
+        30, 0, 259, 0, 258, 111, 220, 114, 195, 137, 190, 157, 190, 178, 193,
+        188, 206, 196, 210, 217, 212, 245, 205, 287, 77, 287, 81, 249, 81, 223,
+        84, 211, 103, 185, 104, 175, 99, 162, 91, 146, 80, 128, 70, 120, 31,
+        112,
       ],
     );
     this.links = Array.from({ length: 17 }, () => this.view.addChild(gut()));

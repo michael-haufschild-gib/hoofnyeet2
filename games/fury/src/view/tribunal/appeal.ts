@@ -25,6 +25,7 @@ export class Appeal {
     this.judge = new Magistrate(art, 'red', first);
     this.judge.view.x = 100;
     this.queen = new Magistrate(art, 'queen', second);
+    this.queen.view.x = -16;
     this.view.addChild(this.judge.view, this.queen.view);
     this.block = stuntProp(art, 'objection', this.judge.view, 5, 42, 'block');
     this.block.x = -46;
@@ -35,10 +36,14 @@ export class Appeal {
   pose(t: number, splash: number) {
     const impact = Math.sin(Math.PI * ease.linear((t - GAVEL_STRIKE) / 0.18));
     const smile = this.approved && t > 0.55;
+    const swing = ease.linear((t - 0.29) / 0.12);
+    // Peak just before impact, carrying speed into the block.
     const bang =
-      ease.inQuad((t - 0.29) / 0.12) - ease.smoothstep((t - 0.47) / 0.29);
+      swing * swing * (2 - swing) - ease.smoothstep((t - 0.47) / 0.29);
     const toss = Math.sin(Math.PI * ease.linear((t - GAVEL_STRIKE) / 0.35));
-    const chuckle = smile ? Math.sin(29 * t) : 0;
+    const chuckle = smile
+      ? Math.sin(29 * t) * ease.smoothstep((t - 0.55) / 0.075)
+      : 0;
     const dismay = this.approved
       ? 0
       : Math.sin(Math.PI * ease.linear((t - 1.1) / 0.72));
@@ -48,13 +53,15 @@ export class Appeal {
     judge.sit(t, smile, impact * 7 + 2 * chuckle, tilt + 0.09 * chuckle);
     judge.wig.position.set(12, -41 - 25 * toss);
     judge.wig.rotation += 0.6 - 0.72 * toss;
-    const wind = Math.sin(Math.PI * ease.linear(t / 0.33));
+    const lift = Math.sin(Math.PI * ease.linear(t / 0.33));
+    const wind = lift * lift;
+    // At full reach the striking face meets the block and follows its recoil.
     judge.arm.position.set(
-      -25 + 13 * bang - 9 * wind,
-      -46 - 17 * bang + impact,
+      -25 + 13.2 * bang - 5 * wind - impact,
+      -41 - 22.8 * bang + 2 * impact,
     );
     judge.arm.rotation =
-      -0.21 + 0.39 * wind - 1.94 * bang + 0.15 * chuckle - 0.36 * dismay;
+      -0.49 + 0.4 * wind - 1.66 * bang + 0.15 * chuckle - 0.36 * dismay;
     this.block.y = -15 + 2 * impact;
     this.block.rotation = -0.09 * impact;
     this.curtsey(t, impact, dismay);
@@ -96,14 +103,14 @@ export class Appeal {
     );
     queen.wig.position.set(9, -48 - 12 * impact);
     queen.wig.rotation += 0.16 * hiding;
-    queen.arm.position.set(-20, -36 - 2 * flutter);
-    queen.arm.rotation = -0.41 + 0.7 * hiding + 0.18 * flutter - 0.62 * kiss;
+    queen.arm.position.set(-20 + 5 * kiss, -36 + 4 * kiss - 2 * flutter);
+    queen.arm.rotation = -0.41 + 0.7 * hiding + 0.18 * flutter - 0.76 * kiss;
     queen.arm.scale.x = 0.43 + 0.084 * flutter;
     const p = ease.linear((t - OPEN) / 0.62);
     this.heart.visible = this.approved && p > 0 && p < 1;
     this.heart.position.set(
-      -28 - 83 * p,
-      -80 - 102 * ease.outQuad(p) + 12 * Math.sin(p * 7),
+      -21 - 90 * p,
+      -88 - 94 * ease.outQuad(p) + 12 * Math.sin(p * 7),
     );
     const size = (this.royal ? 0.36 : 0.26) * ease.outBack(p * 4);
     this.heart.scale.set(size);

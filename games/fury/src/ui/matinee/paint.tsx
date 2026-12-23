@@ -1,5 +1,8 @@
+import type { ReactNode } from 'react';
+
 const PAINTS = [
   ['cream', '#fff9ce', '#ffdaa1', '#ee8774'],
+  ['leg', '#ffe3ae', '#ffd19c', '#ef8872'],
   ['chin', '#fff9df', '#ffebc1', '#ed997b'],
   ['shade', '#eda46d', '#cd705f', '#973451'],
   ['melon', '#ffc08d', '#ff8175', '#e1435b'],
@@ -16,9 +19,42 @@ const PAINTS = [
   ['cherry', '#ff8390', '#eb1745', '#98123f'],
 ] as const;
 
+interface IrisProps {
+  rx: number;
+  ry: number;
+  open: number;
+  x: number;
+  y: number;
+  size: number;
+  children: ReactNode;
+}
+
+/** A closing lid crosses a round pupil. Undo the squash inside the aperture. */
+export function CelIris({ rx, ry, open, x, y, size, children }: IrisProps) {
+  if (open <= 0) return null;
+  const blink = open < 1;
+  const width = blink ? rx : 1;
+  const span = blink ? ry * open : 1;
+  return (
+    <g
+      clipPath={blink ? 'url(#cel-lid)' : undefined}
+      transform={blink ? `scale(${rx} ${ry})` : undefined}
+    >
+      <g
+        transform={`translate(${x / width} ${y / span}) scale(${size / width} ${size / span})`}
+      >
+        {children}
+      </g>
+    </g>
+  );
+}
+
 /** Reuse the cels that only change registration. The title and the interval never play together. */
 export const CEL_PAINT = (
   <defs>
+    <clipPath id="cel-lid">
+      <circle r="1" />
+    </clipPath>
     {PAINTS.map(([key, light, mid, shade]) => (
       <linearGradient
         key={key}

@@ -10,7 +10,7 @@ import { fitLayout } from '../../src/view/stage';
 import { FeverWard } from '../../src/view/ward/clinic';
 import { findPerformer } from '../headliners/rehearsal';
 import { letteringCanvas } from '../support/lettering';
-import { theatre } from '../support/theatre';
+import { isPaintedSprite, theatre } from '../support/theatre';
 
 async function clinic(t: TestContext) {
   letteringCanvas(t);
@@ -100,6 +100,7 @@ void test('Buttercup keeps the blue mask under the eyes when she turns and chang
   const mask = findPerformer(pony.view, 'ward mask');
   const eye = findPerformer(pony.view, 'eye');
   assert.equal(mask.parent?.label, 'fringe');
+  assert.ok(isPaintedSprite(mask));
   const pulled = mask.scale.y;
   for (let tick = 1; tick <= 84; tick++) {
     if (tick % 21 === 1) punt(tick % 42 === 1 ? -1 : 1);
@@ -107,6 +108,17 @@ void test('Buttercup keeps the blue mask under the eyes when she turns and chang
     draw(tick);
     assert.equal(findPerformer(pony.view, 'ward mask'), mask);
     assert.ok(mask.y > eye.y);
+    // The lip stays behind the pleats, clear of the hollow in the loop.
+    const lip = mask.toLocal({ x: 16, y: 9 }, mask.parent ?? undefined);
+    const u = lip.x + 144 * mask.anchor.x;
+    const v = lip.y + 144 * mask.anchor.y;
+    assert.ok(u >= 30 && u <= 85 && v >= 43 && v <= 100);
+    const loop = mask.localTransform.apply({
+      x: 126 - 144 * mask.anchor.x,
+      y: 40 - 144 * mask.anchor.y,
+    });
+    assert.ok(Math.hypot(loop.x + 4, loop.y - 0.5) < 0.25);
+    assert.equal(mask.texture.frame.x, 144);
   }
   assert.notEqual(mask.scale.y, pulled);
   ward.dispose();

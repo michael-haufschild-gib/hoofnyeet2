@@ -3,32 +3,32 @@ import { type CapsPort, ease } from '../../../../../../packages/core/src/index';
 import { actorDef, type ActorId } from '../../../sim/content/roster';
 import type { FuryArt } from '../../art';
 import { stained } from '../litter';
-import { bringsSign } from '../placards';
+import { signGrip } from '../placards';
 import type { FanId } from '../supporters';
 import type { CrowdTicket } from './seating';
 import { TicketMask } from '../../ward/gallery';
 
-// Socket centre and separation as percentages of the untrimmed drawing.
+// Socket centre and vector between the pupils in hundredths of the drawing.
 // The saucer's pilot and the goose are in profile, the doughnut is all mouth.
-type Sockets = readonly [number, number, number];
+type Sockets = readonly [x: number, y: number, gap: number, rise: number];
 const EYES: Partial<Record<FanId | ActorId, Sockets>> = {
-  cowFan: [44, 25, 17],
-  gummyFan: [43, 34, 22],
-  sealFan: [43, 38, 0],
-  clerkFan: [42, 33, 17],
-  mouseFan: [50, 40, 15],
-  sheep: [66, 32, 19],
-  goose: [43, 16, 0],
-  officeGoose: [51, 13, 13],
-  ghost: [67, 34, 19],
-  skeleton: [80, 23, 0],
-  ufo: [50, 44, 0],
-  siren: [49, 33, 18],
-  gravy: [56, 22, 16],
-  hamlet: [40, 26, 20],
-  vibrato: [52, 26, 18],
-  friar: [41, 21, 15],
-  snooze: [42, 48, 26],
+  cowFan: [45, 26.5, 15, -5],
+  gummyFan: [43, 37, 20, -5],
+  sealFan: [43, 37, 0, 0],
+  clerkFan: [45, 32, 17, -7],
+  mouseFan: [50, 39, 15, -4],
+  sheep: [71, 32.5, 18, -5],
+  goose: [39, 16, 0, 0],
+  officeGoose: [52, 14, 10, -1],
+  ghost: [69, 33, 18, -3],
+  skeleton: [75, 23, 0, 0],
+  ufo: [51, 44, 0, 0],
+  siren: [50, 34, 16, -4],
+  gravy: [54, 22, 10, -2],
+  hamlet: [40, 28, 18, 4],
+  vibrato: [50, 29, 12, 1],
+  friar: [38, 21, 16, 6],
+  snooze: [43, 52, 26, 1],
 };
 
 /** A seat's size and launch variation, independent of the show's dice. */
@@ -48,9 +48,9 @@ function arc(t: number) {
 // lean, look and rave together can swing through 0.63 radians.
 function bowRoom(eyes: Sockets | undefined, width: number, height: number) {
   if (!eyes) return 1;
-  const [x, y, gap] = eyes;
+  const [x, y, gap, rise] = eyes;
   const snout = (Math.abs(x - 50) + gap / 2) * width * 0.01;
-  const sweep = (100 - y) * height * 0.01 * 0.63;
+  const sweep = (100 - y + Math.abs(rise) / 2) * height * 0.01 * 0.63;
   return Math.max(0, Math.min(1, (48 - snout) / sweep));
 }
 
@@ -59,7 +59,7 @@ export class Spectator {
   readonly picture: Texture;
   readonly sockets: Sockets | undefined;
   readonly mask?: TicketMask;
-  readonly sign: boolean;
+  readonly sign;
   readonly reach: number;
   private readonly normal: number;
   private readonly size: number;
@@ -102,7 +102,7 @@ export class Spectator {
         : actorDef(who.actor).face;
     this.delay = seatVariation(cell + 3);
     this.tempo = 0.82 + seatVariation(cell + 7) * 0.37;
-    this.sign = bringsSign(cell);
+    this.sign = signGrip(cell, who);
     const tall = 76 + seatVariation(cell + 9) * 22;
     this.size = tall / this.picture.height;
     this.balance = bowRoom(this.sockets, this.picture.width * this.size, tall);
@@ -338,8 +338,9 @@ export class AudienceFaces {
   ) {
     const eye = this.take(body, (this.iris ??= art.common('sprites/eye')));
     eye.label = 'crowd eye';
+    eye.anchor.y = 0.5;
     eye.tint = 0xffffff;
-    eye.position.set(x, y + down * 10);
+    eye.position.set(x, y);
     eye.scale.set((look * size) / eye.texture.width, size / eye.texture.height);
     eye.rotation = look * (1.33 * down - 0.18);
   }
@@ -360,30 +361,34 @@ export class AudienceFaces {
         fan.stare,
       );
     if (!fan.sockets || fan.stare < 0.18) return;
-    const [cx, cy, gap] = fan.sockets;
-    const scale = fan.stare;
+    const [cx, cy, gap, rise] = fan.sockets;
+    const scale = fan.stare * ease.outQuad((fan.stare - 0.18) * 5);
+    const side = Math.sign(body.scale.x);
+    const span = gap * body.width * 0.01;
+    // Eyes grow from the painted sockets before stretching toward the action.
+    const shift = scale * scale * (gap ? Math.min(3.5, span * 0.24) : 5);
     const look = fan.gaze || 1;
-    const dx = (cx - 50) * 0.01 * body.width * Math.sign(body.scale.x);
+    const dx = (cx - 50) * 0.01 * body.width * side;
     const dy = (cy - 100) * 0.01 * body.height;
     const sin = Math.sin(body.rotation);
     const cos = Math.cos(body.rotation);
-    const x = body.x + dx * cos - dy * sin + look * scale * 5;
-    const y = body.y + dy * cos + dx * sin - scale * 4;
-    const radius = gap * 0.005 * body.width + (gap ? scale * 3 : 0);
-    const size = body.height * scale * (gap ? 0.29 : 0.36);
-    if (Math.abs(x) > edge + radius + size) return;
-    this.pop(body, art, x - radius * cos, y - radius * sin, size, look, down);
+    const y = body.y + dy * cos + dx * sin + (down * 2 - 0.8) * shift;
+    // Keep both pupils readable even on a tiny face like the judge’s.
+    const pair = Math.min(body.height * 0.29, span + body.height * 0.15);
+    const size = scale * (gap ? pair : body.height * 0.36);
+    const radius = gap ? Math.max(span * 0.5 + shift * 0.6, size * 0.43) : 0;
+    const slope = rise * 0.005 * body.height;
+    const across = side * radius * cos - slope * sin;
+    const along = side * radius * sin + slope * cos;
+    // Leave eight clear pixels at the aisle even after rounding the full flinch.
+    const room = 55.5 - Math.abs(across);
+    const glance = dx * cos - dy * sin + look * shift;
+    const x = body.x + Math.max(-room, Math.min(room, glance));
+    if (Math.abs(x) > edge + Math.abs(across) + size) return;
     if (gap) {
-      const lag = ease.outQuad((scale - 0.18) * 3);
-      this.pop(
-        body,
-        art,
-        x + radius * cos,
-        y + radius * sin - 2,
-        size * 0.92 * lag,
-        look,
-        down,
-      );
+      const lag = ease.outQuad((fan.stare - 0.18) * 3);
+      this.pop(body, art, x + across, y + along, size * 0.92 * lag, look, down);
     }
+    this.pop(body, art, x - across, y - along, size, look, down);
   }
 }

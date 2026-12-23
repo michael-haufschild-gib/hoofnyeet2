@@ -1,6 +1,6 @@
 import { across, heave, hinge, reveal } from '../joints';
 import type { PlayerPlan } from '../players/repertory';
-import { HEAVE, OVERSHOOT, SNAP } from '../pony-keys';
+import { HEAVE, LATE_SWEEP, OVERSHOOT, SNAP } from '../pony-keys';
 import { FAR_LIMB, tread } from '../players/steps';
 
 const eggatha: PlayerPlan = {
@@ -19,7 +19,7 @@ const eggatha: PlayerPlan = {
   run: [
     hinge(
       'flurry',
-      [0, 0.55, HEAVE],
+      [0, 0.55, LATE_SWEEP],
       [0.31, -1.18],
       [0.54, -0.78],
       [0.79, 0.28],
@@ -27,7 +27,7 @@ const eggatha: PlayerPlan = {
     ),
     hinge(
       'gust',
-      [0, 0.8, HEAVE],
+      [0, 0.8, LATE_SWEEP],
       [0.37, -0.6],
       [0.55, -0.25],
       [0.85, 1],
@@ -61,7 +61,7 @@ const porkchop: PlayerPlan = {
   run: [
     hinge(
       'left',
-      [0, 0.26, HEAVE],
+      [0, 0.26, LATE_SWEEP],
       [0.2, -0.92],
       [0.48, 0.07],
       [0.63, 0.17],
@@ -70,7 +70,7 @@ const porkchop: PlayerPlan = {
     ),
     hinge(
       'right',
-      [0, 0.61, HEAVE],
+      [0, 0.61, LATE_SWEEP],
       [0.24, -0.4],
       [0.6, 0.56],
       [0.79, -0.21],

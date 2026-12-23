@@ -9,15 +9,19 @@ import type { Dressed } from './pins';
 export class Bridle {
   private readonly worn: Dressed;
   private readonly gust: Sprite | undefined;
-  private readonly halo: Sprite | undefined;
 
   constructor(w: Dressed, head: Container, tail: Container) {
     this.worn = w;
     w.vows?.fit(head, -16, -21, 65, 0.85, 0.44);
     w.wig?.fit(head, -20, -21, 42, 0.59, 0.145);
-    w.molar?.fit(head, 22, 13, 20, 0.5, 0.28);
-    w.cupid?.fit(head, 2, 18, 21, 0.5, -0.12);
-    this.halo = w.cupid?.joint(9, 13, 'ring');
+    w.molar?.fit(head, -7, -7, 18, 0.5, 0.34);
+    if (w.cupid) {
+      // The link hangs from the cheek strap at row 24. The heart turns on its lower loop.
+      const heart = w.cupid.fit(head, -2, 11, 21, 0.5, 42 / 144);
+      const link = w.cupid.joint(9, 13, 'ring');
+      link.anchor.set(0.5, 24 / 144);
+      heart.y = (link.height * (119 - 24)) / 144;
+    }
     w.feather?.fit(head, -9, -28, 41, 0.13, 0.92);
     if (w.feather) w.feather.part.scale.x *= -1;
     if (w.helmet) w.helmet.fit(head, 1, -19, 48, 0.5, 0.88).height = 39;
@@ -107,14 +111,13 @@ export class Bridle {
       disco.view.y = -20 + 7 * down - 2 * disco.force;
       disco.view.rotation = -0.23 + 0.17 * down + 0.075 * Math.sin(6 * time);
     }
-    if (cupid && this.halo) {
-      cupid.view.rotation = -0.12 - 0.62 * kick + Math.sin(time * 4.3) * 0.14;
-      cupid.part.rotation = 0.18 + 0.31 * cupid.force;
-      this.halo.rotation = 0.17 + 0.11 * kick;
+    if (cupid) {
+      cupid.view.rotation = -0.06 - 0.38 * kick + Math.sin(time * 4.3) * 0.105;
+      cupid.part.rotation = 0.14 - 0.24 * load + 0.31 * cupid.force;
     }
     if (molar) {
       molar.view.rotation =
-        -0.33 + Math.sin(time * 7.21) * 0.12 - 0.48 * kick + 0.47 * load;
+        -0.16 + Math.sin(time * 7.21) * 0.09 - 0.25 * kick + 0.34 * load;
       molar.view.scale.set(1 + molar.force * 0.38);
     }
   }

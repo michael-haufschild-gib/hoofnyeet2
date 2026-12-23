@@ -49,8 +49,8 @@ void test('visitor cutouts reuse the shared front row and the moderator’s own 
       .slice(4)
       .map(({ frame }) => [frame.x, frame.y, frame.width, frame.height]),
     [
-      [98, 3, 36, 60],
-      [184, 0, 72, 36],
+      [101, 4, 31, 58],
+      [184, 0, 72, 28],
     ],
   );
   assert.equal(wardrobe(art, 'moderator')[5], parts[5]);

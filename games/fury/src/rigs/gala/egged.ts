@@ -12,7 +12,7 @@ const breakfastPan: PlayerPlan = {
     ['skillet', 'root', 0, 2, 15, 106, 1],
     ['white', 'skillet', 1, -10, -4, 71, 3],
     ['yolk', 'white', 2, -2, -12, 57, 4],
-    ['spatula', 'skillet', 3, 15, 0, 67, 2, [91, 230], 0.28],
+    ['spatula', 'skillet', 3, 34, 7, 67, 2, [84, 240], -1.9],
   ],
   run: [
     springboard(15),
@@ -20,20 +20,29 @@ const breakfastPan: PlayerPlan = {
     heave(
       'white',
       [0, 0],
-      [0.17, 2, SNAP],
-      [0.55, -31, HEAVE],
+      [0.17, 2, [0.21, 0.52, 0.51, 1]],
+      [0.55, -31, [0.49, 0, 0.78, 0.52]],
       [0.87, 2],
       [1, 0],
     ),
     hinge('white', [0, -0.11], [0.4, 0.29], [0.79, -0.15], [1, -0.11]),
     heave('yolk', [0, 5], [0.33, 1], [0.56, -8], [0.79, 4], [1, 5]),
     hinge('yolk', [0, 0.06], [0.27, -0.34], [0.76, 0.22], [1, 0.06]),
-    hinge('spatula', [0, 0.54], [0.35, -0.67], [0.65, 0.19], [1, 0.54]),
+    // The blade slips out from under the white before the egg crests,
+    // then gives under its weight on the catch.
+    hinge(
+      'spatula',
+      [0, -0.21],
+      [0.17, -0.29, [0.18, 0.29, 0.48, 1]],
+      [0.37, 0.3],
+      [0.57, 0.01, [0.5, 0, 0.8, 0.3]],
+      [0.87, -0.28],
+      [1, -0.21],
+    ),
   ],
   near: [
     across('white', [0, 1], [0.57, 9], [1, -7]),
     hinge('yolk', [0, 0], [0.55, 0.37, SNAP], [1, -0.31]),
-    hinge('spatula', [0, 0], [0.61, 0.23], [1, -0.27]),
   ],
 };
 

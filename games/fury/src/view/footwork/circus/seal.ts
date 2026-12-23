@@ -6,7 +6,7 @@ import { circusPiece } from './pieces';
 
 const NOSE = new Point(39, -270);
 
-function head(art: FuryArt, node: Container, index: number) {
+function head(art: FuryArt, node: Container, index: number, jaw: Graphics) {
   if (index === 0) {
     const clown = circusPiece(
       art,
@@ -16,11 +16,14 @@ function head(art: FuryArt, node: Container, index: number) {
       143,
       145,
       [
-        43, 28, 239, 17, 244, 114, 205, 133, 179, 225, 143, 236, 112, 217, 82,
-        131, 44, 124,
+        35, 33, 124, 4, 234, 3, 245, 103, 202, 127, 194, 139, 179, 191, 171,
+        214, 157, 227, 144, 231, 128, 226, 113, 211, 104, 185, 93, 145, 79, 126,
+        49, 113,
       ],
     );
     clown.scale.set(0.278);
+    jaw.position.set(0.3, -1.3);
+    jaw.scale.x = 1.03;
   } else if (index === 1) {
     const star = circusPiece(
       art,
@@ -30,11 +33,13 @@ function head(art: FuryArt, node: Container, index: number) {
       147,
       74,
       [
-        73, 7, 178, 5, 192, 37, 184, 86, 176, 110, 139, 112, 121, 97, 117, 79,
-        70, 89,
+        73, 7, 191, 6, 190, 81, 177, 94, 171, 102, 159, 110, 144, 109, 133, 102,
+        128, 93, 119, 93, 115, 83, 106, 82, 98, 84, 84, 75, 74, 62,
       ],
     );
     star.scale.set(0.47);
+    jaw.position.set(2, 4.05);
+    jaw.scale.x = 0.755;
   } else {
     const boss = circusPiece(
       art,
@@ -43,9 +48,16 @@ function head(art: FuryArt, node: Container, index: number) {
       'barker head',
       155,
       137,
-      [117, 90, 178, 86, 192, 122, 189, 160, 161, 177, 127, 165, 112, 140],
+      [
+        119, 120, 123, 116, 128, 115, 135, 98, 171, 94, 176, 112, 174, 121, 180,
+        123, 181, 129, 180, 140, 185, 140, 189, 137, 187, 145, 182, 149, 174,
+        151, 168, 163, 160, 171, 151, 174, 142, 172, 133, 167, 128, 160, 126,
+        151, 119, 148, 116, 143, 118, 137,
+      ],
     );
     boss.scale.set(0.64);
+    jaw.position.set(-2.2, 1);
+    jaw.scale.x = 1.05;
   }
 }
 
@@ -72,7 +84,9 @@ class Screamer {
   constructor(art: FuryArt, stage: Container, index: number) {
     this.view = stage.addChild(new Container({ label: 'screaming head' }));
     this.view.addChild(this.neck);
-    head(art, this.view, index);
+    this.jaw.pivot.y = -8;
+    head(art, this.view, index, this.jaw);
+    if (index === 1) this.neck.position.set(3, -3);
     this.view.addChild(this.jaw);
   }
 
@@ -106,11 +120,10 @@ class Screamer {
     this.view.rotation =
       side * (0.19 * sway - 5.9 * (1 - k) + 6.2 * release + 7 * escape);
     this.view.alpha = 1 - ease.smoothstep((escape - 0.68) / 0.32);
-    this.jaw.position.set(
-      z === 1 ? 8 : 0,
-      5 + z * 2 + 2.5 * Math.sin(t * 0.31 + z),
-    );
-    this.jaw.rotation = 0.16 * Math.sin(t * 0.17 + z);
+    // Open below the upper teeth, keeping the lip clear of eyes and noses.
+    this.jaw.scale.y =
+      this.jaw.scale.x * (0.81 + 0.08 * Math.sin(t * 0.31 + z));
+    this.jaw.rotation = 0.054 * Math.sin(t * 0.17 + z);
   }
 }
 

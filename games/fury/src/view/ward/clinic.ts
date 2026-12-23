@@ -189,7 +189,7 @@ export class FeverWard {
   /** The pump's final release makes exactly one sound even if a frame skips over contact. */
   frame(pony: Container, s: FuryState, time: number) {
     this.scarf ??= wearMask(this.art, pony, 'buttercup');
-    this.scarf?.breathe(time, time - s.pony.lastKick.at);
+    this.scarf?.breathe(time, time - s.pony.lastKick.at, 0.4);
     const t = this.count === 3 ? time - this.full : -1;
     const snap = Math.abs(t - LAND);
     this.notice.rotation =

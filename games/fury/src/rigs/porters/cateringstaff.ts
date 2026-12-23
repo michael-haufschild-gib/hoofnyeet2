@@ -1,6 +1,6 @@
 import { across, heave, hinge } from '../joints';
 import type { PlayerPlan } from '../players/repertory';
-import { HEAVE, OVERSHOOT, SNAP } from '../pony-keys';
+import { EARLY_SWEEP, HEAVE, LATE_SWEEP, OVERSHOOT, SNAP } from '../pony-keys';
 
 const coffinLid: PlayerPlan = {
   id: 'coffinlid',
@@ -11,28 +11,42 @@ const coffinLid: PlayerPlan = {
   joints: [
     ['box', 'root', 0, 0, 13, 103, 2],
     ['lid', 'box', 1, 35, -12, 100, 5, [242, 95]],
-    ['eyes', 'box', 3, -17, -10, 43, 3, [152, 136], -0.28],
-    ['hand', 'box', 2, 13, -5, 41, 6, [143, 216], 0.12],
+    ['eyes', 'box', 3, -22, -10, 39, 3, [152, 136], -0.28],
+    ['hand', 'box', 2, 1, 1, 36, 4, [141, 201], 0.15],
   ],
   run: [
     hinge('box', [0, -0.02], [0.41, 0.04], [1, -0.02]),
     hinge(
       'lid',
       [0, 0.04],
-      [0.12, 0.13, SNAP],
-      [0.36, 1.23],
-      [0.72, 1.09, HEAVE],
+      [0.12, 0.13, EARLY_SWEEP],
+      [0.36, 1.47],
+      [0.72, 1.34, LATE_SWEEP],
       [0.89, 0.02],
       [1, 0.04],
     ),
-    heave('eyes', [0, 5], [0.29, -11], [0.63, -7, HEAVE], [0.88, 5], [1, 5]),
-    across('eyes', [0, 4], [0.33, -4, SNAP], [0.6, 1], [1, 4]),
-    hinge('hand', [0, -0.21], [0.39, 0.24], [0.67, -0.46], [1, -0.21]),
-    heave('hand', [0, 6], [0.34, -4], [0.59, -8, HEAVE], [0.82, 6], [1, 6]),
+    heave(
+      'eyes',
+      [0, 5],
+      [0.29, -11],
+      [0.63, -7, LATE_SWEEP],
+      [0.88, 5],
+      [1, 5],
+    ),
+    across('eyes', [0, 4], [0.33, -4, EARLY_SWEEP], [0.6, -2], [1, 4]),
+    hinge('hand', [0, -0.21], [0.39, 0.24], [0.67, -0.31], [1, -0.21]),
+    heave(
+      'hand',
+      [0, 3],
+      [0.34, -8],
+      [0.59, -11, LATE_SWEEP],
+      [0.82, 3],
+      [1, 3],
+    ),
   ],
   near: [
     hinge('lid', [0, 0], [0.24, 0.17], [0.56, -0.02], [1, 0.09]),
-    hinge('eyes', [0, 0], [0.39, 0.22, SNAP], [0.65, -0.12], [1, -0.04]),
+    hinge('eyes', [0, 0], [0.39, 0.22, EARLY_SWEEP], [0.65, -0.12], [1, -0.04]),
     across('hand', [0, 0], [0.53, -2], [0.78, 6], [1, -1]),
     hinge('hand', [0, -0.17], [0.34, 0.36], [1, 0.13]),
   ],
@@ -48,7 +62,7 @@ const eggTray: PlayerPlan = {
     ['tray', 'root', 0, 0, 21, 107, 1],
     ['white', 'tray', 1, -4, -5, 89, 2],
     ['yolk', 'white', 2, -4, -13, 56, 3],
-    ['fork', 'tray', 3, 13, -2, 58, 4, [61, 214], -0.12],
+    ['fork', 'tray', 3, 6, -3, 58, 4, [40, 234], -0.12],
   ],
   run: [
     hinge('tray', [0, 0.02], [0.49, -0.04], [1, 0.02]),
@@ -59,12 +73,12 @@ const eggTray: PlayerPlan = {
     hinge(
       'fork',
       [0, 0.14],
-      [0.23, 0.37, HEAVE],
+      [0.23, 0.37, LATE_SWEEP],
       [0.41, -0.82],
       [0.71, 0.51],
       [1, 0.14],
     ),
-    heave('fork', [0, 1], [0.31, -6], [0.45, 2], [0.74, -5], [1, 1]),
+    heave('fork', [0, 4], [0.31, 0], [0.45, 3], [0.74, -8], [1, 4]),
   ],
   near: [
     hinge('fork', [0, 0], [0.36, -0.21], [0.62, 0.24], [1, 0.08]),

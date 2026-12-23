@@ -1,7 +1,7 @@
 import { FAR_LIMB, springboard } from '../players/steps';
 import { across, heave, hinge } from '../joints';
 import type { PlayerPlan } from '../players/repertory';
-import { HEAVE, OVERSHOOT, SNAP } from '../pony-keys';
+import { EARLY_SWEEP, HEAVE, LATE_SWEEP, OVERSHOOT, SNAP } from '../pony-keys';
 
 const brainJar: PlayerPlan = {
   id: 'brainjar',
@@ -56,9 +56,9 @@ const beef: PlayerPlan = {
     hinge('meat', [0, -0.08], [0.57, 0.17], [1, -0.08]),
     hinge(
       'feather',
-      [0, -0.44, HEAVE],
+      [0, -0.44, LATE_SWEEP],
       [0.43, 1.41],
-      [0.65, 0.93, SNAP],
+      [0.65, 0.93, EARLY_SWEEP],
       [1, -0.44],
     ),
     hinge('plume', [0, -0.64], [0.34, 1.46], [0.87, -0.73], [1, -0.64]),

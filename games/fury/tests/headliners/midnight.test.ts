@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   compileRig,
+  composeSkin,
   createPose,
   IDENTITY_AFFINE,
   POSE_STRIDE,
@@ -18,6 +19,7 @@ import {
   type HeadlinerPlan,
 } from '../../src/rigs/headliners/joints';
 import { MIDNIGHT } from '../../src/rigs/midnight';
+import { bankHeadliner } from '../../src/view/headliners/bank';
 
 type Move = 'idle' | 'wear' | 'pitch' | 'charge' | 'struck';
 
@@ -53,6 +55,37 @@ function visible(rig: Rig, pose: Pose, cell: string) {
     (_, index) => rig.attachments[pose.attachment[index] ?? -1] === cell,
   );
 }
+
+void test('Ray keeps both springs on the same brass bolts through a bank and the shade stays seated when the bulb flashes', () => {
+  const rig = actor(MIDNIGHT.ray);
+  const skin = composeSkin(rig, ['default']);
+  const aim = { x: 0, y: 0 };
+  const contact = { x: 0, y: 0 };
+  const turn = (p: number, strike: number) => {
+    const pose = show(rig, 'struck', strike);
+    bankHeadliner(rig, skin, pose, MIDNIGHT.ray.front, p, aim, contact);
+    const base = joint(rig, pose, 'iron', 0, -37);
+    const elbow = joint(rig, pose, 'elbow');
+    const link = joint(rig, pose, 'elbow', -130);
+    const wrist = joint(rig, pose, 'wrist');
+    const end = joint(rig, pose, 'wrist', -141);
+    const cap = joint(rig, pose, 'shade');
+    assert.ok(Math.hypot(base.x - elbow.x, base.y - elbow.y) < 0.01);
+    assert.ok(Math.hypot(link.x - wrist.x, link.y - wrist.y) < 0.01);
+    assert.ok(Math.hypot(end.x - cap.x, end.y - cap.y) < 0.01);
+    return cap;
+  };
+  for (const side of [-1, 1]) {
+    for (let i = 1; i <= 60; i++) {
+      const p = (side * i) / 60;
+      for (const cut of [0.16, 0.76]) {
+        const before = turn(p, cut - 0.00001);
+        const after = turn(p, cut + 0.00001);
+        assert.ok(Math.hypot(before.x - after.x, before.y - after.y) < 0.1);
+      }
+    }
+  }
+});
 
 void test('each midnight act loops idle and wear without a jump and puts every prop away after impact', () => {
   for (const plan of Object.values(MIDNIGHT)) {

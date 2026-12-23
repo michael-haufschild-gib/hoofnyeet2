@@ -1,4 +1,5 @@
-import { holdPose, placeCel } from './pose';
+import { holdPose, placeCel, poseProgress } from './pose';
+import { CelIris } from './paint';
 import { REEL, type CartoonCel } from './take';
 
 type Lamb = CartoonCel['lamb'];
@@ -112,11 +113,17 @@ const PUPIL = (
 
 function Look({ l, far, gold }: { l: Lamb; far: boolean; gold: boolean }) {
   const { mad, t, tug } = l;
+  const open = 1 - poseProgress(l.lid, 0, 0.86);
   const panic =
     holdPose(t, 1.44, 1.77, 2.24, 2.48) + holdPose(t, 4.3, 4.49, 5.74, 6.05);
   const flank = holdPose(t, 1.7, 1.88, 2, 2.28);
   const gum = holdPose(t, 4.87, 5.16, 5.31, 5.55);
   const up = gold ? holdPose(t, 5.13, 5.25, 5.66, 5.84) : 0;
+  // Track the crown from wherever the last look left the pupils.
+  const across = -5 + 14 * flank + 3 * gum;
+  const down = -5 + 15 * (flank + gum) + 9 * l.riding;
+  const x = across + ((far ? 5 : -2) - across) * up;
+  const y = down - (down + 13) * up;
   return (
     <g
       transform={far ? 'translate(-41 -7) scale(.72 .84)' : 'translate(-6 -5)'}
@@ -125,14 +132,19 @@ function Look({ l, far, gold }: { l: Lamb; far: boolean; gold: boolean }) {
         <path d="M-16 5Q-1 -11 16 6" fill="none" />
       ) : (
         <g
-          transform={`scale(${1 + 0.11 * panic} ${(1 - l.lid) * (1 + 0.12 * panic)})`}
+          transform={`scale(${1 + 0.11 * panic} ${open * (1 + 0.12 * panic)})`}
         >
           <ellipse rx="18" ry="25" fill="url(#cel-eye)" strokeWidth="4" />
-          <g
-            transform={`translate(${-5 + 14 * flank + 3 * gum + (far ? 12 : 2) * up} ${-5 + 15 * (flank + gum) + 9 * l.riding - 17 * up}) scale(${1 - 0.44 * panic - 0.17 * tug})`}
+          <CelIris
+            rx={16}
+            ry={23}
+            open={open}
+            x={x}
+            y={y * (1 - 0.63 * l.lid)}
+            size={1 - 0.44 * panic - 0.17 * tug}
           >
             {PUPIL}
-          </g>
+          </CelIris>
         </g>
       )}
       <path

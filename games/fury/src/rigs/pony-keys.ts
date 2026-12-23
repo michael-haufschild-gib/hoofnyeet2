@@ -52,6 +52,10 @@ export interface PonyMoveKeys {
 
 /** Slow out of a key and slow into the next, like a pendulum. */
 export const SWING: Curve = [0.45, 0, 0.55, 1];
+/** A wing drives early and coasts to a stop before folding back. */
+export const EARLY_SWEEP: Curve = [0.2, 0, 0.58, 1];
+/** A heavier stroke builds later but still slows for the reversal. */
+export const LATE_SWEEP: Curve = [0.42, 0, 0.8, 1];
 /** Quick out of a key, settling into the next: a snap. */
 export const SNAP: Curve = [0.1, 0.75, 0.3, 1];
 /** Slow out of a key, then fast into the next: a wind-up released. */

@@ -63,7 +63,7 @@ class Rump {
   constructor(torso: Container, art: FuryArt) {
     this.art = art;
     this.torso = torso;
-    this.view.addChild(this.right, this.left, this.rockets);
+    this.view.addChild(this.right, this.rockets);
   }
 
   turn(beans: boolean) {
@@ -77,7 +77,7 @@ class Rump {
   rest() {
     if (!this.view.visible) return;
     if (this.body && !this.body.destroyed) this.body.renderable = true;
-    this.view.visible = false;
+    this.left.visible = this.view.visible = false;
   }
 
   private fit() {
@@ -86,6 +86,9 @@ class Rump {
     if (!(body instanceof Sprite)) throw new RangeError('Missing pony coat');
     this.body = body;
     this.left.texture = this.right.texture = body.texture;
+    // A fresh torso replaces the old sprite. Detach the flank before counting layers above the new one.
+    this.left.removeFromParent();
+    this.torso.addChildAt(this.left, this.torso.getChildIndex(body) + 1);
     this.torso.addChild(this.view);
     return body;
   }
@@ -94,15 +97,17 @@ class Rump {
   thrust(turn: number, sway: number, drop: number) {
     const body = this.fit();
     body.renderable = turn === 0;
-    this.view.visible = turn > 0;
+    this.left.visible = this.view.visible = turn > 0;
     const spread = 22 * turn + 3 * drop;
     this.view.position.set(-16 * turn + 6 * sway, 3 * turn + drop * 3);
     this.view.rotation = 0.11 * sway;
     this.left.setSize(108 - 44 * turn + 12 * drop, 75 + 6 * turn - 15 * drop);
-    this.right.setSize(64 + 10 * drop, 56 + 25 * turn - 12 * drop);
+    this.left.position.set(this.view.x - spread, this.view.y + 2 * sway);
+    this.left.rotation = this.view.rotation;
+    const width = (64 + 10 * drop) * ease.outQuad(turn);
+    this.right.setSize(width, 28 + 53 * turn - 12 * drop);
     this.right.scale.x = -Math.abs(this.right.scale.x);
-    this.left.position.set(-spread, 4 * sway);
-    this.right.position.set(spread, -4 * sway);
+    this.right.position.set(44 + 10 * turn + 8 * drop - width / 2, -4 * sway);
     if (this.rockets.visible) {
       this.rockets.scale.set(ease.outCubic((turn - 0.38) / 0.62));
       this.near?.fire(drop);
@@ -114,6 +119,8 @@ class Rump {
 /** The third empty buck twists the saddle toward us. A real landing always has first use of the hoof. */
 export class Backfire {
   readonly spit: SpitTake;
+  /** The angle of the flank, from side-on to facing the camera. */
+  swivelAmount = 0;
   private readonly art: FuryArt;
   private readonly torso: Container;
   private readonly tip: number;
@@ -201,6 +208,7 @@ export class Backfire {
 
   private rest() {
     this.forward = false;
+    this.swivelAmount = 0;
     this.rump?.rest();
   }
 
@@ -221,6 +229,7 @@ export class Backfire {
     m[this.root + 1] = (m[this.root + 1] ?? 0) - 10 * turn;
     const tail = m[this.tail] ?? 0;
     m[this.tail] = tail + turn * (1.22 + 0.82 * drop - 0.4 * sway - tail);
+    this.swivelAmount = turn;
     this.showBack(p, turn > 0.42);
     this.rump?.thrust(turn, sway, drop);
   }

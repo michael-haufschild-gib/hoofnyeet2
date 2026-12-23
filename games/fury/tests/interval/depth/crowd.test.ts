@@ -31,7 +31,7 @@ async function theatreSeats(t: TestContext) {
       .filter((b) => b.visible)
       .sort((a, b) => a.x - b.x)
       .flatMap((b) => posterLines(b.children).map((words) => words.text));
-  return { art, crowd, seat, slogans, faces, row };
+  return { art, crowd, seat, slogans, faces, row, signs };
 }
 
 void test('every world keeps all three locals within two seats of centre with distinct visiting fans and no adjacent twins', async (t) => {
@@ -73,6 +73,50 @@ void test('every world keeps all three locals within two seats of centre with di
     }
     art.keepTrip(route, stop);
   }
+});
+
+void test('a cheer, a shield and a sign flip keep the poles on the Farm sheep’s ear and goose’s beak', async (t) => {
+  const { art, crowd, seat, signs } = await theatreSeats(t);
+  await art.prepareStop(standardRoute(), 0);
+  crowd.setRealm('farm', 11, 0);
+  crowd.update(FRAME);
+  const left = seat(-2);
+  const right = seat(3);
+  assert.equal(left.texture, art.actor('sheep'));
+  assert.equal(right.texture, art.actor('goose'));
+  const [, a, b] = signs.children
+    .filter((s) => s.visible)
+    .sort((x, y) => x.x - y.x);
+  if (!a || !b) assert.fail('Missing either of the two Farm signs');
+  const grips = [
+    [left, a, 0.4, -0.67],
+    [right, b, -0.3, -0.81],
+  ] as const;
+  crowd.cheer(0);
+  for (let i = 1; i <= 84; i++) {
+    if (i === 40) crowd.splash(-2 * PITCH, 0x7ed321, 0.5);
+    crowd.update({ ...FRAME, time: 1 + i / 60, dt: 1 / 60 });
+    for (const [owner, sign, x, y] of grips) {
+      const [pole, board] = sign.children;
+      if (!pole || !board) assert.fail('Missing pole or board');
+      assert.equal(sign.visible, true);
+      const foot = owner.toLocal({ x: 0, y: 0 }, pole);
+      assert.ok(Math.abs(foot.x / owner.texture.width - x) < 0.01);
+      assert.ok(Math.abs(foot.y / owner.texture.height - y) < 0.01);
+      const tip = board.toLocal({ x: 0, y: -1 }, pole);
+      assert.ok(Math.hypot(tip.x, tip.y) < 0.01);
+    }
+  }
+  assert.deepEqual(
+    posterLines(a.children).map((line) => line.text),
+    ['OH\nFUCK'],
+  );
+  const board = b.children[1];
+  if (!board) assert.fail('Missing goose board');
+  crowd.update({ ...FRAME, scroll: 3 * PITCH - 1 });
+  const before = board.getGlobalPosition().x;
+  crowd.update({ ...FRAME, scroll: 3 * PITCH + 1 });
+  assert.ok(Math.abs(board.getGlobalPosition().x - before) < 4);
 });
 
 void test('the Flume heckler keeps both reviews while the touring signs change on L42 and recover after rotation', async (t) => {
@@ -197,6 +241,88 @@ void test('a three-second rave under six hits per second keeps a low protest and
       assert.equal(goose.tint, 0xffffff);
     }
     assert.ok(leaps >= hz / 2, hz + ' Hz');
+  }
+});
+
+void test('the seal and the moon mouse keep the top of the pleat pinned below the eyes through a flinch', async (t) => {
+  const { art, crowd, seat, faces } = await theatreSeats(t);
+  await art.prepareStop(standardRoute(), 15);
+  crowd.setRealm('morgue', 11, 15);
+  crowd.update(FRAME);
+  const seal = seat(-3);
+  const mouse = seat(2);
+  assert.equal(seal.texture, art.fan('sealFan'));
+  assert.equal(mouse.texture, art.fan('mouseFan'));
+  crowd.cheer(0);
+  const tall = new Set<number>();
+  for (let i = 1; i <= 60; i++) {
+    if (i === 19) crowd.splash(2 * PITCH, 0x7ed321, 0.6);
+    crowd.update({ ...FRAME, time: 1 + i / 60, dt: 1 / 60 });
+    for (const [owner, x, y] of [
+      [seal, 0.01, -0.55],
+      [mouse, -0.03, -0.51],
+    ] as const) {
+      const cloth = faces.children.find(
+        (p) =>
+          p.visible && p.label === 'ward mask' && Math.abs(p.x - owner.x) <= 56,
+      );
+      if (!isPaintedSprite(cloth)) assert.fail('Lost pleat');
+      const seam = owner.toLocal(
+        { x: 0, y: (0.28 - cloth.anchor.y) * cloth.texture.height },
+        cloth,
+      );
+      assert.ok(Math.abs(seam.x / owner.texture.width - x) < 0.005);
+      assert.ok(Math.abs(seam.y / owner.texture.height - y) < 0.005);
+      if (owner === mouse)
+        tall.add(Math.round((cloth.height / owner.height) * 100));
+    }
+  }
+  assert.ok(tall.size >= 4);
+});
+
+void test('the sheep on either side of the farm rail grow both eyes out of the painted pupils during a shockwave', async (t) => {
+  const { art, crowd, seat, faces } = await theatreSeats(t);
+  await art.prepareStop(standardRoute(), 0);
+  for (const [seed, cell] of [
+    [11, -2],
+    [1, 1],
+  ] as const) {
+    crowd.setRealm('farm', seed, 0);
+    crowd.update(FRAME);
+    const sheep = seat(cell);
+    assert.equal(sheep.texture, art.actor('sheep'));
+    crowd.recoil(1);
+    for (const age of [0.035, 0.08, 0.16, 0.25, 0.34]) {
+      crowd.update({
+        ...FRAME,
+        time: 1 + Math.abs(sheep.x) * 0.00022 + age,
+        dt: 1 / 60,
+      });
+      const eyes = faces.children.filter(
+        (e) =>
+          e.visible && e.label === 'crowd eye' && Math.abs(e.x - sheep.x) <= 56,
+      );
+      assert.equal(eyes.length, 2);
+      for (const [u, v] of [
+        [0.13, -0.65],
+        [0.3, -0.7],
+      ] as const) {
+        const pupil = sheep.toGlobal({
+          x: sheep.texture.width * u,
+          y: sheep.texture.height * v,
+        });
+        assert.ok(
+          eyes.some((e) => {
+            if (!isPaintedSprite(e)) assert.fail('Missing eye');
+            const p = e.toLocal(pupil);
+            return (
+              Math.hypot(p.x / e.texture.width, p.y / e.texture.height) < 0.47
+            );
+          }),
+          cell + ' at ' + age,
+        );
+      }
+    }
   }
 });
 

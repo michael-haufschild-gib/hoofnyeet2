@@ -33,9 +33,12 @@ function takeAt(s: FuryState, age: number): Bit | null {
 }
 
 function nod(bit: Bit, t: number) {
+  // The pop and vibrato end mid-oscillation. Let the victory pose take
+  // the weight back as the last flecks of gum fade.
+  const weight = ease.smoothstep((1 - t) / 0.16);
   switch (bit) {
     case 'diva':
-      return -0.32 * Math.sin(t * Math.PI) + 0.07 * Math.sin(46 * t);
+      return -0.32 * Math.sin(t * Math.PI) + 0.07 * Math.sin(46 * t) * weight;
     case 'alarm':
       return -0.29 * Math.sin(t * Math.PI * 2);
     case 'snog':
@@ -45,7 +48,9 @@ function nod(bit: Bit, t: number) {
     case 'change':
       return 0.12 * Math.sin(t * Math.PI * 2);
     case 'gum':
-      return -0.2 * Math.sin(t * Math.PI) + 0.35 * Math.sin(t * 3.9) * t;
+      return (
+        -0.2 * Math.sin(t * Math.PI) + 0.35 * Math.sin(t * 3.9) * t * weight
+      );
   }
 }
 

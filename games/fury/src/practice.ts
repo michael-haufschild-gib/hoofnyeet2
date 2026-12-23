@@ -4,7 +4,7 @@ import {
   type Host,
   PresentationCadence,
 } from '../../../packages/host/src/index';
-import type { RenderHost } from '../../../packages/render/src/index';
+import type { GpuScope, RenderHost } from '../../../packages/render/src/index';
 import type { FuryAudio } from './audio/audio';
 import { FURY_CUES } from './audio/cues';
 import {
@@ -103,7 +103,7 @@ export class PracticePictures {
 
 /** The one page canvas, temporarily dressed for rehearsal. A paused fight keeps all its own assets. */
 export class PracticeRoom {
-  private readonly scope: Scope;
+  private readonly scope: GpuScope;
   private readonly host: Page;
   private readonly render: RenderHost;
   private readonly audio: FuryAudio;
@@ -177,7 +177,7 @@ export class PracticeRoom {
       !sounds.every((id) => host.audio.sounds.buffer(id))
     )
       throw new Error('Practice sound unavailable');
-    this.scene.mount(art, render);
+    this.scene.mount(art, render, scope);
     this.last = host.platform.frames.now();
     scope.onDispose(
       host.platform.lifecycle.on((event) => {

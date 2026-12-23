@@ -11,6 +11,52 @@ function attachment(pony: PonyView, id: PerkId) {
   return held;
 }
 
+// Each charm occupies one 144 px cell. Follow its ink even when the hinge moves.
+function charmPoint(
+  holder: ReturnType<typeof attachment>,
+  label: 'plate' | 'ring',
+  row: number,
+) {
+  const part = holder.getChildByLabel(label);
+  if (!part) assert.fail('Missing ' + label);
+  const box = part.getLocalBounds();
+  return part.toGlobal({
+    x: box.minX + box.width / 2,
+    y: box.minY + (box.height * row) / 144,
+  });
+}
+
+void test('the winged heart swings from its gold link through both kicks and the tooth stays beside the bridle stud', (t) => {
+  const { state, pony, step, draw } = ponyRing(t);
+  state.perks = ['molar', 'cupid'];
+  draw();
+  const charm = attachment(pony, 'cupid');
+  const tooth = attachment(pony, 'molar');
+  const bridle = pony.view.getChildByLabel('headstall', true);
+  if (!bridle) assert.fail('Missing bridle');
+  const atRest = charm.rotation;
+  let swing = 0;
+  for (let i = 0; i < 48; i++) {
+    if (i === 2 || i === 15) step(i === 2 ? 'L' : 'R');
+    else step();
+    draw();
+    const link = charmPoint(charm, 'ring', 119);
+    const clasp = charmPoint(charm, 'plate', 42);
+    const stud = bridle.toGlobal({ x: -5, y: -12.75 });
+    const enamel = charmPoint(tooth, 'plate', 46);
+    assert.ok(
+      Math.hypot(link.x - clasp.x, link.y - clasp.y) < 0.35,
+      'open link at ' + i,
+    );
+    assert.ok(
+      Math.hypot(stud.x - enamel.x, stud.y - enamel.y) < 8,
+      'loose tooth at ' + i,
+    );
+    swing = Math.max(swing, Math.abs(charm.rotation - atRest));
+  }
+  assert.ok(swing > 0.25);
+});
+
 void test('selecting a single perk puts its working parts on a joint and drops the previous part on a fresh run', (t) => {
   const { pony, state, draw } = ponyRing(t);
   let last: PerkId | undefined;
@@ -119,7 +165,12 @@ void test('the can rattles at the sound of a fart, spits fuel, then resets acros
       });
     state.time += 0.06;
     draw();
-    assert.equal(jet?.visible, true);
+    if (!jet) assert.fail('Missing flame');
+    assert.equal(jet.visible, true);
+    const bore = { x: 0, y: 0 };
+    assert.equal(pony.outfit.muzzle('beans', tin, bore), true);
+    assert.ok(Math.hypot(jet.x - bore.x, jet.y - bore.y) < 0.001);
+    assert.ok(jet.scale.x < 0, 'flame tips must point out of the can');
     assert.ok(Math.abs(tin.rotation - start) > 0.08);
     assert.ok((nozzle?.x ?? -15) > -11);
     assert.equal(frog.scale.x, 1);

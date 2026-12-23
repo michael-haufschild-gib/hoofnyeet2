@@ -1,7 +1,7 @@
 import { across, heave, hinge } from '../joints';
 import type { PlayerPlan } from '../players/repertory';
 import { FAR_LIMB, tread } from '../players/steps';
-import { HEAVE, OVERSHOOT, SNAP } from '../pony-keys';
+import { EARLY_SWEEP, HEAVE, OVERSHOOT, SNAP } from '../pony-keys';
 
 const crater: PlayerPlan = {
   id: 'crater',
@@ -74,7 +74,9 @@ const toastonaut: PlayerPlan = {
   joints: [
     ['suit', 'root', 0, 0, 5, 84, 4],
     ['helmet', 'suit', 3, 0, -27, 75, 0],
-    ['toast', 'helmet', 1, -2, 16, 57, 5, [144, 246]],
+    ['toast', 'suit', 1, -1, -11, 51, 5, [144, 246]],
+    // The slice rocks inside the collar, independently of the cracked dome.
+    ['collar', 'suit', 4, 0, -10.5, 45.5, 6, [144, 0]],
     ['lead', 'root', 2, -7, 9, 44, 3, [200, 44], -0.38],
     ['trail', 'root', 2, 9, 9, 44, 2, [200, 44], -0.38, FAR_LIMB],
   ],
@@ -83,14 +85,14 @@ const toastonaut: PlayerPlan = {
     heave('suit', [0, -3], [0.14, 2], [0.41, -4], [0.66, 2], [1, -3]),
     hinge('suit', [0, 0.1], [0.48, -0.09], [1, 0.1]),
     hinge('helmet', [0, -0.16], [0.32, 0.08], [0.71, -0.2], [1, -0.16]),
-    heave('toast', [0, 0], [0.2, 2], [0.45, -2], [0.71, 2], [1, 0]),
-    hinge('toast', [0, -0.12], [0.38, 0.19], [0.82, -0.22], [1, -0.12]),
+    heave('toast', [0, 0], [0.2, 0.4], [0.45, -0.4], [0.71, 0.4], [1, 0]),
+    hinge('toast', [0, -0.11], [0.38, 0.17], [0.82, -0.2], [1, -0.11]),
   ],
   near: [
     hinge('helmet', [0, 0], [0.34, 0.13], [0.71, -0.16], [1, -0.1]),
-    heave('toast', [0, 0], [0.36, 3, OVERSHOOT], [0.66, -3], [1, -2]),
-    hinge('toast', [0, 0], [0.38, -0.15, SNAP], [0.65, 0.26], [1, 0.13]),
-    across('toast', [0, 0], [0.49, -3], [1, 5]),
+    heave('toast', [0, 0], [0.36, 0.6, OVERSHOOT], [0.66, -0.6], [1, -0.4]),
+    hinge('toast', [0, 0], [0.38, -0.13, EARLY_SWEEP], [0.65, 0.23], [1, 0.12]),
+    across('toast', [0, 0], [0.49, -1], [1, 1.4]),
   ],
 };
 

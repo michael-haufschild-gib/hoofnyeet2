@@ -1,12 +1,18 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
-import { POSE_STRIDE, slotAt } from '../../../../packages/rig/src/index';
+import {
+  channelAt,
+  POSE_STRIDE,
+  slotAt,
+} from '../../../../packages/rig/src/index';
+import { startRampage } from '../../src/sim/combat/slay';
 import { createFury } from '../../src/sim/sim';
 import { STEP } from '../../src/sim/tuning';
 import { FuryArt } from '../../src/view/art';
 import { PonyView } from '../../src/view/pony-view';
 import { marchingSheep } from '../combat/entrants';
 import { contactStage } from '../support/contacts';
+import { ponyRing } from './pony-ring';
 import { shoeTip } from './shoe-tip';
 import { shaderCanvas } from '../support/shader-canvas';
 
@@ -59,7 +65,12 @@ void test('Buttercup looks over either shoulder at the closer attacker, then bli
   s.pony.aim = 1;
   draw(4);
   assert.equal(part('pupil').x, 5.6);
+  draw(102);
+  const lash = part('lid');
+  assert.ok(lash.width > 0 && lash.width < 8);
+  assert.ok(lash.height > 3 && lash.alpha < 0.25);
   draw(110);
+  assert.equal(Math.round(lash.width), 19);
   assert.deepEqual(
     [Math.round(part('lid').height), part('pupil').visible],
     [24, false],
@@ -68,7 +79,57 @@ void test('Buttercup looks over either shoulder at the closer attacker, then bli
   assert.deepEqual([part('lid').visible, part('pupil').visible], [false, true]);
 });
 
-void test('the cheek joins the moving shoulder through a high kick, the contact dodge and a change of coat', (t) => {
+void test('a second buck turns at once and the mane resumes from its first swing even between draws', (t) => {
+  const sample = (again: boolean, skip: boolean) => {
+    const ring = ponyRing(t);
+    const mane = ring.pony.view.getChildByLabel('mane', true);
+    if (!mane) throw new Error('Missing mane');
+    const advance = (tick: number) => {
+      while (ring.state.step < tick) ring.step();
+      if (!skip) ring.draw();
+    };
+    advance(11);
+    ring.step('L');
+    advance(18);
+    if (again) ring.step('R');
+    advance(19);
+    ring.draw();
+    const start = mane.rotation;
+    const facing = ring.pony.view.scale.x;
+    advance(23);
+    ring.draw();
+    const swept = mane.rotation;
+    advance(72);
+    ring.draw();
+    return { start, facing, swept, end: mane.rotation };
+  };
+  const single = sample(false, false);
+  const both = sample(true, false);
+  assert.deepEqual([single.facing, both.facing], [1, -1]);
+  assert.ok(Math.abs(both.start - single.start) < 0.001);
+  assert.ok(both.swept > single.swept + 0.3);
+  assert.equal(both.end, single.end);
+  assert.deepEqual(sample(true, true), both);
+});
+
+void test('the jetpack sweeps the mane back on takeoff and releases it over the landing', (t) => {
+  const { s, draw, part } = sitter(t);
+  const mane = part('mane');
+  const start = mane.rotation;
+  s.phase = 'travel';
+  draw(1);
+  assert.ok(Math.abs(mane.rotation - start) < 0.04);
+  draw(60);
+  const flying = mane.rotation;
+  assert.ok(flying > start + 0.35);
+  s.phase = 'intro';
+  draw(61);
+  assert.ok(Math.abs(mane.rotation - flying) < 0.04);
+  draw(120);
+  assert.ok(mane.rotation < flying - 0.35);
+});
+
+void test('the cheek joins the moving shoulder at rest, through a high kick, the contact dodge and a change of coat', (t) => {
   const { s, pony, part, draw } = sitter(t);
   const neck = part('neck');
   const h = (pony.rig.boneIndex.get('head') ?? -1) * POSE_STRIDE;
@@ -79,21 +140,25 @@ void test('the cheek joins the moving shoulder through a high kick, the contact 
     (w[index + axis] ?? 0) * x +
     (w[index + axis + 2] ?? 0) * y;
   let slip = 0;
+  const check = (tick: number) => {
+    draw(tick);
+    assert.equal(neck.visible, true);
+    const x = neck.x - Math.sin(neck.rotation) * (neck.height - 8);
+    const y = neck.y + Math.cos(neck.rotation) * (neck.height - 8);
+    for (const i of [0, 1])
+      slip = Math.max(slip, Math.abs(at(h, i, x, y) - at(b, i, 39, 9)));
+  };
+  check(0);
   for (const side of [-1, 1] as const) {
     s.stop += 3;
     s.pony.aim = side;
     const start = s.step;
     pony.kick(s, { type: 'kick', side, grade: 'perfect', d: 103, y: 74 });
     pony.strike(side, side * 104, -115, s.time);
-    for (let tick = 0; tick < 35; tick += 2) {
-      draw(start + tick);
-      assert.equal(neck.visible, true);
-      const x = neck.x - Math.sin(neck.rotation) * (neck.height - 8);
-      const y = neck.y + Math.cos(neck.rotation) * (neck.height - 8);
-      for (const i of [0, 1])
-        slip = Math.max(slip, Math.abs(at(h, i, x, y) - at(b, i, 39, 9)));
-    }
+    for (let tick = 0; tick < 35; tick += 2) check(start + tick);
   }
+  const rest = s.step + 120;
+  for (const tick of [0, 16, 56, 94]) check(rest + tick);
   assert.ok(slip < 0.00001, String(slip));
   assert.equal(pony.view.getChildrenByLabel('neck', true).length, 1);
   assert.equal(part('fringe').parent?.children.at(-1), part('fringe'));
@@ -158,7 +223,53 @@ void test('later curtain calls blow a bubble, pop it across the muzzle and revea
   assert.equal(part('tongue').visible, true);
   const angle = part('tongue').rotation;
   draw(176);
-  assert.ok(Math.abs(angle - part('tongue').rotation) > 0.11);
+  const tongue = part('tongue');
+  assert.ok(Math.abs(angle - tongue.rotation) > 0.11);
+  const reach = tongue.width;
+  assert.equal(draw(241), 'face:roar');
+  assert.ok(tongue.visible && tongue.width < reach / 2 && tongue.y < 10);
+  draw(242);
+  assert.equal(tongue.visible, false);
+});
+
+void test('the Rampage lenses rock while the hooked arm stays tucked under the bridle stud', (t) => {
+  const { s, part, draw } = sitter(t);
+  startRampage(s, 7);
+  const shades = part('spectacles');
+  const fringe = part('fringe');
+  const heights: number[] = [];
+  for (let i = 1; i <= 52; i++) {
+    assert.equal(draw(i), 'face:shades');
+    const box = shades.getLocalBounds();
+    const point = (u: number, v: number) =>
+      fringe.toLocal(
+        { x: box.minX + box.width * u, y: box.minY + box.height * v },
+        shades,
+      );
+    const hook = point(0.08, 0.55);
+    const rim = point(0.79, 0.46);
+    assert.ok(Math.hypot(hook.x + 5, hook.y + 5) < 0.5, 'loose arm at ' + i);
+    heights.push(rim.y);
+  }
+  const travel = Math.max(...heights) - Math.min(...heights);
+  assert.ok(travel > 1.5 && travel < 2);
+});
+
+void test('the bubble recoil and diva vibrato settle into the victory grin on the original frame', (t) => {
+  for (const [stop, end, reaction] of [
+    [4, 123, 'face:aghast'],
+    [9, 153, 'face:roar'],
+  ] as const) {
+    const { s, draw, pony } = sitter(t);
+    s.stop = stop;
+    s.phase = 'clear';
+    const nod = channelAt(pony.rig, 'head', 'rotate');
+    for (let step = 1; step < end - 1; step++) draw(step);
+    assert.equal(draw(end - 1), reaction);
+    const last = pony.pose.local[nod] ?? 0;
+    assert.equal(draw(end), 'face:grin');
+    assert.ok(Math.abs((pony.pose.local[nod] ?? 0) - last) < 0.01);
+  }
 });
 
 void test('Buttercup looks at the entering chipper and immediately wheels around to buck with her rear legs when tapped', (t) => {

@@ -40,8 +40,8 @@ function poseOf(r: Rig, move: PonyMove, t: number, loop: boolean): Pose {
   return p;
 }
 
-/** How far below the ground (y 0) each sole is, px; negative above it. */
-function soles(r: Rig, p: Pose): number[] {
+/** Ground height (negative above the track) or the lateral position of each sole. */
+function soles(r: Rig, p: Pose, axis: 0 | 1 = 1): number[] {
   return LEGS.map((leg) => {
     const slot = r.slotIndex.get(leg) ?? 0;
     const image =
@@ -51,7 +51,7 @@ function soles(r: Rig, p: Pose): number[] {
     if (image?.type !== 'region') throw new Error(`${leg} shows no region`);
     const o = (r.boneIndex.get(leg) ?? 0) * 6;
     const down = (SOLE - image.pivot[1]) * image.h;
-    return (p.world[o + 1] ?? 0) * down + (p.world[o + 5] ?? 0);
+    return (p.world[o + axis] ?? 0) * down + (p.world[o + 4 + axis] ?? 0);
   });
 }
 
@@ -192,6 +192,25 @@ void test('no pony move sinks a hoof more than 2.5 px into the ground, sampled 2
     }).flat(),
   );
   assert.deepEqual(sunk, []);
+});
+
+void test('the victory rear keeps a supporting heel on the track and both hind feet planted as Buttercup paws the air', () => {
+  const r = compiledPony();
+  const rear = (percent: number) =>
+    poseOf(r, 'victory', (PONY_MOVES.victory.duration * percent) / 100, false);
+  const planted = soles(r, rear(28), 0);
+  for (let i = 0; i <= 62; i++) {
+    const p = rear(i);
+    const [far = 0, near = 0] = soles(r, p);
+    assert.ok(Math.max(far, near) > -2.5, 'lost support at ' + i);
+    if (i < 28) continue;
+    const feet = soles(r, p, 0);
+    for (const foot of [0, 1])
+      assert.ok(
+        Math.abs((feet[foot] ?? 0) - (planted[foot] ?? 0)) < 2,
+        'hind hoof slipped at ' + i,
+      );
+  }
 });
 
 void test('the pony standing has all four soles 0.67 px above the ground and its hats socket at (41, -114), and reared up for victory the hats still ride 30.59 px from the head, turned with it', () => {

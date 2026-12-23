@@ -94,6 +94,29 @@ void test('all six visitors close their loops cleanly and keep the strike on the
   }
 });
 
+void test('the moderator keeps one hat above the band and his glove inside the sleeve throughout the objection', () => {
+  const { at, point, pose, rig } = visitor(SOAPBOX.moderator);
+  const depth = (bone: string) => pose.order.indexOf(slotAt(rig, bone));
+  for (let i = 0; i < 42; i++) {
+    for (const near of [0, 0.2, 0.42, 0.6, 0.8, 1]) {
+      at(i / 42, near);
+      const felt = point('felt');
+      const band = point('fedora', -5.75, -35);
+      assert.ok(Math.hypot(felt.x - band.x, felt.y - band.y) < 0.01);
+      assert.ok(depth('fedora') < depth('felt'));
+      const hand = point('correction');
+      const body = point('belly');
+      assert.ok(Math.hypot(hand.x - body.x, hand.y - body.y) < 31);
+      assert.ok(depth('correction') < depth('belly'));
+      if (near === 0) {
+        const grip = point('belly', 21, 8);
+        const handle = point('banhammer');
+        assert.ok(Math.hypot(grip.x - handle.x, grip.y - handle.y) < 5.5);
+      }
+    }
+  }
+});
+
 void test('the moderator dips his brim then dents it with the hammer on the first airborne swing', () => {
   const { at, value, point, pose, rig } = visitor(SOAPBOX.moderator);
   at(0.43, 0);

@@ -1,5 +1,8 @@
 import { Container, Graphics } from 'pixi.js';
-import type { RenderHost } from '../../../../../packages/render/src/index';
+import type {
+  GpuScope,
+  RenderHost,
+} from '../../../../../packages/render/src/index';
 import type { FootMark } from '../../sim/types/footwork';
 import type { FuryArt } from '../art';
 import { PracticeRig } from './drill';
@@ -21,8 +24,24 @@ export class PracticeStage {
   show?: FootworkShow;
 
   /** Only cover the arena once every actor is ready to appear. */
-  mount(art: FuryArt, render: RenderHost) {
-    this.rig = new PracticeRig(art);
+  mount(
+    art: FuryArt,
+    render: RenderHost | Pick<RenderHost, 'stage'>,
+    scope: GpuScope,
+  ) {
+    // A drill can open before a level exists or over a live coat. Keep its
+    // bakes on the room, and leave offstage poses on the original pictures.
+    const painter =
+      'renderer' in render
+        ? {
+            get renderer() {
+              return render.renderer;
+            },
+            passes: render.passes,
+            scope: () => scope,
+          }
+        : undefined;
+    this.rig = new PracticeRig(art, painter);
     this.show = new FootworkShow(art);
     this.show.view.visible = false;
     // The same depth as combat keeps every demonstration's moving hooves readable.

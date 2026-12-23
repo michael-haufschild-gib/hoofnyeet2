@@ -130,7 +130,8 @@ export class PonyView {
   private readonly hats: HatTower;
   private readonly flight: Flight;
   private readonly flies = new Flies();
-  private readonly pictures: PonyArt;
+  /** The same leg textures dress the demolition double between fights. */
+  readonly pictures: PonyArt;
   private flare = 0;
   private act: { kind: Flourish; startTick: number; span: number } | null =
     null;
@@ -187,6 +188,7 @@ export class PonyView {
   kick(s: FuryState, ev: Extract<FuryEvent, { type: 'kick' | 'super' }>) {
     this.marks[ev.side].interrupt(s.time, s.time - winningDelay(s));
     this.moves.attacks.kick(s, ev);
+    this.portrait.buck(s.time);
     return this.gag.kick(s, ev);
   }
 
@@ -338,7 +340,7 @@ export class PonyView {
     this.plant(time - winningDelay(s));
     this.drawn.apply(this.pose);
     this.spatter.pose(this.wet, time - s.pony.lastKick.at);
-    this.portrait.draw(s, this.pose, time, this.facing);
+    this.portrait.draw(s, this.pose, time, this.facing, this.flight.lift);
     this.gag.spit.draw(this.pose, time, this.facing);
     this.alignFlight();
     return input.kick?.at ?? s.pony.lastKick.at;
@@ -424,7 +426,7 @@ export class PonyView {
     if (stroke === undefined) return this.hats.update(s, time, dt, 0);
     const kick = kickStrength(time, stroke);
     this.ground();
-    this.outfit.pose(s, this.pose, time, kick);
+    this.outfit.pose(s, this.pose, time, kick, this.gag.swivelAmount);
     this.hats.view.y = this.outfit.hatLift;
     this.hats.wear(s);
     this.hats.update(s, time, dt, kick);

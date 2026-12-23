@@ -140,6 +140,18 @@ export class AlarmFace {
     .stroke({ width: 6, color: INK, cap: 'round' });
 
   constructor(rig: Container, art: FuryArt) {
+    // Seat the existing wing stud over the wood without painting the feathers over the strike.
+    stagePin(rig, 'hammer').addChild(
+      new Graphics({ label: 'wing rivet' })
+        .circle(0, 0, 9)
+        .fill(INK)
+        .circle(0, 0, 7)
+        .fill(0x746476)
+        .circle(0, -1.6, 5.4)
+        .fill(0xc1b6b7)
+        .ellipse(-2, -3.3, 2.6, 1.7)
+        .fill(0xfffbed),
+    );
     this.white = painted(art, 5, 'cuckoo eye', 95, 68);
     this.pupil = painted(art, 6, 'cuckoo pupil', 40, 31);
     this.tongue = painted(art, 7, 'clock tongue', 96, 55);

@@ -1,4 +1,4 @@
-import { Container, Graphics, type Sprite } from 'pixi.js';
+import { Container, Graphics, type PointData, type Sprite } from 'pixi.js';
 import type { FuryArt } from '../art';
 import { stuntProp } from '../gear/acts';
 import type { Dressed, Pin } from './pins';
@@ -98,13 +98,19 @@ function buckle(tack: Container, pin: Pin, x: number, y: number, size: number) {
 /** The machine rack pitches with the rear of the saddle. The can vents behind the tail. */
 export class Ordnance {
   private readonly worn: Dressed;
-  private readonly rack = new Container({ label: 'broadside' });
+  readonly rack = new Container({ label: 'broadside' });
   readonly nozzle: Sprite | undefined;
   private readonly fuel: Sprite | undefined;
+  private readonly outlet?: PointData;
   private readonly pilot: Sprite | undefined;
   private readonly riders: Pin[];
 
-  constructor(w: Dressed, art: FuryArt, torso: Container) {
+  constructor(
+    w: Dressed,
+    art: FuryArt,
+    torso: Container,
+    vent: readonly [number, number],
+  ) {
     this.worn = w;
     this.riders = [w.coil, w.honk, w.cod, w.fridge, w.frog, w.sheepish].filter(
       (piece) => piece !== undefined,
@@ -120,7 +126,13 @@ export class Ordnance {
       base.rotation = -0.21;
       this.nozzle = w.beans.joint(1, 28, 'muzzle');
       this.fuel = w.beans.joint(2, 42, 'jet');
-      this.fuel.anchor.set(0.98, 0.5);
+      // The hot end sits in the same bore as the gas discharge.
+      this.fuel.anchor.set(0.065, 0.5);
+      const { width, height } = this.nozzle.texture.orig;
+      this.outlet = {
+        x: (vent[0] / 144 - this.nozzle.anchor.x) * width,
+        y: (vent[1] / 144 - this.nozzle.anchor.y) * height,
+      };
       w.beans.view.setChildIndex(this.nozzle, 0);
     }
     if (w.sheepish) {
@@ -142,12 +154,15 @@ export class Ordnance {
     muzzle.position.set(-15 + recoil * 9, 2);
     muzzle.rotation = 0.095 + kick * 0.11;
     fuel.visible = beans.age >= 0 && beans.age < 0.32;
-    if (!fuel.visible) return;
+    if (!fuel.visible || !this.outlet) return;
     const t = beans.age / 0.32;
     const burn = Math.sin(t * Math.PI) * (0.9 + 0.1 * Math.sin(time * 73));
-    fuel.position.set(muzzle.x - 10, 0);
+    muzzle.updateLocalTransform();
+    muzzle.localTransform.apply(this.outlet, fuel.position);
     fuel.rotation = muzzle.rotation;
-    fuel.setSize(12 + 34 * burn, 34 * burn);
+    // Grow from the vent without stretching the first frame into a line.
+    const { width, height } = fuel.texture.orig;
+    fuel.scale.set((-46 * burn) / width, (34 * burn) / height);
   }
 
   private barrel(time: number, kick: number) {

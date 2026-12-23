@@ -36,9 +36,9 @@ export class Windmill {
     this.tower.addChild(shade, paint, this.axle);
     const post = millPart(art, 5, 72, 138);
     post.scale.set(0.68);
-    this.rooster = millPart(art, 3, 72, 138);
+    this.rooster = millPart(art, 3, 62, 136);
     this.rooster.scale.set(-0.58, 0.58);
-    this.rooster.y = -4;
+    this.rooster.position.set(7, -1.7);
     this.arrow.y = -66;
     this.arrow.addChild(millPart(art, 4, 74, 71), this.rooster);
     this.vane.addChild(post, this.arrow);

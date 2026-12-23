@@ -1,6 +1,6 @@
 import { across, heave, hinge } from '../joints';
 import type { PlayerPlan } from '../players/repertory';
-import { HEAVE, OVERSHOOT, SNAP } from '../pony-keys';
+import { EARLY_SWEEP, HEAVE, OVERSHOOT, SNAP } from '../pony-keys';
 import { strut } from '../players/steps';
 
 const tennisDoc: PlayerPlan = {
@@ -60,7 +60,7 @@ const honcho: PlayerPlan = {
     hinge(
       'wing',
       [0, -0.34],
-      [0.26, -0.5, SNAP],
+      [0.26, -0.5, EARLY_SWEEP],
       [0.53, 0.88],
       [0.7, 0.94],
       [1, -0.34],
@@ -68,7 +68,7 @@ const honcho: PlayerPlan = {
     hinge(
       'far',
       [0, -0.19],
-      [0.23, -0.46, SNAP],
+      [0.23, -0.46, EARLY_SWEEP],
       [0.49, 0.74],
       [0.74, 0.65],
       [1, -0.19],

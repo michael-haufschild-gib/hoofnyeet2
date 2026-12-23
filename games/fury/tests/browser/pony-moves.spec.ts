@@ -1,4 +1,5 @@
 import { type Page, test, type TestInfo } from '@playwright/test';
+import type { RenderHost } from '../../../../packages/render/src/index';
 import { defaultFurySave } from '../../src/save/save';
 import { coatAt } from '../../src/content/coats';
 import type { FuryOptions } from '../../src/sim/fresh';
@@ -163,6 +164,7 @@ test('a pony left standing on seed 11 breathes in the intro, staggers just after
     true,
     'breathe',
   ]);
+  await checkJoints(page);
   await shoot(page, info, 'breathe');
   const hit = await seekThrough(page, first + STAGGER_SHOT);
   expect([hit.step, hit.tally.hurts, hit.pony.hearts]).toEqual([574, 1, 2]);
@@ -291,6 +293,66 @@ test('the perfect bot playing a saved seed 1 run at its seventh world stands squ
   await shoot(page, info, 'rampage');
 });
 
+/** Open joints must feather only inside the body, keeping the jaw, shin and hoof. */
+async function checkJoints(page: Page) {
+  const parts = await page.evaluate(() => {
+    const devices = Object(Reflect.get(Object(window.__kiln?.run), 'd'));
+    const host: RenderHost = Reflect.get(devices, 'render');
+    const pony = host.stage.getChildByLabel('pony', true);
+    const hip = pony?.getChildByLabel('backLeg2', true);
+    const head = pony?.getChildByLabel('head', true);
+    function sample(sprite: object | null | undefined) {
+      if (!sprite) throw new Error('Missing pony part');
+      const { width, height, pixels } = host.renderer.extract.pixels(
+        Reflect.get(sprite, 'texture'),
+      );
+      return (x: number, y: number) =>
+        pixels[
+          4 * (Math.floor(height * y) * width + Math.floor(width * x)) + 3
+        ];
+    }
+    const legs = ['straightLeg', 'bentLeg'].map((name) => {
+      const alpha = sample(hip?.getChildByLabel(name));
+      return {
+        cap: alpha(0.5, 0.04),
+        join: alpha(0.5, 0.1),
+        shin: alpha(0.5, 0.2),
+        hoof: alpha(0.5, 0.89),
+      };
+    });
+    const cheek = sample(head?.getChildByLabel('head'));
+    const neck = sample(head?.getChildByLabel('neck', true));
+    const smirk = sample(head?.getChildByLabel('face:smirk'));
+    const ear = sample(head?.getChildByLabel('ear', true));
+    return {
+      legs,
+      restingEar: cheek(0.376, 0.12),
+      smirkingEar: smirk(0.3, 0.18),
+      ear: ear(0.5, 0.5),
+      helmet: [cheek(0.5, 0.18), smirk(0.5, 0.25)],
+      chin: cheek(0.72, 0.7),
+      oldCollar: cheek(0.48, 0.89),
+      throat: neck(0.5, 0.36),
+      shoulder: neck(0.5, 0.84),
+    };
+  });
+  expect(parts.restingEar).toBeLessThan(24);
+  expect(parts.smirkingEar).toBeLessThan(24);
+  expect(parts.ear).toBeGreaterThan(240);
+  for (const cap of parts.helmet) expect(cap).toBeGreaterThan(240);
+  expect(parts.chin).toBeGreaterThan(240);
+  expect(parts.oldCollar).toBeLessThan(24);
+  expect(parts.throat).toBeGreaterThan(240);
+  expect(parts.shoulder).toBeLessThan(24);
+  for (const leg of parts.legs) {
+    expect(leg.cap).toBeLessThan(24);
+    expect(leg.join).toBeGreaterThan(65);
+    expect(leg.join).toBeLessThan(200);
+    expect(leg.shin).toBeGreaterThan(240);
+    expect(leg.hoof).toBeGreaterThan(240);
+  }
+}
+
 /** Worlds whose coat differs from the last one, and the coat coatAt dresses the pony in there. */
 const COATS = [
   [3, 'bubblegum'],
@@ -307,5 +369,6 @@ for (const [stop, coat] of COATS)
     await open(page, context, SEED, 'Keep kicking', run);
     const s = await seekThrough(page, 60);
     expect([s.stop, s.phase, coatAt(s.stop)]).toEqual([stop, 'intro', coat]);
+    await checkJoints(page);
     await shoot(page, info, 'coat-' + coat);
   });

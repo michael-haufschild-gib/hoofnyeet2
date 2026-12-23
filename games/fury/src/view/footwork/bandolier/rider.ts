@@ -9,7 +9,8 @@ const EJECT = new Point(49, -29);
 const BUCKLE = new Point(33, 11);
 const TRIGGER = new Point(10, 26);
 const GUARD = new Point(141, 42);
-const NEAR = new Point(-52, -73);
+const NAPE = new Point(-24, -46);
+const NEAR = new Point(-57, -69);
 const FAR = new Point(49, -78);
 const DOWN = Math.PI * 0.5;
 
@@ -47,7 +48,7 @@ class Joint {
     this.leg = leg;
     this.upper = leg
       ? cut(art, 8, 'tiger thigh', 142, 66, 0.35)
-      : cut(art, 6, 'bicep', 147, 75, 0.31);
+      : cut(art, 6, 'bicep', 148, 82, 0.36);
     this.lower = leg
       ? cut(art, 9, 'combat boot', 125, 47, 0.31)
       : cut(art, 7, 'gun hand', 42, 145, 0.34);
@@ -55,9 +56,52 @@ class Joint {
     layer.addChild(this.upper, this.lower);
   }
 
+  private bend(x: number, y: number) {
+    const { upper, lower, base, leg } = this;
+    upper.position.copyFrom(base);
+    upper.rotation = Math.atan2(y - base.y, x - base.x) - DOWN;
+    upper.scale.y = Math.hypot(x - base.x, y - base.y) / (leg ? 188 : 182);
+    lower.position.set(x, y);
+  }
+
+  /** Lead foot flat, rear toe braced. Work back from the tread to the knee as the belt pulls taut. */
+  brace(p: SlingPose, rear: boolean, weight: number) {
+    const boot = this.lower;
+    const ground = (p.ground - p.y) / p.unit;
+    const x = rear ? -52 : 78;
+    const c = Math.cos(p.turn),
+      s = Math.sin(p.turn);
+    const pitch = (rear ? 1.03 - 1.3 * Math.min(0, p.turn) : 0) - p.turn;
+    const height = rear ? 0.26 : 0.28;
+    if (weight === 1) {
+      boot.rotation = pitch;
+      boot.scale.y = height;
+    } else {
+      const delta = pitch - boot.rotation;
+      boot.rotation += Math.atan2(Math.sin(delta), Math.cos(delta)) * weight;
+      boot.scale.y += (height - boot.scale.y) * weight;
+    }
+    const a = Math.cos(boot.rotation),
+      b = Math.sin(boot.rotation);
+    // The two tread points are offsets from the knee in the boot cell.
+    const toe = (rear ? 96 : 20) * boot.scale.x;
+    const sole = (rear ? 224 : 236) * boot.scale.y;
+    const kneeX = x * c + ground * s - a * toe + b * sole;
+    const kneeY = ground * c - x * s - b * toe - a * sole;
+    if (weight === 1) return this.bend(kneeX, kneeY);
+    const dx = boot.x - kneeX,
+      dy = boot.y - kneeY;
+    // Blend the free stride only above the floor, in the moving frame of the hips.
+    const sink = Math.max(0, dx * s + dy * c);
+    this.bend(
+      kneeX + (dx - s * sink) * (1 - weight),
+      kneeY + (dy - c * sink) * (1 - weight),
+    );
+  }
+
   /** The lower arm points across its cell. All other cuts hang from their upper joint. */
   solve() {
-    const { upper, lower, base, end, leg } = this;
+    const { lower, base, end, leg } = this;
     const dx = end.x - base.x,
       dy = end.y - base.y;
     const d = Math.max(1, Math.hypot(dx, dy));
@@ -66,10 +110,7 @@ class Joint {
       ((leg ? -1 : 1) * Math.sqrt(Math.max(0, bone * bone - 0.25 * d * d))) / d;
     const x = (base.x + end.x) * 0.5 - dy * bend;
     const y = (base.y + end.y) * 0.5 + dx * bend;
-    upper.position.copyFrom(base);
-    upper.rotation = Math.atan2(y - base.y, x - base.x) - DOWN;
-    upper.scale.y = Math.hypot(x - base.x, y - base.y) / (leg ? 188 : 182);
-    lower.position.set(x, y);
+    this.bend(x, y);
     lower.rotation = Math.atan2(end.y - y, end.x - x) - (leg ? DOWN : 0);
     const length = Math.hypot(end.x - x, end.y - y);
     if (leg) lower.scale.y = length / 232;
@@ -98,13 +139,15 @@ export class BeltRider {
     this.scene = scene;
     this.view.addChild(this.rider);
     const far = new Joint(art, this.rider, false, true);
-    this.legs = [
-      new Joint(art, this.rider, true, true),
-      new Joint(art, this.rider, true, false),
-    ];
-    this.rider.addChild(cut(art, 5, 'tiger trunks', 144, 92, 0.4), this.chest);
+    // The trailing thigh covers the open hem, in front of the shorts.
+    const lead = new Joint(art, this.rider, true, true);
+    this.rider.addChild(cut(art, 5, 'tiger trunks', 144, 92, 0.4));
+    const rear = new Joint(art, this.rider, true, false);
+    lead.base.set(29, 23);
+    rear.base.set(-31, 27);
+    this.legs = [lead, rear];
+    this.rider.addChild(this.chest);
     this.hair = cut(art, 3, 'blond mullet', 213, 49, 0.53);
-    this.hair.position.set(-22, -144);
     this.chest.addChild(this.hair, cut(art, 4, 'bare chest', 149, 246, 0.56));
     this.bandolier(art);
     this.chest.addChild(this.head);
@@ -152,14 +195,11 @@ export class BeltRider {
       const side = i ? -1 : 1;
       const dash = jump * march * side;
       const flail = Math.sin(0.19 * p.tick + 2 * i) * p.swing;
-      leg.base.set(29 * side, 23);
       const foot = side * (69 - 12 * tuck) + 43 * dash + flail * 36;
       const rise = 18 * Math.max(0, dash) + 38 * tuck + 17 * flail;
-      const depth = (p.ground - p.y) / p.unit - foot * Math.sin(p.turn);
-      const heel = (depth - (i ? 21 : 5)) / Math.max(0.75, Math.cos(p.turn));
-      const air = 121 - rise - 12 * p.kick;
-      leg.end.set(foot, air + (heel - air) * planted);
-      leg.solve();
+      leg.end.set(foot, 121 - rise - 12 * p.kick);
+      if (planted < 1) leg.solve();
+      if (planted > 0) leg.brace(p, i === 1, planted);
     }
   }
 
@@ -174,7 +214,8 @@ export class BeltRider {
       -0.08 + 0.15 * strain + 0.25 * p.kick + 0.24 * p.flight;
     this.hair.rotation =
       0.13 + 0.42 * p.kick + 0.61 * p.flight + 0.13 * Math.sin(t * 0.17);
-    this.hair.x = -27 - 11 * p.flight;
+    this.head.updateLocalTransform();
+    this.head.localTransform.apply(NAPE, this.hair.position);
     const face = expression(t);
     for (let i = 0; i < this.faces.length; i++) {
       const image = this.faces[i];

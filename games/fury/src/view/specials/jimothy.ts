@@ -33,7 +33,6 @@ export class Jimothy {
       stuntProp(art, 'overstuffed', this.view, i, h, label);
     this.tail = part(2, 75, 'bottlebrush');
     this.tail.anchor.set(0.28, 0.86);
-    this.tail.scale.x *= -1;
     for (let i = 0; i < 4; i++) {
       const paw = part(3, 35, 'pedal');
       paw.anchor.set(0.8, 0.28);
@@ -46,7 +45,8 @@ export class Jimothy {
 
   /** A hard skid swings the nose round, then the brush follows. @hot */
   pose(t: number, x: number, snap: number) {
-    const turn = ease.smoothstep((t - 0.44) / 0.11);
+    const skidTime = (t - 0.44) / 0.11;
+    const turn = ease.smoothstep(skidTime);
     const facing = 1 - 2 * turn;
     const skid = Math.sin(Math.PI * turn);
     const pace = 44 * t;
@@ -56,23 +56,35 @@ export class Jimothy {
     this.view.position.set(x, floor(t) + RADIUS * (1 - size));
     this.view.scale.set(size * (1 + 0.13 * skid), size * (1 - 0.16 * skid));
     this.belly.rotation = stride(t);
-    this.tail.position.set(-26 * facing, -3);
-    this.tail.rotation = -facing * (0.9 + kick * 0.29) + 0.6 * skid;
+    // The brush changes sides behind the rolling belly, just after the face.
     const lash = 1 - 2 * ease.smoothstep((t - 0.48) / 0.13);
-    this.tail.scale.x = -0.52 * lash;
+    const behind = 1 - lash * lash;
+    this.tail.position.set(-26 * lash, -3);
+    this.tail.rotation = -lash * (0.9 + kick * 0.29);
+    const curl = 0.52 - 0.26 * behind;
+    this.tail.scale.set(lash > 0 ? -curl : curl, curl);
     this.face.position.set(facing * (27 + 5 * snap), -6 + 4 * kick - 13 * skid);
     this.face.rotation = facing * (0.11 * kick + 0.21 * snap);
-    this.face.scale.set(-0.49 * facing, 0.49 * (1 + 0.12 * snap));
+    this.face.pivot.x = -16 * skid;
+    this.face.scale.set(
+      (facing > 0 ? -0.49 : 0.49) * (1 - 0.48 * skid),
+      0.49 * (1 + 0.12 * snap - 0.15 * skid),
+    );
+    // Tuck one pair under the belly while the other pair braces the turn.
+    const rear = 1 - 2 * ease.smoothstep(2 * skidTime);
+    const front = 1 - 2 * ease.smoothstep(2 * skidTime - 1);
     for (let i = 0; i < 4; i++) {
       const paw = this.paws[i];
       if (!paw) continue;
       const step = pace + i * 1.57;
+      const foot = i % 2 === 0 ? -1 : 1;
+      const plant = foot < 0 ? rear : front;
       paw.position.set(
-        (i % 2 === 0 ? -15 : 15) + 11 * Math.sin(step),
-        29 + 4 * Math.cos(step),
+        foot * 16 + 11 * Math.sin(step),
+        23 + 4 * Math.cos(step) - 21 * (1 - plant * plant),
       );
-      paw.rotation = facing * (0.15 + 0.95 * Math.sin(step));
-      paw.scale.x = -0.24 * facing;
+      paw.rotation = plant * (0.15 + 0.95 * Math.sin(step));
+      paw.scale.x = -0.24 * plant;
     }
   }
 }

@@ -24,6 +24,7 @@
       animation-name: fury-sip;
     }
     [data-cut='cup'] {
+      z-index: -1;
       animation-name: fury-hoist;
     }
     [data-cut='salute'] {

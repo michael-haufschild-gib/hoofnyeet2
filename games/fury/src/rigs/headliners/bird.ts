@@ -1,7 +1,35 @@
 import { OPENING_MARKS as MARK } from './marks';
-import { HEAVE, SNAP } from '../pony-keys';
+import { EARLY_SWEEP, HEAVE, LATE_SWEEP, SNAP } from '../pony-keys';
 import { across, heave, hinge, reveal } from '../joints';
 import type { HeadlinerPlan } from './joints';
+
+const AXLE = { x: 55, y: 12.5 };
+const DOWNSWING = [0.55, 0, 0.8, 0.5] as const;
+
+// The winding arm lifts both the wing stud and the wooden grip clear of the inventor.
+function lift(part: 'wing' | 'hammer') {
+  return [
+    heave(
+      part,
+      [0, -29],
+      [0.253, -37],
+      [0.404, -47],
+      [MARK.cuckoo.first, -2],
+      [0.55, -39],
+      [MARK.cuckoo.second + 0.002, 2],
+      [0.77, 0],
+    ),
+    across(
+      part,
+      [0, -8],
+      [0.415, -5],
+      [MARK.cuckoo.first, -11],
+      [0.548, -8],
+      [0.609, -10],
+      [0.747, 0],
+    ),
+  ];
+}
 
 /** The Early Bird rings the hind bells of doom, with an emergency spare. */
 export const ALARM: HeadlinerPlan = {
@@ -9,13 +37,13 @@ export const ALARM: HeadlinerPlan = {
   front: 1,
   joints: [
     ['clock', 'root', 0, -13, -151, 146, 1],
-    ['far', 'clock', 2, -28, 3, -136, 0, [64, 152], -0.04],
-    ['wing', 'clock', 2, 54, 9, 124, 2, [64, 152], 0.09],
+    ['far', 'clock', 2, -29.25, 6.8, -136, 0, [67, 160], -0.04],
+    ['wing', 'clock', 2, AXLE.x, AXLE.y, 124, 2, [67, 160], 0.09],
     ['beak', 'clock', 1, 26, -33, 132, 4, [138, 225]],
     ['bells', 'clock', 4, 16, 84, 174, 3],
-    ['hammer', 'clock', 5, 7, 17, 110, 5, [30, 252], 0.69],
-    // The upper brass stud stays on the crest as the lip swings off the goggles.
-    ['spare', 'beak', [null, 3], -12, -115, 113, 6, [111, 27]],
+    ['hammer', 'clock', 5, AXLE.x, AXLE.y, 110, 5, [64, 216], 0.835],
+    // Once the bell lands, the inside of its crown rocks on the goggles.
+    ['spare', 'beak', [null, 3], -12, -102, 113, 6, [111, 60]],
   ],
   feed: ['bells', 54, -23],
   bullseye: ['beak', 6, -41],
@@ -57,25 +85,8 @@ export const ALARM: HeadlinerPlan = {
       [0.734, -0.37],
       [0.812, 0],
     ),
-    heave(
-      'hammer',
-      [0, -12],
-      [0.253, -19],
-      [0.404, -29],
-      [MARK.cuckoo.first, 3],
-      [0.55, -19],
-      [MARK.cuckoo.second + 0.002, 3],
-      [0.77, 0],
-    ),
-    across(
-      'hammer',
-      [0, 31],
-      [0.415, 41],
-      [MARK.cuckoo.first, 17],
-      [0.548, 38],
-      [0.609, 16],
-      [0.747, 0],
-    ),
+    ...lift('wing'),
+    ...lift('hammer'),
     hinge(
       'bells',
       [0, -0.32],
@@ -152,18 +163,18 @@ export const ALARM: HeadlinerPlan = {
     hinge(
       'wing',
       [0, 0.52],
-      [0.18, -0.94, HEAVE],
-      [0.38, 0.65, SNAP],
+      [0.18, -0.94, LATE_SWEEP],
+      [0.38, 0.65, EARLY_SWEEP],
       [0.54, 0.29],
-      [0.76, -0.72, HEAVE],
-      [0.93, 0.64, SNAP],
+      [0.76, -0.72, LATE_SWEEP],
+      [0.93, 0.64, EARLY_SWEEP],
       [1, 0.52],
     ),
     hinge(
       'far',
       [0, -0.46],
-      [0.22, 0.97, HEAVE],
-      [0.42, -0.58, SNAP],
+      [0.22, 0.97, LATE_SWEEP],
+      [0.42, -0.58, EARLY_SWEEP],
       [0.65, 0.12],
       [0.79, 0.82],
       [1, -0.46],
@@ -182,15 +193,6 @@ export const ALARM: HeadlinerPlan = {
   // The downswing lands on the crown of the near bell. A recoil rolls
   // through the clock before the next lunge takes over both wings.
   perch: [
-    across(
-      'hammer',
-      [0, 0],
-      [0.24, 28],
-      [0.405, 1],
-      [0.7, 30],
-      [0.865, 0],
-      [1, 0],
-    ),
     heave('clock', [0, -3], [0.25, 5], [0.46, -13], [0.8, 6], [1, -3]),
     heave(
       'beak',
@@ -221,13 +223,13 @@ export const ALARM: HeadlinerPlan = {
     ),
     hinge(
       'hammer',
-      [0, 0.13],
-      [0.24, -0.72, HEAVE],
-      [0.405, 0.64, SNAP],
-      [0.52, 0.32],
-      [0.7, -0.7, HEAVE],
-      [0.865, 0.64, SNAP],
-      [1, 0.13],
+      [0, 0.105],
+      [0.24, -0.855, DOWNSWING],
+      [0.405, 1, LATE_SWEEP],
+      [0.52, 0.36],
+      [0.7, -0.835, DOWNSWING],
+      [0.865, 1, LATE_SWEEP],
+      [1, 0.105],
     ),
     heave(
       'bells',
@@ -254,14 +256,13 @@ export const ALARM: HeadlinerPlan = {
     hinge(
       'hammer',
       [0, 0],
-      [0.44, -0.47, HEAVE],
-      [0.62, 0.71, SNAP],
-      [0.79, -0.21],
+      [0.44, -0.55, HEAVE],
+      [0.62, 1.08, SNAP],
+      [0.79, -0.31],
       [1, 0],
     ),
     hinge('bells', [0, 0], [0.4, -0.19], [0.65, 0.21], [0.74, -0.31], [1, 0]),
     heave('bells', [0, 0], [0.36, -17], [0.68, 4], [1, 0]),
-    across('hammer', [0, 0], [0.43, 19], [0.65, 0], [1, 0]),
     // Hold the neck between the shoulder plates, then peck past the outgoing cog.
     hinge('beak', [0, 0], [0.5, -0.36], [0.7, 0.32], [1, 0]),
     heave(
@@ -288,10 +289,10 @@ export const ALARM: HeadlinerPlan = {
     hinge(
       'hammer',
       [0, 0],
-      [0.28, -0.87, HEAVE],
-      [0.59, 0.58, SNAP],
-      [0.78, 0.11],
-      [1, 0.51],
+      [0.28, -0.9, HEAVE],
+      [0.59, 0.97, SNAP],
+      [0.78, 0.13],
+      [1, 0.78],
     ),
     heave(
       'beak',
@@ -301,17 +302,15 @@ export const ALARM: HeadlinerPlan = {
       [0.81, 10],
       [1, 2],
     ),
-    across('hammer', [0, 0], [0.24, 39], [0.33, 40], [0.59, 1], [1, 0]),
     across('bells', [0, 0], [0.25, -20], [0.68, 25], [1, 14]),
     across('beak', [0, 0], [0.35, -14], [0.7, 13], [1, 16]),
   ],
   struck: [
     hinge('beak', [0, 0, SNAP], [0.27, -0.36], [0.61, 0.23], [1, 0]),
     hinge('hammer', [0, 0], [0.37, -0.96], [0.56, -0.13], [1, 0]),
-    across('hammer', [0, 0], [0.27, 30], [0.39, 36], [0.63, 3], [1, 0]),
     hinge('bells', [0, 0], [0.24, -0.42], [0.6, 0.38], [1, 0]),
     reveal('spare', [0, null], [0.12, 3], [0.75, null]),
-    heave('spare', [0, -34], [0.28, 11], [0.56, -9], [1, -47]),
-    hinge('spare', [0.28, 0], [0.56, 1.56], [0.75, 1.23]),
+    heave('spare', [0, -34], [0.28, 11]),
+    hinge('spare', [0.28, 0], [0.56, 2.45], [0.75, 1.97]),
   ],
 };

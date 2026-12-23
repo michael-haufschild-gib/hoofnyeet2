@@ -9,19 +9,19 @@ type Team = ReturnType<typeof riderPage>;
 type Grip = readonly [x: number, y: number, angle: number];
 const GRIPS: Record<Team, readonly [Grip, Grip, Grip]> = {
   bailiffs: [
-    [87, 116, 1.47],
+    [87, 116, 1.57],
     [90, 45, -1.9],
-    [95, 116, 2],
+    [95, 116, 2.2],
   ],
   probate: [
-    [98, 108, 2.02],
-    [94, 109, 1.21],
-    [76, 113, 1.07],
+    [98, 108, 2.38],
+    [87, 119, 2.14],
+    [105, 112, 2.08],
   ],
   eggheads: [
     [30, 93, 0.47],
     [26, 56, 0.92],
-    [59, 121, 1.02],
+    [58, 119, 1.45],
   ],
 };
 
@@ -36,6 +36,8 @@ const SEATS = [
   [0.89, -0.37, 0, 748, 375],
   [0.26, -1.17, 0, 346, 640],
 ] as const;
+// Jacket coordinates are relative to the centre of each 144 px cell.
+const SLEEVE = { x: 44, y: -17 };
 const GRAVITY = 2030;
 const BOUNCE = 0.19;
 
@@ -70,6 +72,7 @@ export class Rider {
   private phase = 0;
   private seat = 0;
   private neck = 0;
+  private readonly collar = { x: 0, y: 0 };
   private rock = 0;
   private width = 0;
   private height = 0;
@@ -143,6 +146,14 @@ export class Rider {
     this.mask.rotation = this.head.rotation;
   }
 
+  /** Both seams ride the same coat until a hard kick pulls one loose. @hot */
+  private fit() {
+    const { body } = this;
+    body.updateLocalTransform();
+    body.localTransform.apply(SLEEVE, this.arm.position);
+    body.localTransform.apply(this.collar, this.head.position);
+  }
+
   /** Elbows come up in sequence. The screaming faces follow when the hoof gets close. @hot */
   hang(s: Saddle, time: number) {
     const [across, up] = SEATS[this.seat] ?? SEATS[0];
@@ -170,10 +181,11 @@ export class Rider {
     this.scale = s.scale;
     body.position.set(0, 11 + 2 * pull);
     body.rotation = -0.18 * brace - lurch * 0.43;
-    arm.position.set(15, -3 + 3 * pull);
     arm.rotation = this.grip + 0.38 * brace - 0.95 * s.windup + 1.1 * shock;
     head.texture = fear + shock > 0.31 ? this.scream : this.scowl;
-    head.position.set(-4 + 3 * brace + 5 * shock, -10 + 2 * pull - 3 * fear);
+    this.collar.x = -8 + 4 * brace + 6 * shock;
+    this.collar.y = -46 - 4 * fear;
+    this.fit();
     head.rotation = 0.17 * brace - 0.17 * s.windup + 0.36 * fear + 0.43 * shock;
     this.loop();
   }
@@ -221,6 +233,7 @@ export class Rider {
     arm.rotation = this.shoulder + kick * (1.15 + Math.sin(24 * t) * 0.94);
     head.rotation = this.neck * (1 - kick) + kick * 0.52 * Math.cos(27 * t);
     body.rotation = this.rock * (1 - kick) + kick * 0.48 * Math.sin(19 * t);
+    this.fit();
     if (this.loose === 'none') return;
     const limb = this.loose === 'head' ? head : arm;
     const dx = this.jointX + (this.loose === 'head' ? -118 * t : 192 * t);

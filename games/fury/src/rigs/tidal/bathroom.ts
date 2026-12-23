@@ -1,7 +1,7 @@
 import { FAR_LIMB } from '../players/steps';
 import { across, heave, hinge } from '../joints';
 import type { PlayerPlan } from '../players/repertory';
-import { HEAVE, OVERSHOOT, SNAP } from '../pony-keys';
+import { HEAVE, LATE_SWEEP, OVERSHOOT, SNAP } from '../pony-keys';
 
 const whale: PlayerPlan = {
   id: 'whale',
@@ -86,7 +86,7 @@ const pelican: PlayerPlan = {
     hinge(
       'wing',
       [0, -0.65],
-      [0.28, -0.52, HEAVE],
+      [0.28, -0.52, LATE_SWEEP],
       [0.51, 1.04],
       [0.69, 0.84],
       [1, -0.65],

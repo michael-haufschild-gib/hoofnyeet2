@@ -32,16 +32,19 @@ export class StoolDragon {
     this.view.addChild(this.head);
     this.spit = stuntProp(art, 'shitstorm', this.head, 10, 120, 'hawk');
     this.spit.anchor.set(0.08, 0.5);
-    this.jaw = stuntProp(art, 'shitstorm', this.head, 9, 104, 'jut');
-    this.jaw.anchor.set(0.18, 0.38);
-    this.jaw.position.set(-29, 12);
-    // Hinge the upper skull separately from the open lower teeth.
-    this.muzzle = pictureOf(
-      art.frame(costumePath('shitstorm'), 0, 288, 144, 100),
-      138,
-    );
+    this.spit.position.set(15, 28);
+    const sheet = costumePath('shitstorm');
+    // Overlap five rows under the tongue around the hinge at (64, 112) in the skull cell.
+    this.jaw = pictureOf(art.frame(sheet, 48, 399, 60, 29), 49);
+    this.jaw.label = 'jut';
+    this.jaw.width = 92;
+    this.jaw.anchor.set(16 / 60, 1 / 29);
+    this.jaw.position.set(15, 41);
+    this.head.addChild(this.jaw);
+    this.muzzle = pictureOf(art.frame(sheet, 0, 288, 144, 116), 160);
     this.muzzle.label = 'snarl';
-    this.muzzle.anchor.set(0.37, 0.82);
+    this.muzzle.anchor.set(64 / 144, 112 / 116);
+    this.muzzle.position.copyFrom(this.jaw.position);
     this.head.addChild(this.muzzle);
     for (let i = 0; i < 4; i++) {
       const stud = pictureOf(art.stunt('corn'), 28 + 3 * i);
@@ -99,22 +102,24 @@ export class StoolDragon {
       -86 - 46 * Math.max(0, soar) - 106 * rear + 28 * (1 - grow) - 30 * pop;
     const turn = ease.smoothstep((t - 0.636) / 0.086);
     const face = turn < 0.5 ? 1 : -1;
-    const at = x - 14 + snap * face * 17 - 38 * rear + 91 * pop;
+    const yaw = 1 - 2 * turn;
+    const at = x - 14 + snap * yaw * 17 - 38 * rear + 91 * pop;
     this.snake(t, at, y, k);
     this.head.position.set(at, y);
     const spin = Math.sin(Math.PI * turn);
+    // Keep the gulp over the throat when the profile swaps sides.
+    this.head.pivot.x = this.spit.x * spin;
     this.head.scale.set(
       face * (0.86 + 0.1 * chew - 0.6 * spin) * k,
       (0.92 - 0.14 * chew) * k,
     );
-    this.head.rotation = face * (-0.09 - 0.29 * soar + 0.4 * spin - 0.35 * pop);
+    this.head.rotation = yaw * (-0.09 - 0.29 * soar + 0.4 * spin - 0.35 * pop);
     this.muzzle.rotation = -0.14 + 0.19 * chew;
-    this.jaw.rotation = 0.41 - 0.4 * chew;
-    this.jaw.y = 17 - 12 * chew;
-    this.spit.position.set(15, 28);
-    this.spit.scale.set(0.18 + 0.9 * snap, 0.23 + 0.54 * snap);
+    this.jaw.rotation = 0.01 - 0.4 * chew;
+    this.jaw.height = 49 - 8 * chew;
+    this.spit.scale.set((0.18 + 0.9 * snap) * (1 - spin), 0.23 + 0.54 * snap);
     this.spit.rotation = 0.18;
-    this.skirt.position.set(at - 24 * face, y - 6);
+    this.skirt.position.set(at - 24 * yaw, y - 6);
     this.skirt.scale.set(k);
     this.skirt.rotation = t * 18;
     this.corn(t, x, y);

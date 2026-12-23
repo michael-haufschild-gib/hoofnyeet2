@@ -86,8 +86,20 @@ export class PonyOutfit {
 
   /** The skull has no forelock, so the bridle fastens straight to its head slot. */
   handOver(drawn: Container) {
+    this.turn(0);
     if (this.gear.length) this.button(mount(drawn, 'head'), drawn);
     this.farrier?.handOver(drawn);
+  }
+
+  private turn(amount: number) {
+    if (amount === 0 && this.torso.x === 0) return;
+    this.torso.scale.x = 1 - 0.6 * amount;
+    this.torso.x = 24 * amount;
+    // The side straps recede faster than the rack across the spine.
+    const rack = this.guns?.rack;
+    if (!rack) return;
+    rack.x = (10 * amount - this.torso.x) / this.torso.scale.x;
+    rack.scale.x = (1 - 0.24 * amount) / this.torso.scale.x;
   }
 
   private dress(held: readonly PerkId[]) {
@@ -111,7 +123,7 @@ export class PonyOutfit {
     const worn = this.worn;
     this.eyes = new Bridle(worn, this.head, this.tail);
     this.straps = new Pannier(worn, this.gear, this.art, this.torso, this.tail);
-    this.guns = new Ordnance(worn, this.art, this.torso);
+    this.guns = new Ordnance(worn, this.art, this.torso, TERMINALS.beans[0]);
   }
 
   /** The steel adds height to the brim, even after it has taken a dent. */
@@ -185,7 +197,7 @@ export class PonyOutfit {
   }
 
   /** Carry the last level's kit across the cut, then fit the purchase as the new coat goes on. */
-  pose(s: FuryState, p: Pose, time: number, kick: number) {
+  pose(s: FuryState, p: Pose, time: number, kick: number, turn: number) {
     if (s.phase !== 'travel' && !sameOutfit(this.held, s.perks))
       this.dress(s.perks);
     this.farrier?.update(s, p, time);
@@ -194,6 +206,7 @@ export class PonyOutfit {
     const face = this.drawn.parent?.scale.x ?? 1;
     const jolt = this.side * face * swing(time - this.joltAt);
     const load = swing(time - s.pony.lastKick.at) - 0.8 * jolt;
+    this.turn(turn);
     this.eyes?.pose(s, time, kick, load);
     this.straps?.pose(s, time, kick, load);
     this.guns?.pose(time, kick, load);

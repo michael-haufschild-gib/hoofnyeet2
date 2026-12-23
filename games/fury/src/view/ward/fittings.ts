@@ -14,11 +14,13 @@ type Shape = readonly [
   width: number,
   height: number,
   tilt?: number,
+  anchor?: number,
 ];
 
 type Patient = ActorId | 'hogball' | 'buttercup';
 const FIT: Readonly<Partial<Record<Patient, Shape>>> = {
-  buttercup: ['fringe', 2, 16, 8, -44, 31, -0.13],
+  // Elastic hooks onto the bridle at the back of the short loop.
+  buttercup: ['fringe', 1, -4, 8, -46, 34, 0.18, 126 / 144],
   germ: ['lick', 0, 0, 0, 70, 43],
   officer: ['ears', 1, -10, 5, 39, 30, 0.08],
   stamp: ['choppers', 0, 1, 3, 61, 34],
@@ -85,9 +87,9 @@ export class FaceCover extends Sprite {
   private readonly tilt: number;
 
   constructor(art: FuryArt, shape: Shape) {
-    const [, pattern, x, y, width, height, tilt = 0] = shape;
+    const [, pattern, x, y, width, height, tilt = 0, anchor = 0.5] = shape;
     super({ texture: art.cutout('spacing', pattern), label: 'ward mask' });
-    this.anchor.set(0.5, 0.28);
+    this.anchor.set(anchor, 0.28);
     this.position.set(x, y - height * 0.22);
     this.widthFactor = width / 144;
     this.heightFactor = height / 144;
@@ -107,11 +109,11 @@ export class FaceCover extends Sprite {
   }
 
   /** Recoil is the time since the last real impact, never a beat phase. @hot */
-  breathe(time: number, recoil: number) {
-    const air = Math.sin(5.87 * time);
+  breathe(time: number, recoil: number, give = 1) {
+    const air = give * Math.sin(5.87 * time);
     const snap =
       recoil >= 0 && recoil < 0.43
-        ? Math.sin(34 * recoil) * (1 - recoil / 0.43)
+        ? give * Math.sin(34 * recoil) * (1 - recoil / 0.43)
         : 0;
     this.rotation = this.tilt + 0.16 * snap;
     this.scale.set(

@@ -16,8 +16,8 @@ import { ponyPoseLayer } from '../../rigs/pony-layer';
 import { demolitionResult, workshopTick } from '../../sim/demolition';
 import { STEP } from '../../sim/tuning';
 import type { FuryEvent, FuryState, Side } from '../../sim/types/types';
-import type { FuryArt } from '../art';
-import { PonyArt } from '../pony/coats';
+import type { PonyArt } from '../pony/coats';
+import { tetherTail } from '../pony/extras';
 import { PonyMoves } from '../pony/moves';
 import { PonyPortrait } from '../pony/portrait';
 import { HoofMark, StrikingHoof } from '../pony/strike';
@@ -42,8 +42,9 @@ function joints(rig: Rig) {
     chin: channelAt(rig, 'head', 'y'),
     nod: channelAt(rig, 'head', 'rotate'),
     shift: channelAt(rig, 'body', 'x'),
-    tail: channelAt(rig, 'tail', 'x'),
-    whip: channelAt(rig, 'tail', 'rotate'),
+    tailX: channelAt(rig, 'tail', 'x'),
+    tailY: channelAt(rig, 'tail', 'y'),
+    tailTurn: channelAt(rig, 'tail', 'rotate'),
     pitch: channelAt(rig, 'body', 'rotate'),
     rear: channelAt(rig, 'body', 'y'),
     face: slotAt(rig, 'head'),
@@ -96,10 +97,9 @@ export class ScrapBuck {
   private readonly at = { [-1]: -1, 1: -1 };
   private lead: Side = -1;
 
-  constructor(art: FuryArt, rig: Rig) {
+  constructor(images: PonyArt, rig: Rig) {
     this.rig = rig;
     this.joints = joints(rig);
-    const images = new PonyArt(art, null);
     this.pose = createPose(rig);
     this.moves = new PonyMoves(rig);
     this.stance = ponyPoseLayer(rig);
@@ -120,6 +120,7 @@ export class ScrapBuck {
     this.lead = ev.side;
     this.at[ev.side] = s.time;
     this.moves.attacks.kick(s, ev);
+    this.portrait.buck(s.time);
   }
 
   private glance(s: FuryState) {
@@ -172,8 +173,10 @@ export class ScrapBuck {
     steer(p, j.neck, 32 * profile, air);
     steer(p, j.chin, -40, air);
     steer(p, j.nod, -0.63 * profile, air);
-    steer(p, j.tail, -59 * profile, air);
-    steer(p, j.whip, 1.02 * profile, air);
+    // Bring the root, 16 px to the right of the curl, onto the centreline
+    // before the flip. The hair trails the push and rises clear of the shoes.
+    steer(p, j.tailX, -16, turn * air);
+    steer(p, j.tailTurn, (0.35 + 0.84 * rise) * profile, air);
     if (air > 0.45) p.attachment[j.face] = j.flying;
     for (const leg of j.legs) {
       const hip = (p.local[leg.x] ?? 0) * profile + leg.across * turn * v.side;
@@ -207,12 +210,13 @@ export class ScrapBuck {
     this.stance(this.rig, this.pose, this.input);
     this.glance(s);
     if (v.rise || v.crouch) this.bound(v);
+    tetherTail(this.joints, this.pose);
     this.portrait.take.stage(s, this.pose, t);
     this.ground(this.pose, false);
     this.plant(t, v, this.lead, this.near);
     this.plant(t, v, this.lead === 1 ? -1 : 1, this.far);
     this.rigView.apply(this.pose);
-    this.portrait.draw(s, this.pose, t, v.side);
+    this.portrait.draw(s, this.pose, t, v.side, 0);
   }
 
   dispose() {

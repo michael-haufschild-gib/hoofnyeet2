@@ -46,6 +46,29 @@ function launch(r: Ring) {
   r.frame();
 }
 
+void test('the tail stays on the rump across the roof, passing through the centre at each turn', async (t) => {
+  const r = await demolitionRing(t);
+  const torso = actor(r, 'torso');
+  const tail = actor(r, 'tail');
+  const dock = () => torso.toLocal({ x: 16, y: -16 }, tail);
+  for (let pass = 0; pass < 2; pass++) {
+    launch(r);
+    let last = dock();
+    assert.ok(Math.abs(last.x + 47) < 0.01, String(last.x));
+    for (let i = 1; i <= DEMOLITION_FLIGHT; i++) {
+      r.step();
+      r.frame();
+      const root = dock();
+      // Only the 1.2-unit breath of the painted belly moves past the root.
+      assert.ok(root.y >= -17.01 && root.y <= -15.79, String(root.y));
+      assert.ok(Math.abs(root.x - last.x) < 8, String(root.x - last.x));
+      if (i === DEMOLITION_FLIGHT / 2) assert.ok(Math.abs(root.x) < 0.01);
+      last = root;
+    }
+    assert.ok(Math.abs(last.x + 47) < 0.01, String(last.x));
+  }
+});
+
 void test('a pair of taps plants both rear shoes in one moving panel and the only Buttercup stays put until it breaks', async (t) => {
   const r = await demolitionRing(t);
   const workshop = actor(r, 'workshop');

@@ -120,7 +120,10 @@ function retryStamps(r: Rig) {
 }
 
 /** The tail is painted about its centre, with the root 16 px to the right and 16 up. */
-function tetherTail(at: ExtraTargets, p: Pose) {
+export function tetherTail(
+  at: Pick<ExtraTargets, 'tailX' | 'tailY' | 'tailTurn'>,
+  p: Pose,
+) {
   const turn = p.local[at.tailTurn] ?? 0;
   const sin = dmath.sin(turn);
   const oneMinusCos = 1 - dmath.cos(turn);

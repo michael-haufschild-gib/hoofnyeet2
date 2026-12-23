@@ -19,8 +19,13 @@ import {
 import { stepOnce } from '../support/fury-bot';
 import { findPerformer, sparringRing } from './rehearsal';
 
-function crossing(stop: number, seed: number) {
-  const { s, host } = bossBout(stop, seed);
+function crossing(stop: number, seed: number, role: 'lead' | 'guest' = 'lead') {
+  const { s, host: lead } = bossBout(stop, seed);
+  const host =
+    role === 'lead'
+      ? lead
+      : s.enemies.find((e) => e.kind === 'boss' && e !== lead);
+  if (!host) assert.fail('Missing guest');
   if (!hasAct(host.actor)) assert.fail(host.actor);
   firstExchange(s, host);
   while (host.ammo && s.step < 300) stepOnce(s);
@@ -29,13 +34,13 @@ function crossing(stop: number, seed: number) {
   const at = s.time;
   flipOver(host, at, span, PERCH);
   host.next = at + span;
-  const act = new HeadlinerPerformance(host.actor);
+  const act = new HeadlinerPerformance(host.actor, role === 'guest');
   const draw = (p: number) => act.update(s, host, at + p * span);
   return { act, draw, span, side: host.side, host, s };
 }
 
-// Measure the centre of the paint. Many props have a handle at the very edge of the cell.
-function part(act: HeadlinerPerformance, name: string) {
+// Measure a mark on the paint. Many props have a handle at the very edge of the cell.
+function part(act: HeadlinerPerformance, name: string, u = 144, v = 144) {
   const { rig, skin, pose } = act;
   const slot = rig.slotIndex.get(name);
   if (slot === undefined) assert.fail(name);
@@ -46,9 +51,11 @@ function part(act: HeadlinerPerformance, name: string) {
     offset,
     offset + POSE_STRIDE,
   );
-  const dx = (0.5 - cel.pivot[0]) * cel.w;
-  const dy = (0.5 - cel.pivot[1]) * cel.h;
+  const dx = (u / 288 - cel.pivot[0]) * cel.w;
+  const dy = (v / 288 - cel.pivot[1]) * cel.h;
   return {
+    pinX: x,
+    pinY: y,
     x: x + dx * a + dy * c,
     y: y + dx * b + dy * d,
     width: Math.hypot(a, b),
@@ -142,6 +149,49 @@ void test('the pilot looks across first, the saucer banks next and the udder com
   );
   assert.deepEqual(poses(0.42), [far[0], start[1], start[2]]);
   assert.deepEqual(poses(0.58), [far[0], far[1], start[2]]);
+});
+
+void test('the clock turns across either rail without letting the mallet slide or either wing jump past its stud', () => {
+  for (const seed of [35, 42]) {
+    const { act, draw, side } = crossing(24, seed, 'guest');
+    assert.equal(side, seed === 35 ? 1 : -1);
+    draw(0);
+    let last = part(act, 'wing');
+    let far = part(act, 'far');
+    for (let i = 1; i <= 120; i++) {
+      draw(i / 120);
+      const wing = part(act, 'wing');
+      const back = part(act, 'far');
+      const grip = part(act, 'hammer');
+      assert.ok(
+        Math.hypot(wing.pinX - grip.pinX, wing.pinY - grip.pinY) < 0.01,
+      );
+      assert.ok(Math.hypot(wing.pinX - last.pinX, wing.pinY - last.pinY) < 3);
+      assert.ok(Math.hypot(back.pinX - far.pinX, back.pinY - far.pinY) < 3);
+      last = wing;
+      far = back;
+    }
+  }
+});
+
+void test('a worn piano crossing either way keeps its lid bolted down and sweeps the fingers over the keys without swapping ends', () => {
+  for (const seed of [1, 11]) {
+    const { act, draw, host, side } = crossing(2, seed);
+    assert.equal(side, seed === 1 ? 1 : -1);
+    host.hp = 1;
+    draw(0);
+    const fingertip = () => part(act, 'hand', 248, 166);
+    let last = fingertip();
+    for (let i = 1; i <= 120; i++) {
+      draw(i / 120);
+      const hinge = part(act, 'case', 43, 22);
+      const lid = part(act, 'lid');
+      assert.ok(Math.hypot(lid.pinX - hinge.x, lid.pinY - hinge.y) < 1);
+      const tip = fingertip();
+      assert.ok(Math.hypot(tip.x - last.x, tip.y - last.y) < 5);
+      last = tip;
+    }
+  }
 });
 
 void test('the film reel and coffin swing through the air without swapping ends in one draw', () => {

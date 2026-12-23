@@ -1,7 +1,7 @@
 import { across, heave, hinge } from '../joints';
 import type { PlayerPlan } from '../players/repertory';
 import { FAR_LIMB, springboard, tread } from '../players/steps';
-import { HEAVE, OVERSHOOT, SNAP } from '../pony-keys';
+import { HEAVE, LATE_SWEEP, OVERSHOOT, SNAP } from '../pony-keys';
 
 const soggy: PlayerPlan = {
   id: 'soggy',
@@ -111,7 +111,7 @@ const bellyFlop: PlayerPlan = {
     hinge('briefs', [0, 0.11], [0.39, -0.14], [0.83, 0.16], [1, 0.11]),
     hinge(
       'wing',
-      [0, -0.59, HEAVE],
+      [0, -0.59, LATE_SWEEP],
       [0.44, 0.89],
       [0.62, 0.64],
       [0.9, -0.71],

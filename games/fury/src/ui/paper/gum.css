@@ -18,6 +18,7 @@
   aspect-ratio: 1;
   background: var(--paper-face) right bottom / 300% 200%;
   transform-origin: 94% 62%;
+  translate: 1.5% 2%;
   animation: fury-chomp 0.49s ease-out;
 }
 
@@ -36,7 +37,7 @@
 .fury-gum svg {
   z-index: -1;
   position: absolute;
-  inset: 6% 0 -6%;
+  inset: 2.5% 0 -2.5%;
   filter: drop-shadow(0 0.08em #17041d52);
   height: 100%;
   width: 100%;
@@ -56,13 +57,13 @@
 
 @keyframes fury-chomp {
   0% {
-    transform: rotate(-8deg);
+    rotate: -8deg;
   }
   47% {
-    transform: rotate(4deg);
+    rotate: 4deg;
   }
   74% {
-    transform: rotate(-2deg);
+    rotate: -2deg;
   }
 }
 
@@ -90,6 +91,9 @@
 @media (prefers-reduced-motion: no-preference) {
   .fury-gum i {
     background: none;
+    animation:
+      fury-chomp 0.49s ease-out,
+      fury-bubble-blow 3.85s ease-in-out infinite;
   }
   .fury-gum i::before,
   .fury-gum i::after {
@@ -98,30 +102,50 @@
     inset: 0;
     background: var(--paper-face) right bottom / 300% 200% no-repeat;
   }
+  /* Both ears and the chin strap move with the lips. Only the curls below the ear trail the turn. */
   .fury-gum i::before {
-    clip-path: polygon(0 0, 42% 0, 43% 36%, 41% 57%, 58% 91%, 56% 100%, 0 100%);
-    transform-origin: 38% 47%;
+    clip-path: polygon(
+      0 60%,
+      9% 58%,
+      18% 49%,
+      29% 49%,
+      34% 68%,
+      43% 76%,
+      49% 79%,
+      54% 82%,
+      54% 100%,
+      0 100%
+    );
+    transform-origin: 32% 60%;
     animation: fury-gum-mane 3.85s ease-in-out infinite;
   }
   .fury-gum i::after {
     clip-path: polygon(
-      23% 0,
+      0 0,
       100% 0,
       100% 100%,
-      49% 100%,
-      35% 55%,
-      36% 33%,
-      22% 23%
+      53% 100%,
+      53% 80%,
+      47% 80%,
+      41% 78%,
+      36% 74%,
+      29% 72%,
+      26% 69%,
+      24% 65%,
+      23% 60%,
+      24% 55%,
+      22% 54%,
+      16% 56%,
+      10% 59%,
+      0 59%
     );
-    transform-origin: 90% 58%;
-    animation: fury-bubble-blow 3.85s ease-in-out infinite;
   }
   .fury-gum svg {
     transform-origin: left 52%;
     animation: fury-bubble-tug 3.85s ease-in-out infinite;
   }
+  .fury-paused:has(dialog[open]) .fury-gum i,
   .fury-paused:has(dialog[open]) .fury-gum i::before,
-  .fury-paused:has(dialog[open]) .fury-gum i::after,
   .fury-paused:has(dialog[open]) .fury-gum svg {
     animation-play-state: paused;
   }
@@ -155,22 +179,22 @@
 @keyframes fury-gum-mane {
   0%,
   100% {
-    transform: rotate(-1deg);
+    transform: skewX(1deg);
   }
   22% {
-    transform: rotate(-6deg);
+    transform: skewX(6deg);
   }
   32% {
-    transform: rotate(8deg);
+    transform: skewX(-8deg);
   }
   47% {
-    transform: rotate(-3deg);
+    transform: skewX(3deg);
   }
   57% {
-    transform: rotate(3deg);
+    transform: skewX(-3deg);
   }
   76% {
-    transform: rotate(-2deg);
+    transform: skewX(2deg);
   }
 }
 

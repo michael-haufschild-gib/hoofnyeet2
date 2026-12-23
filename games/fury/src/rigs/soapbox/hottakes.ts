@@ -3,10 +3,10 @@ import { LAYOFF } from './layoff';
 import { stretch } from '../matinee/shape';
 import type { PlayerPlan } from '../players/repertory';
 import { FAR_LIMB, tread } from '../players/steps';
-import { HEAVE, OVERSHOOT, SNAP } from '../pony-keys';
+import { EARLY_SWEEP, HEAVE, LATE_SWEEP, OVERSHOOT, SNAP } from '../pony-keys';
 
-// The brim is painted on the face. Telescope the felt behind it and let
-// the hammer drive the whole ridiculous crown back under the hatband.
+// Seat the felt at the top of the painted hatband. At rest its half-height
+// crown covers the original exactly, so only the wool grows as he objects.
 const moderator: PlayerPlan = {
   id: 'moderator',
   facing: -1,
@@ -16,9 +16,9 @@ const moderator: PlayerPlan = {
   joints: [
     ['belly', 'root', 0, 4, 3, 72, 3],
     ['fedora', 'belly', 1, -12, -19, 69, 4, [176, 202]],
-    ['felt', 'fedora', 5, -6, -30, 34, 3, [144, 288]],
-    ['correction', 'belly', 4, -30, 9, -26, 5, [113, 272], 1.33],
-    ['banhammer', 'belly', 3, 29, 8, 55, 2, [193, 212], 1.37],
+    ['felt', 'fedora', 5, -5.75, -35, 34.5, 5, [144, 288]],
+    ['correction', 'belly', 4, -22, 10, -26, 2, [113, 272], -1.42],
+    ['banhammer', 'belly', 3, 21, 8, 55, 2, [193, 212], 1.37],
     ['highTop', 'root', 2, 16, 19, 34, 1, [166, 44]],
     ['trainer', 'root', 2, -10, 19, 34, 0, [166, 44], 0, FAR_LIMB],
   ],
@@ -71,9 +71,9 @@ const moderator: PlayerPlan = {
     hinge(
       'banhammer',
       [0, -0.09],
-      [0.21, 0.54, HEAVE],
+      [0.21, 0.54, LATE_SWEEP],
       [0.38, -0.87],
-      [0.46, -1.02, SNAP],
+      [0.46, -1.02, EARLY_SWEEP],
       [0.64, 0.48],
       [0.8, 0.02],
       [1, -0.09],
@@ -89,7 +89,7 @@ const moderator: PlayerPlan = {
       [0.9, -0.17],
       [1, 0.09],
     ),
-    across('fedora', [0, 0], [0.3, 6], [0.66, -5], [0.9, -3], [1, 2]),
+    across('fedora', [0, 0], [0.3, 6], [0.66, 11], [0.9, 9], [1, 2]),
     hinge(
       'fedora',
       [0, 0],
@@ -98,7 +98,7 @@ const moderator: PlayerPlan = {
       [0.88, -0.42],
       [1, 0.06],
     ),
-    heave('fedora', [0, 0], [0.26, -3], [0.78, 3], [0.88, 3], [1, 0]),
+    heave('fedora', [0, 0], [0.26, -3], [0.78, -4], [0.88, -2], [1, 0]),
     stretch(
       'felt',
       'scaleY',
@@ -110,26 +110,26 @@ const moderator: PlayerPlan = {
       [1, 0.5],
     ),
     // One unsolicited point of order. The foam hand folds into his lap as the mallet falls.
-    across('correction', [0, 0], [0.2, -3], [0.4, -9], [0.77, -10], [1, 1]),
-    heave('correction', [0, 0], [0.18, 3], [0.4, -5], [0.73, -3], [1, 0]),
+    across('correction', [0, 0], [0.2, -1], [0.4, -8], [0.77, -8], [1, 0]),
+    heave('correction', [0, 0], [0.18, 1], [0.4, -9], [0.73, -9], [1, 1]),
     hinge(
       'correction',
       [0, 0],
-      [0.21, 0.26],
-      [0.42, -1.56],
-      [0.58, -1.69],
-      [0.8, -1.82],
-      [1, 0.17],
+      [0.21, 0.15],
+      [0.42, 0.99],
+      [0.58, 1.07],
+      [0.8, 0.87],
+      [1, -0.12],
     ),
     stretch(
       'correction',
       'scaleY',
       [0, 1.23],
-      [0.46, 1.68],
-      [0.87, 1.59],
+      [0.46, 1.8],
+      [0.87, 1.68],
       [1, 1.2],
     ),
-    across('banhammer', [0, 0], [0.4, 3], [0.72, 0], [0.9, -3], [1, -11]),
+    across('banhammer', [0, 0], [0.4, 1], [0.72, 0], [0.9, 0], [1, -3]),
     heave(
       'banhammer',
       [0, 0],

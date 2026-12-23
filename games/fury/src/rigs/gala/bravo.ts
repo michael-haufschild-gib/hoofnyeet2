@@ -1,7 +1,7 @@
 import { across, heave, hinge } from '../joints';
 import type { PlayerPlan } from '../players/repertory';
 import { FAR_LIMB, springboard, tread } from '../players/steps';
-import { HEAVE, OVERSHOOT, SNAP } from '../pony-keys';
+import { EARLY_SWEEP, HEAVE, LATE_SWEEP, OVERSHOOT, SNAP } from '../pony-keys';
 
 const bell: PlayerPlan = {
   id: 'bell',
@@ -57,17 +57,23 @@ const ramMaestro: PlayerPlan = {
     heave('baa', [0, 2], [0.27, -4], [0.52, 1], [0.76, -2], [1, 2]),
     hinge(
       'baton',
-      [0, 0.35, HEAVE],
+      [0, 0.35, LATE_SWEEP],
       [0.28, 1.3],
       [0.56, 0.54],
       [0.75, 0.98],
       [1, 0.35],
     ),
-    hinge('knuckle', [0, -0.84], [0.49, 0.56, SNAP], [0.72, -0.54], [1, -0.84]),
+    hinge(
+      'knuckle',
+      [0, -0.84],
+      [0.49, 0.56, EARLY_SWEEP],
+      [0.72, -0.54],
+      [1, -0.84],
+    ),
   ],
   near: [
     hinge('baa', [0, 0], [0.55, 0.23, HEAVE], [1, -0.22]),
-    hinge('baton', [0, 0], [0.65, 0.23, SNAP], [1, -0.52]),
+    hinge('baton', [0, 0], [0.65, 0.23, EARLY_SWEEP], [1, -0.52]),
     hinge('knuckle', [0, 0], [1, -0.33]),
     across('baa', [0, 0], [0.4, 4, OVERSHOOT], [1, -8]),
   ],

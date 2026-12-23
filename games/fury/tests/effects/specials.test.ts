@@ -177,6 +177,52 @@ void test('Assquake lands both cheeks on tick 39 then separates the sheep, door,
   assert.equal(part('aftershock').visible, false);
 });
 
+void test('the golden boots swing behind the cheeks around fixed hips through lift, impact and recoil', (t) => {
+  const { decor, art, part } = rehearsal(t);
+  const act = new Aftershock(decor, art);
+  const cheeks = part('cheeks');
+  const left = part('left stirrup');
+  const right = part('right stirrup');
+  const hips = cheeks.parent;
+  if (!hips) throw new Error('Missing statue');
+  assert.ok(hips.getChildIndex(left) < hips.getChildIndex(cheeks));
+  assert.ok(hips.getChildIndex(right) < hips.getChildIndex(cheeks));
+  const range = [];
+  for (const tick of [126, 141, 153, 159, 170, 184]) {
+    act.seek(tick, 310, QUAKE, true);
+    const a = hips.toLocal(left.getGlobalPosition());
+    const b = hips.toLocal(right.getGlobalPosition());
+    assert.ok(Math.hypot(a.x + 70, a.y + 17) < 0.01);
+    assert.ok(Math.hypot(b.x - 70, b.y + 17) < 0.01);
+    assert.equal(left.rotation, -right.rotation);
+    range.push(left.rotation);
+  }
+  assert.ok(Math.max(...range) - Math.min(...range) > 1.9);
+});
+
+void test('the occupied door covers the newspaper and the sheep until it pivots clear on its brass hinges', (t) => {
+  const { decor, art, part } = rehearsal(t);
+  const act = new Aftershock(decor, art);
+  const booth = part('occupied');
+  const door = part('hinge');
+  const face = part('face');
+  const paper = part('gazette');
+  const seat = part('porcelain');
+  for (const tick of [125, 132, 148, 154, 159, 166]) {
+    act.seek(tick, 290, QUAKE, true);
+    const pin = booth.toLocal(door.getGlobalPosition());
+    assert.ok(Math.hypot(pin.x - 9, pin.y + 72) < 0.01);
+    if (tick <= 148) {
+      for (const inside of [paper, face, seat]) {
+        const x = door.toLocal(inside.getGlobalPosition()).x;
+        assert.ok(x > -60 && x < -30);
+      }
+    } else {
+      assert.ok(door.toLocal(face.getGlobalPosition()).x > 40);
+    }
+  }
+});
+
 void test('Assquake keeps the same flight after skipped frames and clears flying props on death or a fresh move', (t) => {
   const { decor, art, part } = rehearsal(t);
   const act = new Aftershock(decor, art);
@@ -246,6 +292,33 @@ void test('Dung Fu kicks both ways from the banked track and responds to each pa
   duet.visible = false;
   assert.deepEqual([act.visible, cuts.visible], [false, false]);
   assert.equal(decor.children.length, 1);
+});
+
+void test('the Dung Fu jaws stay hinged and the fire arc follows the parry through the return turn', (t) => {
+  const stage = rehearsal(t);
+  const duet = new BlackBelt(stage, stage.art);
+  duet.visible = true;
+  const read = (tick: number, parry: number) => {
+    const u = tick / SPECIAL_TICKS.dung;
+    duet.pose(u, specialReach('dung', u), 640, parry, 0);
+    const mouth = { x: 0, y: 0 };
+    assert.equal(duet.swallow(-1, mouth), true);
+    const chin = stage.part('jut').getGlobalPosition();
+    const cheek = stage.part('snarl').getGlobalPosition();
+    assert.ok(Math.hypot(chin.x - cheek.x, chin.y - cheek.y) < 0.001);
+    return {
+      mouth,
+      wheel: stage.part('fire wheel').x,
+      facing: Math.sign(stage.part('snout').scale.x),
+    };
+  };
+  for (const parry of [0, 1]) {
+    const a = read(77, parry);
+    const b = read(78, parry);
+    assert.equal(b.facing, -a.facing);
+    assert.ok(Math.hypot(b.mouth.x - a.mouth.x, b.mouth.y - a.mouth.y) < 9);
+    assert.ok(Math.abs(b.wheel - a.wheel) < 6);
+  }
 });
 
 void test('Dung Fu transfers both fighters to hinged jaws that carry the outer strike back home', (t) => {

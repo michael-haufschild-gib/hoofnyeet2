@@ -4,7 +4,9 @@
  */
 
 import {
+  EARLY_SWEEP,
   HEAVE,
+  LATE_SWEEP,
   OVERSHOOT,
   type PonyMoveKeys,
   ponyClip,
@@ -128,6 +130,9 @@ const HEAD_ON: PonyMoveKeys = {
   },
 };
 
+// Head and tail lead the turn, then unwind as the shoulders catch up.
+const FLICK = [0.11, 0, 0.22, 1.4] as const;
+
 /**
  * Victory: a crouch on bent knees to gather, then up on the hind legs
  * pawing the air with a grin, and down onto the forehooves with a stomp
@@ -138,7 +143,7 @@ const VICTORY: PonyMoveKeys = {
   rotate: {
     body: [
       [0, 0, SWING],
-      [0.11, 0.05, HEAVE],
+      [0.11, 0.05, LATE_SWEEP],
       [0.28, -0.8, SWING],
       [0.36, -0.72, SWING],
       [0.62, -0.75, HEAVE],
@@ -148,27 +153,27 @@ const VICTORY: PonyMoveKeys = {
     ],
     head: [
       [0, 0, SWING],
-      [0.11, 0.1, SNAP],
+      [0.11, 0.1, FLICK],
       [0.3, 0.45, SWING],
       [0.4, 0.25, SWING],
-      [0.62, 0.35, SNAP],
+      [0.62, 0.35, FLICK],
       [0.8, -0.12, SWING],
       [0.9, 0.04, SWING],
       [1, 0],
     ],
     tail: [
       [0, 0, SWING],
-      [0.12, -0.1, SNAP],
+      [0.12, -0.1, FLICK],
       [0.32, 0.95, SWING],
       [0.45, 0.75, SWING],
-      [0.62, 0.85, SNAP],
+      [0.62, 0.85, FLICK],
       [0.8, -0.3, SWING],
       [0.92, 0.1, SWING],
       [1, 0],
     ],
     frontLeg1: [
       [0, 0, SWING],
-      [0.11, -0.05, SNAP],
+      [0.11, -0.05, EARLY_SWEEP],
       [0.3, -0.7, SWING],
       [0.4, -1.3, SWING],
       [0.5, -0.7, SWING],
@@ -179,7 +184,7 @@ const VICTORY: PonyMoveKeys = {
     ],
     frontLeg2: [
       [0, 0, SWING],
-      [0.11, -0.05, SNAP],
+      [0.11, -0.05, EARLY_SWEEP],
       [0.3, -1.3, SWING],
       [0.4, -0.7, SWING],
       [0.5, -1.3, SWING],
@@ -188,18 +193,21 @@ const VICTORY: PonyMoveKeys = {
       [0.8, 0.06, SWING],
       [1, 0],
     ],
+    // Both heels counter the little rock forward at the top of the rear.
     backLeg1: [
       [0, 0, SWING],
-      [0.11, -0.05, HEAVE],
+      [0.11, -0.05, LATE_SWEEP],
       [0.28, 0.85, SWING],
+      [0.36, 0.73, SWING],
       [0.62, 0.78, HEAVE],
       [0.78, 0, SWING],
       [1, 0],
     ],
     backLeg2: [
       [0, 0, SWING],
-      [0.11, -0.05, HEAVE],
+      [0.11, -0.05, LATE_SWEEP],
       [0.28, 1.25, SWING],
+      [0.36, 1.13, SWING],
       [0.62, 1.2, HEAVE],
       [0.78, 0, SWING],
       [1, 0],
@@ -208,7 +216,7 @@ const VICTORY: PonyMoveKeys = {
   x: {
     body: [
       [0, 0, SWING],
-      [0.11, 0, HEAVE],
+      [0.11, 0, [0.52, 0, 0.91, 0.8]],
       [0.28, -12, SWING],
       [0.62, -12, HEAVE],
       [0.78, 0, SWING],

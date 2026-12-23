@@ -207,12 +207,14 @@ function Leg({ p, front, near }: { p: Pony; front: boolean; near: boolean }) {
   const d = attachAt(start, 32, -42);
   const e = attachAt(mid, -23, 0);
   const f = attachAt(mid, 23, 0);
+  // Keep the cap in the fill, but break the ink where the near leg meets the barrel.
+  const shin = `M${b.x} ${b.y}Q${f.x} ${f.y} ${right.x} ${right.y}L${left.x} ${left.y}Q${e.x} ${e.y} ${a.x} ${a.y}`;
   return (
     <g>
       <path
-        d={`M${a.x} ${a.y}C${c.x} ${c.y} ${d.x} ${d.y} ${b.x} ${b.y}
-        Q${f.x} ${f.y} ${right.x} ${right.y}L${left.x} ${left.y}Q${e.x} ${e.y} ${a.x} ${a.y}Z`}
-        fill={near ? 'url(#cel-cream)' : 'url(#cel-shade)'}
+        d={`${shin}C${c.x} ${c.y} ${d.x} ${d.y} ${b.x} ${b.y}Z`}
+        fill={near ? 'url(#cel-leg)' : 'url(#cel-shade)'}
+        stroke={near ? 'none' : undefined}
       />
       <path
         d={`M${a.x} ${a.y}Q${e.x} ${e.y} ${left.x} ${left.y}L${ankle.x} ${ankle.y}Q${x} ${y} ${a.x} ${a.y}Z`}
@@ -220,13 +222,15 @@ function Leg({ p, front, near }: { p: Pony; front: boolean; near: boolean }) {
         opacity=".4"
         stroke="none"
       />
-      <path
-        transform={placeCel(start)}
-        d="M-15 -17Q6 -32 17 -10"
-        stroke="#ffffc5"
-        strokeWidth="5"
-        fill="none"
-      />
+      {near && (
+        <>
+          <path d={shin} fill="none" />
+          <g transform={placeCel(start)} fill="none">
+            <path d="M-33 0C-33 -14 -27 -24 -17 -28M33 0Q33 -7 31 -12" />
+            <path d="M-20 3Q-19 -10 -11 -13" stroke="#ffffc5" strokeWidth="5" />
+          </g>
+        </>
+      )}
       <g transform={placeCel(foot)}>
         <use href="#cel-toe" />
         <g transform={`scale(1 ${foot.sole})`}>
@@ -239,7 +243,7 @@ function Leg({ p, front, near }: { p: Pony; front: boolean; near: boolean }) {
           />
         </g>
         <path
-          d="M-23 -42L-9 -36L-13 -46L7 -38L4 -48L24 -40L19 -55L-20 -55Z"
+          d="M-23 -42L-9 -36L-13 -46L7 -38L4 -48L24 -40Q11 -63 -23 -42Z"
           fill={near ? '#fca776' : '#aa4547'}
           stroke="none"
         />

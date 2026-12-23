@@ -34,17 +34,20 @@ export class BlackBeltTwin {
     this.fist.anchor.set(0.13, 0.58);
     part(0, 127, 'belt').position.set(0, -12);
     this.quiet = part(1, 58, 'grit');
-    this.shout = part(2, 65, 'kiai');
-    this.hand.position.set(-24, 20);
+    this.shout = part(2, 61, 'kiai');
+    // Keep the pupils on the same line when the jaw drops.
+    this.quiet.anchor.set(76 / 144, 60 / 144);
+    this.shout.anchor.set(73 / 144, 44 / 144);
     this.view.addChild(this.hand);
     this.hand.addChild(this.twirl);
     const handle = stuntProp(art, 'shitstorm', this.twirl, 6, 51, 'handle');
-    handle.anchor.set(0.47, 0.79);
+    handle.anchor.set(62 / 144, 112 / 144);
     handle.rotation = -0.17;
     this.tip = stuntProp(art, 'shitstorm', this.twirl, 6, 60, 'corn');
-    this.tip.anchor.set(0.43, 0.9);
-    this.tip.position.set(0, -37);
+    this.tip.anchor.set(62 / 144, 133 / 144);
+    this.tip.position.set(-0.5, -37);
     this.scarf = stuntProp(art, 'shitstorm', this.hand, 4, 53, 'grip');
+    this.scarf.anchor.set(93 / 144, 68 / 144);
     this.scarf.scale.x *= -1;
   }
 
@@ -66,8 +69,8 @@ export class BlackBeltTwin {
     this.scythe.alpha = 0.53 + 0.46 * punch;
     this.quiet.visible = punch < 0.57;
     this.shout.visible = !this.quiet.visible;
-    this.quiet.position.set(9 + 4 * leap, 11);
-    this.shout.position.set(12 + 5 * leap, 14);
+    this.quiet.position.set(10 + 4 * leap + 2 * punch, 6 - 5 * punch);
+    this.shout.position.copyFrom(this.quiet.position);
     this.tails.rotation = 0.18 + 0.25 * Math.sin(47 * t);
     this.tails.scale.x = 0.4 + leap * 0.31;
     this.ankle.rotation = 0.84 - 1.23 * Math.max(0, -kick);
@@ -75,8 +78,8 @@ export class BlackBeltTwin {
     this.fist.x = 19 + 16 * punch;
     this.fist.scale.x = 0.25 + 0.36 * punch;
     this.fist.rotation = 0.25 - 0.48 * punch;
-    this.hand.y = 16 + 12 * Math.cos(t * 35);
-    this.hand.x = -31 - 9 * punch;
+    this.hand.y = 15 + 12 * Math.cos(t * 35);
+    this.hand.x = -39 - 9 * punch;
     this.scarf.rotation = -0.42 * kick;
     this.twirl.rotation = -35 * t;
     this.tip.rotation = 0.57 + 0.29 * Math.sin(39 * t);

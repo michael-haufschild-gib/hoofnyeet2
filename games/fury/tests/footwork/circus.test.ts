@@ -70,6 +70,64 @@ void test('the seal balances three screaming heads above a rolling ball planted 
   }
 });
 
+void test('the three screaming mouths cover the painted teeth and leave every eye visible as the seal juggles', async (t) => {
+  const { show, draw, find } = await bigTop(t);
+  show.start('LLRRX.LL', 1, true);
+  for (const tick of [97, 101, 105, 109, 113, 117, 121, 125, 129, 133, 137]) {
+    draw(tick);
+    for (const [label, lipX, lipY, eyeX, eyeY] of [
+      ['clown head', 142, 167, 133, 116],
+      ['assistant head', 143, 93, 166, 76],
+      ['barker head', 151, 159, 149, 122],
+    ] as const) {
+      const cut = find(label);
+      const jaw = cut.parent?.getChildByLabel('screaming mouth');
+      const plate = cut.children[0];
+      if (!jaw || !plate) assert.fail('missing part of ' + label);
+      const teeth = jaw.toLocal({ x: lipX, y: lipY }, plate);
+      const eye = jaw.toLocal({ x: eyeX, y: eyeY }, plate);
+      assert.equal(
+        inkIn(jaw, teeth.x, teeth.y),
+        true,
+        label + ' double teeth at ' + tick,
+      );
+      assert.equal(inkIn(jaw, eye.x, eye.y), false, label + ' eyes at ' + tick);
+    }
+  }
+});
+
+function sleeveSeam(
+  sleeve: CircusShow['view'],
+  cut: CircusShow['view'],
+  x: number,
+) {
+  const plate = cut.children[0];
+  if (!plate) assert.fail('missing ' + cut.label);
+  for (const y of [-25, 0, 25]) {
+    const point = plate.toLocal({ x, y }, sleeve);
+    assert.ok(inkIn(cut, point.x, point.y), cut.label + ' seam');
+  }
+}
+
+void test('the clown keeps the stray fingertip off his cheek and both ends of each sleeve tucked in through the twist', async (t) => {
+  const { show, draw, find, seen } = await bigTop(t);
+  show.start('LLRRX.RR', -1, true);
+  const clown = find('balloon clown');
+  assert.equal(inkIn(clown, 67, 132), false);
+  for (const tick of [27, 45, 54, 70, 84, 111, 141, 164]) {
+    draw(tick);
+    const arms = seen('striped sleeve');
+    const hands = seen('clown glove');
+    assert.equal(arms.length, 2);
+    for (const [i, sleeve] of arms.entries()) {
+      const hand = hands[i];
+      if (!hand) assert.fail('missing glove');
+      sleeveSeam(sleeve, clown, 0);
+      sleeveSeam(sleeve, hand, 1);
+    }
+  }
+});
+
 void test('the clown pulls out an intestine and twists it into a dog before the last two impacts', async (t) => {
   const { show, draw, find } = await bigTop(t);
   show.start('LLRRX.RR', 1, true);
@@ -144,6 +202,44 @@ void test('the cannon opens a real gap under the toupee and reels in both cords 
   assert.equal(seen('film contact').length, 0);
 });
 
+function inkIn(cut: CircusShow['view'], x: number, y: number): boolean {
+  const mask = cut.children[0]?.mask ?? cut;
+  if (
+    typeof mask === 'number' ||
+    !('containsPoint' in mask) ||
+    typeof mask.containsPoint !== 'function'
+  )
+    assert.fail('missing mask on ' + cut.label);
+  return mask.containsPoint({ x, y });
+}
+
+void test('throwing arms carry only the painted arms and stay joined to the cape through the windup and release', async (t) => {
+  const { show, draw, find, seen } = await bigTop(t);
+  show.start('LLRRX.LRL', 1, true);
+  draw(89);
+  const torso = find('assistant cape');
+  const [left, right] = seen('throwing arm');
+  if (!left || !right) assert.fail('missing arm');
+  const layers = (x: number, y: number) =>
+    [torso, left, right].map((part) => inkIn(part, x, y));
+  assert.deepEqual(layers(94, 67), [true, false, false], 'ponytail');
+  assert.deepEqual(layers(84, 93), [false, true, false], 'left elbow');
+  assert.deepEqual(layers(202, 100), [false, false, true], 'right elbow');
+  const cape = torso.children[0];
+  if (!cape) assert.fail('missing cape');
+  for (const tick of [89, 108, 116, 126, 134, 154, 165]) {
+    draw(tick);
+    for (const [arm, x] of [
+      [left, 116],
+      [right, 172],
+    ] as const) {
+      const point = cape.toLocal({ x, y: 108 }, arm.children[0]);
+      assert.ok(inkIn(arm, x, 108));
+      assert.ok(inkIn(torso, point.x, point.y), 'shoulder at ' + tick);
+    }
+  }
+});
+
 void test('the two knives that leave the wheel seat their original handles in the assistant’s moving hands', async (t) => {
   const { show, draw, seen } = await bigTop(t);
   show.start('LLRRX.LRL', -1, true);
@@ -165,6 +261,30 @@ void test('the two knives that leave the wheel seat their original handles in th
   draw(188);
   assert.equal(seen('return knife').length, 0);
   assert.equal(seen('throwing knife').length, 6);
+});
+
+void test('the ringmaster grips two unbroken cords below the open wig without carrying painted strands above his head', async (t) => {
+  const { show, draw, find, seen } = await bigTop(t);
+  for (const side of [-1, 1] as const) {
+    show.start('LLRRX.RX', side, true);
+    const man = find('ringmaster');
+    const wig = find('parachute wig');
+    const hand = man.children[0],
+      canopy = wig.children[0];
+    if (!hand || !canopy) assert.fail('missing circus art');
+    assert.equal(inkIn(man, 131, 81), false);
+    for (const tick of [130, 139, 157, 178, 201, 219]) {
+      draw(tick, 782, 295);
+      const cords = seen('hair cord');
+      assert.equal(cords.length, 2);
+      for (const cord of cords) {
+        const fist = hand.toLocal({ x: 0, y: 0 }, cord);
+        const tip = canopy.toLocal({ x: 1, y: 0 }, cord);
+        assert.ok(inkIn(man, fist.x, fist.y), 'lost grip at ' + tick);
+        assert.ok(inkIn(wig, tip.x, tip.y), 'loose cord at ' + tick);
+      }
+    }
+  }
 });
 
 void test('the two cannonballs meet separate live hits and the landing trail rises from the boots', async (t) => {

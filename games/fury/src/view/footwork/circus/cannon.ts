@@ -5,10 +5,6 @@ import type { TapeFrame } from '../videotape/projection';
 import { circusPiece, rigLine, ringBurst } from './pieces';
 
 const MOUTH = new Point(118, -122);
-const EDGE = [
-  52, 87, 75, 87, 84, 71, 102, 65, 113, 71, 115, 82, 145, 73, 178, 79, 201, 92,
-  206, 82, 223, 78, 235, 87, 239, 101, 254, 105,
-];
 
 function shot() {
   return new Graphics({ label: 'cannonball' })
@@ -42,7 +38,7 @@ class Bridle {
   private readonly end = new Point();
   constructor(left: boolean) {
     this.hand = left ? new Point(-58, -70) : new Point(66, -61);
-    this.crown = left ? new Point(-62, 11) : new Point(54, 17);
+    this.crown = left ? new Point(-62, -4) : new Point(54, 7);
   }
 
   draw(
@@ -73,30 +69,38 @@ export class HumanCannonbill {
   private readonly crush = ringBurst();
 
   constructor(art: FuryArt) {
-    this.owner = circusPiece(art, this.view, 11, 'ringmaster', 154, 149, [
-      0,
-      85,
-      ...EDGE,
-      288,
-      111,
-      288,
-      288,
-      0,
-      288,
-    ]);
-    this.tube = circusPiece(art, this.view, 10, 'human cannon', 117, 200);
     for (const pin of this.pins) this.view.addChild(pin.line);
-    this.toupee = circusPiece(art, this.view, 11, 'parachute wig', 154, 61, [
-      0,
-      85,
-      ...EDGE,
-      288,
-      111,
-      288,
-      0,
-      0,
-      0,
-    ]);
+    // The painted suspension threads belong to neither piece once the canopy opens.
+    this.owner = circusPiece(
+      art,
+      this.view,
+      11,
+      'ringmaster',
+      154,
+      149,
+      [
+        0, 88, 78, 87, 81, 78, 86, 70, 92, 69, 98, 66, 106, 69, 111, 74, 113,
+        82, 110, 89, 111, 98, 117, 111, 120, 116, 127, 116, 137, 97, 165, 96,
+        176, 113, 174, 122, 181, 124, 184, 128, 193, 117, 201, 103, 204, 98,
+        205, 88, 212, 82, 223, 79, 232, 86, 237, 98, 248, 110, 288, 110, 288,
+        288, 0, 288,
+      ],
+    );
+    this.tube = circusPiece(art, this.view, 10, 'human cannon', 117, 200);
+    this.toupee = circusPiece(
+      art,
+      this.view,
+      11,
+      'parachute wig',
+      154,
+      61,
+      [
+        0, 0, 288, 0, 288, 110, 239, 105, 232, 88, 225, 82, 219, 80, 212, 83,
+        207, 88, 204, 97, 201, 97, 188, 87, 174, 83, 165, 79, 145, 76, 127, 76,
+        116, 86, 111, 84, 109, 74, 105, 70, 99, 68, 91, 70, 84, 74, 79, 83, 0,
+        86,
+      ],
+    );
     this.balls = Array.from({ length: 2 }, () => this.view.addChild(shot()));
     this.view.addChild(this.report, this.crush);
   }

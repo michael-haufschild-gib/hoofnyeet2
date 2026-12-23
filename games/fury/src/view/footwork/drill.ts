@@ -7,6 +7,7 @@ import type { FootMark } from '../../sim/types/footwork';
 import type { FuryArt } from '../art';
 import { MUGS } from '../pictures';
 import { costumePath } from '../players/program';
+import type { CoatPainter } from '../pony/coats';
 import { PonyView } from '../pony-view';
 import { FOOTWORK_PICTURES, billPictures } from './pictures';
 
@@ -78,9 +79,9 @@ export class PracticeRig {
   private readonly right: Container;
   private readonly struck = { [-1]: -2, 1: -2 };
 
-  constructor(art: FuryArt) {
+  constructor(art: FuryArt, painter?: CoatPainter) {
     this.state.phase = 'wave';
-    this.pony = new PonyView(art);
+    this.pony = new PonyView(art, painter);
     this.left = bag(art, -1);
     this.right = bag(art, 1);
     this.view.addChild(

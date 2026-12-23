@@ -1,6 +1,6 @@
 import { across, heave, hinge } from '../joints';
 import type { PlayerPlan } from '../players/repertory';
-import { HEAVE, OVERSHOOT, SNAP } from '../pony-keys';
+import { HEAVE, LATE_SWEEP, OVERSHOOT, SNAP } from '../pony-keys';
 
 const spareShell: PlayerPlan = {
   id: 'spareshell',
@@ -49,7 +49,7 @@ const eggParcel: PlayerPlan = {
     heave('rooster', [0, 3], [0.4, -7], [0.61, 1], [0.84, -2], [1, 3]),
     hinge(
       'wing',
-      [0, -0.19, HEAVE],
+      [0, -0.19, LATE_SWEEP],
       [0.31, 1.02],
       [0.57, -0.65],
       [0.82, 0.76],

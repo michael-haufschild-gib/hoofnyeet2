@@ -43,7 +43,7 @@ class Throne {
   constructor(art: FuryArt, word: string) {
     this.view.x = 100;
     this.view.addChild(this.tank);
-    this.tank.x = -16;
+    this.tank.x = -23;
     this.tank.scale.set(-0.53, 0.53);
     const page = costumePath('objection');
     stuntProp(art, 'objection', this.tank, 10, 144, 'cistern');
@@ -102,8 +102,8 @@ class Throne {
 
     const up = ease.outBack((t - 0.51) / 0.25) - ease.inQuad((t - 1.88) / 0.21);
     this.board.visible = up > 0;
-    this.board.position.set(-2, 23 - 40 * up);
-    this.board.scale.y = ease.outQuad(up);
+    this.board.position.set(-2, -30 + 13 * up);
+    this.board.scale.set(ease.outQuad(up * 1.8), ease.outQuad(up));
   }
 
   /** Keep the spout attached to its cargo until it breaks free at the apex. */
@@ -189,17 +189,23 @@ export class RoyalFlush {
       ? Math.sin(ease.linear((t - LAND) / 0.23) * Math.PI)
       : 0;
     const grunt = Math.sin(ease.linear((t - 0.87) / 0.39) * Math.PI);
-    const proud =
-      ((this.grade === 'S' || this.grade === 'A') && t > 0.63 && !soaked) ||
-      grunt > 0.62;
-    const lean = (proud ? 0.14 : -0.04) + 0.17 * grunt - 0.32 * shock;
-    const recoil = soaked ? 13 * shock : 2.3 * Math.sin(26 * t) + 6 * grunt;
+    const high = this.grade === 'S' || this.grade === 'A';
+    const proud = (high && t > 0.63 && !soaked) || grunt > 0.62;
+    // The smile changes on its cue. The lean and whiskers have weight.
+    const lift = high
+      ? ease.smoothstep((t - 0.57) / 0.12)
+      : ease.smoothstep((grunt - 0.3) / 0.64);
+    const slump = this.spill ? ease.smoothstep((t - LAND) / 0.12) : 0;
+    const chin = lift * (1 - slump);
+    const lean = -0.04 + 0.18 * chin + 0.17 * grunt - 0.32 * shock;
+    const recoil =
+      (2.3 * Math.sin(26 * t) + 6 * grunt) * (1 - slump) + 13 * shock;
     this.admiral.sit(t, proud, recoil, lean);
     this.admiral.wig.position.set(10, -46 + shock * 4);
     this.admiral.wig.rotation += 0.34;
     this.toilet.pose(t, this.grade === 'C');
     this.reach(t);
-    this.whiskers.position.set(-17, proud ? -22 : -20);
+    this.whiskers.position.set(-17, -20 - 2 * chin);
     this.whiskers.rotation =
       0.09 * Math.sin(32 * t) + 0.31 * grunt - 0.57 * shock;
     this.pour(t, this.spill);
@@ -212,9 +218,12 @@ export class RoyalFlush {
     const pull =
       ease.smoothstep((t - 0.65) / 0.29) - ease.smoothstep((t - 1.1) / 0.22);
     const elbow = this.admiral.arm;
-    elbow.position.set(21 + 10 * pull, -38 - 21 * pull);
-    const dx = this.spot.x - elbow.x;
-    const dy = this.spot.y - elbow.y;
+    // Aim from the planted shoulder even while the cuff is still reaching.
+    const x = 33,
+      y = -53;
+    const dx = this.spot.x - x;
+    const dy = this.spot.y - y;
+    elbow.position.set(21 + (x - 21) * pull, -38 + (y + 38) * pull);
     const salute = 0.54 + 0.29 * Math.sin(t * 16);
     const angle = Math.atan2(dy, dx) + PALM.tilt;
     elbow.rotation = salute + (angle - salute) * pull;

@@ -1,7 +1,7 @@
 import { across, heave, hinge, reveal } from '../joints';
 import type { PlayerPlan } from '../players/repertory';
 import { FAR_LIMB, springboard, tread } from '../players/steps';
-import { HEAVE, OVERSHOOT, SNAP } from '../pony-keys';
+import { HEAVE, LATE_SWEEP, OVERSHOOT, SNAP } from '../pony-keys';
 
 const noodles: PlayerPlan = {
   id: 'noodles',
@@ -71,7 +71,7 @@ const vibrato: PlayerPlan = {
   joints: [
     ['tails', 'root', 0, 3, 2, 65, 2],
     ['horns', 'tails', 1, -6, -19, 77, 3, [136, 176]],
-    ['count', 'tails', 2, -17, 6, -65, 4, [124, 245], -0.52],
+    ['count', 'tails', 2, -14, 6, -65, 4, [105, 249], -0.59],
     ['step', 'root', 3, -9, 14, -37, 0, [69, 53], -0.27],
     ['heel', 'root', 3, 12, 14, -37, 1, [69, 53], -0.27, FAR_LIMB],
   ],
@@ -90,17 +90,16 @@ const vibrato: PlayerPlan = {
     hinge(
       'count',
       [0, -0.78],
-      [0.26, 0.26, HEAVE],
+      [0.26, 0.26, LATE_SWEEP],
       [0.52, -1.12],
       [0.72, -0.32],
       [1, -0.78],
     ),
-    across('count', [0, 3], [0.25, -5], [0.79, 5], [1, 3]),
   ],
   near: [
     heave('horns', [0, 0], [0.41, 6, SNAP], [0.77, -5], [1, -2]),
     heave('count', [0, 0], [0.67, -3], [1, -2]),
-    hinge('count', [0, 0], [0.46, 0.18, HEAVE], [0.73, -0.4], [1, -0.21]),
+    hinge('count', [0, 0], [0.46, 0.18, LATE_SWEEP], [0.73, -0.4], [1, -0.21]),
     across('horns', [0, 0], [0.46, 4], [1, -7]),
   ],
 };

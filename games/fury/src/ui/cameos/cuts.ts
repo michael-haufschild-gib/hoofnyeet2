@@ -20,14 +20,13 @@ type PrintStyle = CSSProperties & Record<'--cut' | '--pin', string>;
 const percent = (n: number) => Math.round((n * 100000) / 512) / 1000 + '%';
 const point = (x: number, y: number) => percent(x) + ' ' + percent(y);
 
-/** Use print coordinates. Leave a lip of ink at the hinge so a turn does not open a seam. */
+/** Leave a lip of ink at the hinge. Points left of or above the seam lift cleanly. */
 export function paperPiece(
   act: Cut,
   [x, y]: readonly [number, number],
   path: readonly number[],
-  dx = 0,
-  dy = 0,
-  seamFromY = 0,
+  [dx, dy]: readonly [number, number] = [0, 0],
+  [seamX, seamY]: readonly [number, number] = [0, 0],
 ) {
   const face: string[] = [];
   const hole: string[] = [];
@@ -35,7 +34,7 @@ export function paperPiece(
     const a = path[i] ?? 0,
       b = path[i + 1] ?? 0;
     face.push(point(a, b));
-    hole.push(b < seamFromY ? point(a, b) : point(a + dx, b + dy));
+    hole.push(a < seamX || b < seamY ? point(a, b) : point(a + dx, b + dy));
   }
   const style: PrintStyle = {
     '--cut': 'polygon(' + face.join(',') + ')',

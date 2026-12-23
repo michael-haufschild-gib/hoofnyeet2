@@ -1,7 +1,7 @@
 import { across, heave, hinge, reveal } from '../joints';
 import type { PlayerPlan } from '../players/repertory';
 import { FAR_LIMB, springboard } from '../players/steps';
-import { HEAVE, OVERSHOOT, SNAP } from '../pony-keys';
+import { HEAVE, LATE_SWEEP, OVERSHOOT, SNAP } from '../pony-keys';
 
 const molar: PlayerPlan = {
   id: 'molar',
@@ -74,8 +74,20 @@ const looAngel: PlayerPlan = {
   run: [
     heave('china', [0, -2], [0.27, 5], [0.72, -7], [1, -2]),
     hinge('china', [0, 0.13], [0.42, -0.17], [1, 0.13]),
-    hinge('wing', [0, -0.49, HEAVE], [0.39, 0.96], [0.58, 0.68], [1, -0.49]),
-    hinge('flap', [0, 0.44, HEAVE], [0.41, -0.86], [0.67, -0.41], [1, 0.44]),
+    hinge(
+      'wing',
+      [0, -0.49, LATE_SWEEP],
+      [0.39, 0.96],
+      [0.58, 0.68],
+      [1, -0.49],
+    ),
+    hinge(
+      'flap',
+      [0, 0.44, LATE_SWEEP],
+      [0.41, -0.86],
+      [0.67, -0.41],
+      [1, 0.44],
+    ),
     hinge('suction', [0, 0.33], [0.33, -0.29], [0.76, 0.17], [1, 0.33]),
     heave('cry', [0, 1], [0.31, -5], [0.68, 4], [1, 1]),
   ],

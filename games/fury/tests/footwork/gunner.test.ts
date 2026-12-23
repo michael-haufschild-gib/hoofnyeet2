@@ -138,6 +138,49 @@ void test('a braced boot stays planted throughout three recoils before the rider
   }
 });
 
+void test('the front sole and trailing toe stay on the skid through the volley, then clear it on takeoff', async (t) => {
+  const { show, draw, seen, find } = await matinee(t);
+  show.start(1, true);
+  const floor = 488 * 0.76;
+  const hip = find('belt rider');
+  const trunks = find('tiger trunks');
+  for (let tick = 37; tick <= 111; tick++) {
+    draw(tick, 760, 488);
+    const [front, rear] = seen('combat boot');
+    const thigh = seen('tiger thigh')[1];
+    if (!thigh || !front || !rear) assert.fail('missing a leg');
+    assert.ok(hip.getChildIndex(thigh) > hip.getChildIndex(trunks));
+    const heel = show.view.toLocal({ x: 20, y: 236 }, front);
+    const toe = show.view.toLocal({ x: 96, y: 224 }, rear);
+    for (const point of [heel, toe]) {
+      assert.ok(point.y <= floor + 1, 'boot sank at ' + tick);
+      if (tick <= 99) assert.ok(point.y > floor - 1, 'boot slipped at ' + tick);
+      if (tick === 111) assert.ok(point.y < floor - 4, 'belt lost a foot');
+    }
+  }
+});
+
+void test('the vest shoulder stays under one arm outline and the hair remains attached to the turning head', async (t) => {
+  const { show, draw, find, seen } = await matinee(t);
+  show.start(1, true);
+  const hair = find('blond mullet');
+  const head = find('neck');
+  const vest = find('pink vest');
+  const shoulder = seen('bicep')[1];
+  if (!shoulder) assert.fail('missing near arm');
+  for (const tick of [19, 47, 56, 91, 116, 127, 154, 161, 194, 228]) {
+    draw(tick, 760, 488);
+    const root = head.toLocal({ x: 0, y: 0 }, hair);
+    assert.ok(
+      Math.hypot(root.x + 24, root.y + 46) < 0.001,
+      'hair slipped at ' + tick,
+    );
+    // Outermost ink on the old shoulder must sit inside the moving deltoid.
+    const edge = shoulder.toLocal({ x: -80.5, y: -70 }, vest);
+    assert.ok(Math.hypot(edge.x, edge.y) < 72, 'double outline at ' + tick);
+  }
+});
+
 void test('two hands stay at the trigger and foregrip during the entire airborne turnover', async (t) => {
   const { show, draw, seen, find } = await matinee(t);
   show.start(-1, true);

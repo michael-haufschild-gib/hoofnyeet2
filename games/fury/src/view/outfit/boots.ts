@@ -44,7 +44,7 @@ class Foot {
   private readonly limb: Container;
   private readonly slot: number;
   private readonly straight: number;
-  private readonly boot = new Sprite();
+  readonly boot = new Sprite();
   private cut: (typeof CUT)[Shoe] | null = null;
 
   constructor(
@@ -113,6 +113,7 @@ export class Farrier {
   private readonly charm: Sprite;
   private readonly lining: Sprite;
   private readonly drip: Sprite;
+  private cuff?: Sprite;
   private settled = false;
 
   constructor(rig: Rig, drawn: Container, art: FuryArt) {
@@ -133,8 +134,10 @@ export class Farrier {
     this.charge.addChild(fitting(art, 'dynamite', 5, 35, 34), this.spark);
     this.beater = fitting(art, 'beater', 8, 26, 25, 10);
     this.charm = fitting(art, 'lucky', 9, 19, 18, 18);
-    this.lining = fitting(art, 'trifle', 3, 32, 17, CUT.trifle.sole);
+    this.lining = fitting(art, 'trifle', 3, 25, 29, CUT.trifle.sole);
+    this.lining.position.set(-3, -2);
     this.drip = fitting(art, 'drip', 11, 15, 16);
+    this.drip.anchor.x = 14 / 144;
   }
 
   /** Move each fitted shoe with its own leg, preserving the last bend and squash. */
@@ -172,7 +175,9 @@ export class Farrier {
     const far = pairs[2] === 'trifle';
     const foot = far ? this.farFront : cuff;
     foot.gear.addChild(this.drip);
-    this.drip.x = far || pairs[3] ? -12 : 13;
+    this.cuff = pairs[3] ? this.lining : foot.boot;
+    this.drip.scale.x =
+      Math.abs(this.drip.scale.x) * (far || pairs[3] ? -1 : 1);
   }
 
   /** A bare hoof is narrower than a lead boot and has no toe plate to cover. */
@@ -188,6 +193,7 @@ export class Farrier {
   /** Purchases append between levels. A restart can replace the whole inventory. */
   dress(held: readonly PerkId[]) {
     this.settled = false;
+    this.cuff = undefined;
     this.hind.clear();
     this.farHind.clear();
     this.front.clear();
@@ -234,11 +240,20 @@ export class Farrier {
       this.charm.y = -29 + 3 * press;
       this.charm.rotation = -0.18 + 0.52 * swing;
     }
-    if (this.drip.parent) {
-      this.lining.y = -11 + 3 * press;
-      this.drip.y = -16 + 4 * swing;
-      this.drip.rotation = 0.76 - 0.65 * swing;
+    if (this.cuff) this.wobble(this.cuff, swing);
+  }
+
+  /** The blob grows out of the rolled rim even as the sole flattens. @hot */
+  private wobble(cuff: Sprite, swing: number) {
+    if (cuff === this.lining) {
+      // Tuck the smaller toe inside the laces throughout compression.
+      cuff.setSize(this.front.boot.width * 0.75, this.front.boot.height * 0.93);
     }
+    const side = Math.sign(this.drip.scale.x);
+    const rim = side > 0 ? 86 : 16;
+    this.drip.x = cuff.x + ((rim - 72) * cuff.width) / 144;
+    this.drip.y = cuff.y + ((30 - CUT.trifle.sole) * cuff.height) / 144;
+    this.drip.rotation = side * (0.76 - 0.65 * swing);
   }
 
   /** Each kill burns a section of wick, even during a long pause between taps. @hot */

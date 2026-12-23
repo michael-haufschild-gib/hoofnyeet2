@@ -39,6 +39,12 @@ export function findPerformer(body: Headliner['view'], name: string) {
   return part;
 }
 
+/** The red centre of the hammer head, measured on the 288 px cel independently of its grip. */
+export function cuckooMallet(hammer: Headliner['view']) {
+  const { x, y, width, height } = hammer.getLocalBounds();
+  return { x: x + (width * 192) / 288, y: y + (height * 85) / 288 };
+}
+
 const PITCHERS = new Set<ActorId>([
   'jaws',
   'piano',

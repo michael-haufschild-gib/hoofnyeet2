@@ -134,6 +134,31 @@ void test('the three costumes on every page swing their arms independently and e
   }
 });
 
+void test('the riding crew keep their arms in their sleeves and heads in their collars through a soft launch', (t) => {
+  const { sheep, layer, mob } = ring(t);
+  const { e, draw } = sheep(-1, 3, 12);
+  function check() {
+    assert.equal(layer.children.length, 3);
+    for (const rider of layer.children) {
+      const coat = rider.getChildAt(1);
+      const arm = coat.toLocal(rider.getChildAt(2).position, rider);
+      const head = coat.toLocal(rider.getChildAt(3).position, rider);
+      assert.ok(arm.x > 39 && arm.x < 50 && arm.y < -10 && arm.y > -24);
+      assert.ok(Math.abs(head.x) < 16 && head.y < -38 && head.y > -54);
+    }
+  }
+  for (const time of [0.86, 1.67, 1.96]) {
+    draw(time);
+    check();
+  }
+  mob.scatter(e.uid, 3, -1, 1.96, false);
+  mob.drop(e.uid);
+  for (let i = 0; i < 24; i++) {
+    mob.update(1.96 + i / 120, 640);
+    check();
+  }
+});
+
 void test('the held blow squeezes all riders before two releases on one draw peel the top four and leave two gripping', (t) => {
   shaderCanvas(t);
   const { art, sheep, layer, mob } = ring(t);

@@ -3,7 +3,9 @@ import test, { type TestContext } from 'node:test';
 import { standsLayout } from '../../controls/stand-fixture';
 import { bossBout } from '../../combat/late-cast';
 import { rehearseClimax } from '../../convoy/press-stage';
-import { findPerformer } from '../../headliners/rehearsal';
+import { channelAt } from '../../../../../packages/rig/src/index';
+import { HeadlinerPerformance } from '../../../src/view/headliners/performance';
+import { cuckooMallet, findPerformer } from '../../headliners/rehearsal';
 
 function appearance(
   t: TestContext,
@@ -64,6 +66,9 @@ void test('the returning Early Bird on both rails coils its neck and swings the 
     const clock = part('clock');
     const neck = part('beak');
     const hammer = part('hammer');
+    const wing = part('wing');
+    const stud = part('wing rivet');
+    const red = cuckooMallet(hammer);
     const heights: number[] = [];
     const positions: number[] = [];
     const arcs: number[] = [];
@@ -75,10 +80,14 @@ void test('the returning Early Bird on both rails coils its neck and swings the 
       const pos = clock.toLocal({ x: 0, y: 0 }, neck);
       heights.push(pos.y);
       positions.push(pos.x);
-      const head = clock.toLocal({ x: 62, y: -65 }, hammer);
+      const pin = wing.toLocal({ x: 0, y: 0 }, hammer);
+      assert.ok(Math.hypot(pin.x, pin.y) < 0.01, 'hammer slipped off the axle');
+      const bolt = wing.toLocal({ x: 0, y: 0 }, stud);
+      assert.ok(Math.hypot(bolt.x, bolt.y) < 0.01, 'rivet left the wing');
+      const head = clock.toLocal(red, hammer);
       arcs.push(head.y);
       pecks.push(screenY(neck, '1', layout, 0, 0));
-      swings.push(screenY(hammer, '5', layout, 62, -65));
+      swings.push(screenY(hammer, '5', layout, red.x, red.y));
     }
     assert.ok(excursion(heights) > 24, 'neck hardly leaves the dial');
     assert.ok(excursion(positions) > 24, 'no forward peck');
@@ -92,6 +101,22 @@ void test('the returning Early Bird on both rails coils its neck and swings the 
     assert.ok(guest.d < 160);
   }
   assert.deepEqual([...sides], [1, -1]);
+});
+
+void test('a returned shot rocks the spare bell on the goggles until it comes off', (t) => {
+  const { guest, s } = appearance(t, 42, 568, 320);
+  const actor = new HeadlinerPerformance('cuckoo', true);
+  actor.hit(s.time, 'return');
+  const joint = channelAt(actor.rig, 'spare', 'y');
+  const spin = channelAt(actor.rig, 'spare', 'rotate');
+  actor.update(s, guest, s.time + 0.11);
+  const seat = actor.pose.local[joint] ?? 0;
+  const start = actor.pose.local[spin] ?? 0;
+  for (let ms = 120; ms <= 280; ms += 8) {
+    actor.update(s, guest, s.time + ms / 1000);
+    assert.ok(Math.abs((actor.pose.local[joint] ?? 0) - seat) < 0.01);
+  }
+  assert.ok((actor.pose.local[spin] ?? 0) - start > Math.PI / 2);
 });
 
 void test('the bird squawks, squints and winds the severed hand on the real key while holding position even after skipped draws', (t) => {

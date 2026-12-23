@@ -11,6 +11,7 @@ import { STRIKE } from '../../../src/sim/tuning';
 import type { Rank } from '../../../src/sim/types/types';
 import { FuryArt } from '../../../src/view/art';
 import { seatJudges } from '../../../src/view/gear/judges';
+import { costumePath } from '../../../src/view/players/program';
 import { Pitch } from '../../../src/view/players/pitch';
 import { Player } from '../../../src/view/players/player';
 import { booking } from '../../../src/view/players/roles';
@@ -19,6 +20,7 @@ import { standsLayout } from '../../controls/stand-fixture';
 import { rehearseClimax } from '../../convoy/press-stage';
 import { findPerformer } from '../../headliners/rehearsal';
 import { stepOnce } from '../../support/fury-bot';
+import { theatre } from '../../support/theatre';
 
 function pair(t: TestContext, actor: ActorId, joint = 'root') {
   const art = new FuryArt();
@@ -150,6 +152,122 @@ void test('throwers at all 24 stops stay alive after their last release without 
     draw(e.next - beat - s.time, 0);
     assert.equal(full.view.children.length, 1);
     assert.equal(full.view.children[0], puppet);
+  }
+});
+
+async function courtArt(t: TestContext) {
+  const art = theatre(t, 576, 432);
+  await art.load(costumePath('tribunal'));
+  await art.load(costumePath('objection'));
+  return art;
+}
+
+function verdict(t: TestContext, art: FuryArt, grade: Rank) {
+  const { extras, show, lane } = rehearseClimax(
+    t,
+    createFury({ seed: 11 }),
+    290,
+  );
+  seatJudges({ ...show, art }, grade);
+  return { extras, lane };
+}
+
+void test('the hammer sweeps into a planted strike and the Queen sends her heart from her lips', async (t) => {
+  const { extras, lane } = verdict(t, await courtArt(t), 'S');
+  const judge = findPerformer(lane, 'red');
+  const arm = findPerformer(judge, 'gavel');
+  const block = findPerformer(judge, 'block');
+  // The two painted contact points in the local space of the swinging judge.
+  const mallet = () => judge.toLocal({ x: -26.08, y: -102.96 }, arm);
+  extras.update(0.29);
+  let last = mallet();
+  for (let i = 1; i <= 21; i++) {
+    extras.update(1 / 120);
+    const tip = mallet();
+    assert.ok(
+      Math.hypot(tip.x - last.x, tip.y - last.y) < 8,
+      'gavel skipped at ' + i,
+    );
+    if (i >= 15) {
+      const target = judge.toLocal({ x: -1, y: -39 }, block);
+      assert.ok(Math.hypot(tip.x - target.x, tip.y - target.y) < 0.2);
+    }
+    last = tip;
+  }
+  extras.update(0.761 - 0.29 - 21 / 120);
+  const queen = findPerformer(lane, 'queen');
+  const kiss = findPerformer(queen, 'heart');
+  const lips = queen.toLocal(
+    { x: -33.88, y: -19.6 },
+    findPerformer(queen, 'neck'),
+  );
+  assert.equal(kiss.visible, true);
+  assert.ok(Math.hypot(kiss.x - lips.x, kiss.y - lips.y) < 1);
+});
+
+void test('the swinging shoes stay tucked under all three robes from the gavel to the splash', async (t) => {
+  const { extras, lane } = verdict(t, await courtArt(t), 'S');
+  const rows = ['red', 'queen', 'general'].map((name) => {
+    const judge = findPerformer(lane, name);
+    return {
+      coat: findPerformer(judge, 'collar'),
+      boot: findPerformer(judge, 'buckled shoe'),
+      sock: findPerformer(judge, 'stocking'),
+      edge: name === 'queen' ? -6 : -24,
+    };
+  });
+  extras.update(0.18);
+  let reach = 0;
+  for (let i = 0; i < 214; i++) {
+    extras.update(1 / 120);
+    for (const { coat, boot, sock, edge } of rows) {
+      // Outer ends of the painted cuffs must remain behind the coat.
+      assert.ok(coat.toLocal({ x: edge, y: 0 }, boot).y <= coat.height);
+      assert.ok(coat.toLocal({ x: 13, y: 0 }, sock).y <= coat.height);
+      reach = Math.max(reach, Math.abs(boot.rotation));
+    }
+  }
+  assert.ok(reach > 0.5);
+});
+
+void test('each judge flips the scorecard up from the lap and lowers it with the free hand above the floor', async (t) => {
+  const { extras, lane } = verdict(t, await courtArt(t), 'S');
+  let prior = 0;
+  for (const moment of [0.47, 0.64, 1.15, 1.92]) {
+    extras.update(moment - prior);
+    prior = moment;
+    for (const name of ['red', 'queen', 'general']) {
+      const judge = findPerformer(lane, name);
+      const grip = findPerformer(judge, 'score hand');
+      const point = judge.toLocal({ x: 0, y: 0 }, grip);
+      assert.ok(point.y < 0, name + ' wrist below feet');
+      assert.equal(Math.sign(point.x), name === 'general' ? -1 : 1);
+    }
+  }
+});
+
+void test('through the grin and splash the Admiral keeps his chin moving smoothly and his palm on the full downstroke', async (t) => {
+  const art = await courtArt(t);
+  for (const grade of ['S', 'A', 'B', 'C'] as const) {
+    const { extras, lane } = verdict(t, art, grade);
+    const joint = (label: string) => findPerformer(lane, label);
+    const neck = findPerformer(joint('general'), 'neck');
+    extras.update(0.5);
+    let last = neck.rotation;
+    let peak = last;
+    for (let i = 61; i <= 200; i++) {
+      extras.update(1 / 120);
+      const angle = neck.rotation;
+      assert.ok(Math.abs(angle - last) < 0.06, grade + ' chin at ' + i);
+      last = angle;
+      peak = Math.max(peak, angle);
+      if (i >= 114 && i <= 130) {
+        const hand = joint('glove').toGlobal({ x: -26.64, y: -60.08 });
+        const tip = joint('lever').toGlobal({ x: 31, y: 6 });
+        assert.ok(Math.hypot(hand.x - tip.x, hand.y - tip.y) < 0.1);
+      }
+    }
+    assert.ok(peak > 0.3);
   }
 });
 

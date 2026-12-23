@@ -1,6 +1,6 @@
 import { across, heave, hinge } from '../joints';
 import type { PlayerPlan } from '../players/repertory';
-import { HEAVE, OVERSHOOT, SNAP } from '../pony-keys';
+import { HEAVE, LATE_SWEEP, OVERSHOOT, SNAP } from '../pony-keys';
 
 const hotcakes: PlayerPlan = {
   id: 'hotcakes',
@@ -15,8 +15,20 @@ const hotcakes: PlayerPlan = {
     ['tip', 'stack', 2, -22, -1, -45, 0, [56, 220]],
   ],
   run: [
-    hinge('flap', [0, -0.59, HEAVE], [0.37, 0.89], [0.64, 0.34], [1, -0.59]),
-    hinge('tip', [0, 0.64, HEAVE], [0.37, -0.47], [0.64, -0.18], [1, 0.64]),
+    hinge(
+      'flap',
+      [0, -0.59, LATE_SWEEP],
+      [0.37, 0.89],
+      [0.64, 0.34],
+      [1, -0.59],
+    ),
+    hinge(
+      'tip',
+      [0, 0.64, LATE_SWEEP],
+      [0.37, -0.47],
+      [0.64, -0.18],
+      [1, 0.64],
+    ),
     heave('stack', [0, -9], [0.29, -5], [0.67, -16], [1, -9]),
     hinge('stack', [0, 0.12], [0.48, -0.08], [1, 0.12]),
     heave('pat', [0, -4], [0.35, -1, SNAP], [0.74, -9], [1, -4]),

@@ -26,6 +26,17 @@ The fresh run reports milliseconds since the game frame began navigating. It mar
 
 Compare the startup estimate at the menu with the separate total through the first kick. Counts include requests for game files only. The estimate uses gzip for text and WebAssembly and the existing bytes for compressed media. A local ZIP test serves uncompressed responses. The portal can use different caching, compression and delivery.
 
+## Check that an old run survives an empty reply
+
+Use one disposable browser session and the same game URL throughout. The [hosted suite](https://developers.google.com/youtube/gaming/playables/test_suite) measures save size when the game makes its first real edit. A fresh title can show four of five checks while that row is still untested. A perfect score alone cannot establish that the previous run survived.
+
+1. Start **Give me a challenge**. Let Buttercup lose, return to the title and refresh the game in the suite. Check for **Keep kicking** at level 16.
+2. Enable **Reply to all messages with rejected**. Refresh the game. With SDK 1.20261214.0100 this can show **Start kicking**. The empty title must send no save. Turn the switch off and refresh again. Level 16 must return.
+3. Repeat the rejection and refresh. This time turn the switch off and change Sound before reloading. The second read should find the old run. Expect the saved-game notice, no retry that would replace it, and level 16 when you reopen.
+4. Test the separate **error** control. Expect **Try again** and **Play without saving**. Test both paths and verify that a setting changed during unsaved play disappears on reload.
+
+The [SDK](https://developers.google.com/youtube/gaming/playables/reference/sdk#loaddata) returns a string. In the suite a rejected response can resolve to the same empty string as a new slot. Fury keeps startup markers in memory until a player edit and rechecks the slot before sending them. Repeated empty replies remain indistinguishable from a genuinely new player. The suite can update its mock save before it simulates a failure. Confirm actual cloud behavior in a private preview.
+
 ## What to verify in a private preview
 
 Use an authorized channel in the [Playables Developer Portal](https://developers.google.com/youtube/gaming/playables/developer_portal). Test in desktop and mobile browsers and in YouTube for Android and iOS. Start a new run, change the individual sound settings, earn a perk, leave, then open on a second device and continue. Check a new save, an existing save, a slow network and a failed read. Try again must recover a saved career. Playing without saving must preserve the original. If the initial cloud read hangs, offer recovery after 12 uninterrupted seconds. Only the player decides to retry or continue without saving. No save write uses that timer.

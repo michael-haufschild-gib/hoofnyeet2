@@ -5,6 +5,7 @@ import type {
 } from '@kiln/platform';
 
 type Game = {
+  readonly finalCheckpoint?: boolean;
   loadData(): Promise<string>;
   saveData(payload: string): Promise<void>;
 };
@@ -13,6 +14,7 @@ type Snapshot = {
   status: 'ready' | 'unavailable' | 'protected';
   records: ProfileRecord[];
   writer: ProfileWriter;
+  recovered: () => boolean;
 };
 
 /** The campaign envelope the portal can write. Verified against a real game save at build time. */
@@ -20,12 +22,13 @@ export const PLAYABLES_CAMPAIGN_VERSION = 20;
 
 const progress = 'hoof-and-yeet:fury';
 const legacy = progress + ':v1';
+const boot = 'kiln:boot';
 const keyboard = progress + ':keyboard';
 // Only the game interprets a record's contents or migrates it.
 const versions = new Map([
   [progress, PLAYABLES_CAMPAIGN_VERSION],
   [legacy, 0],
-  ['kiln:boot', 1],
+  [boot, 1],
   [keyboard, 2],
 ]);
 const limit = 3 * 1024 * 1024;
@@ -113,6 +116,7 @@ function readRecords(rows: unknown) {
 function unsaved(status: 'unavailable' | 'protected'): Snapshot {
   return {
     status,
+    recovered: () => false,
     records: initial().map((row) => ({ ...row, blocked: true })),
     writer: {
       async commit({ revision }) {
@@ -124,7 +128,10 @@ function unsaved(status: 'unavailable' | 'protected'): Snapshot {
 
 // A reload on the same SDK object fences off old callbacks. A dispatched
 // save must settle first, but an obsolete read need not hold up Retry.
-type Owner = { tail: Promise<void> | null };
+type Owner = {
+  tail: Promise<void> | null;
+  opening: 'initial' | 'recheck' | 'changed';
+};
 const owners = new WeakMap<Game, Owner>();
 type Status = Awaited<ReturnType<ProfileWriter['commit']>>['status'];
 
@@ -164,25 +171,53 @@ class CloudWriter implements ProfileWriter {
     this.confirmed = loaded;
   }
 
+  // The last pause can be the last callback. A checkpoint immediately after
+  // the opening read can go out inline, but a deferred marker needs a live read.
+  private needsRead() {
+    if (this.uncertain !== undefined) return true;
+    if (this.confirmed !== '') return false;
+    return !this.game.finalCheckpoint || this.owner.opening === 'recheck';
+  }
+
+  private async confirm() {
+    this.owner.opening = 'recheck';
+    const seen = await this.game.loadData();
+    // A missed acknowledgement can mean either snapshot is in the cloud.
+    if (
+      seen !== this.confirmed &&
+      (this.uncertain === undefined || seen !== this.uncertain)
+    ) {
+      if (this.uncertain === undefined) this.owner.opening = 'changed';
+      return false;
+    }
+    this.confirmed = seen;
+    return true;
+  }
+
+  private ownsSlot() {
+    return (
+      this.owner === owners.get(this.game) && this.owner.opening !== 'changed'
+    );
+  }
+
   private async store(job: ProfileChange): Promise<Status> {
-    if (this.owner !== owners.get(this.game)) return 'blocked';
-    const done = knownStatus(job, this.rows, this.uncertain === undefined);
+    if (!this.ownsSlot()) return 'blocked';
+    const settled = this.uncertain === undefined;
+    const done = knownStatus(job, this.rows, settled);
     if (done) return done;
     const next = this.rows.map((row) => (row.key === job.key ? job : row));
     const payload = JSON.stringify({ version: 1, records: next });
     if (tooLarge(payload)) return 'quota';
 
-    // A rejection can follow delivery. Another key must carry the pending
-    // change forward whether the service saw the old or the new snapshot.
-    if (this.uncertain !== undefined) {
-      const seen = await this.game.loadData();
-      if (
-        this.owner !== owners.get(this.game) ||
-        (seen !== this.confirmed && seen !== this.uncertain)
-      )
-        return 'blocked';
-      this.confirmed = seen;
+    // A rejected response can look exactly like an empty slot. Crash tracking
+    // alone must never create the save. Include it with the first player edit.
+    if (this.confirmed === '' && settled && job.key === boot) {
+      this.rows = next;
+      this.owner.opening = 'recheck';
+      return 'ok';
     }
+    if (this.needsRead() && !(await this.confirm())) return 'blocked';
+    if (!this.ownsSlot()) return 'blocked';
     this.rows = next;
     this.uncertain = payload;
     await this.game.saveData(payload);
@@ -225,11 +260,14 @@ class CloudWriter implements ProfileWriter {
 }
 
 /**
- * Load once before opening Fury. On a failed or protected read, offer Retry
+ * Load before opening Fury. On a failed or protected read, offer Retry
  * or explicitly unsaved play. That snapshot can never write back to YouTube.
  */
 export async function readPlayablesCloud(game: Game): Promise<Snapshot> {
-  const owner: Owner = { tail: owners.get(game)?.tail ?? null };
+  const owner: Owner = {
+    tail: owners.get(game)?.tail ?? null,
+    opening: 'initial',
+  };
   owners.set(game, owner);
   await owner.tail;
   owner.tail = null;
@@ -246,6 +284,7 @@ export async function readPlayablesCloud(game: Game): Promise<Snapshot> {
     if (!records) return unsaved('protected');
     return {
       status: 'ready',
+      recovered: () => owner.opening === 'changed',
       records,
       writer: new CloudWriter(game, owner, records, payload),
     };

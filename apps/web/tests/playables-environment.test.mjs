@@ -275,3 +275,27 @@ void test('closing a held SDK read releases the timer and rejects the abandoned 
   assert.deepEqual(p.calls, ['frame']);
   assert.equal(p.hooks.size, 0);
 });
+
+void test('a deferred boot marker cannot cause a blind overwrite when the first real change arrives at pause', async (t) => {
+  const { p, profile, app } = await profileAtPause(t);
+  profile.set(
+    'kiln:boot',
+    JSON.stringify({ version: 1, data: { clean: true } }),
+  );
+  assert.equal(await profile.drain(), true);
+  let reads = 0;
+  p.sdk.game.loadData = async () => {
+    reads += 1;
+    return 'prior career';
+  };
+  p.pause();
+  await idle();
+  assert.equal(reads, 0);
+  assert.deepEqual(p.calls, ['frame']);
+  p.resume();
+  assert.equal(await profile.drain(), false);
+  assert.equal(reads, 1);
+  assert.equal(profile.status(), 'blocked');
+  assert.deepEqual(p.calls, ['frame']);
+  app.close();
+});

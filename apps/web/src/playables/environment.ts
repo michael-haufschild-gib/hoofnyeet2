@@ -204,6 +204,9 @@ export function connectPlayables(sdk: PlayablesSdk) {
       sound: audio.sound,
       interactive: report.interactive,
       cloud: {
+        get finalCheckpoint() {
+          return saving;
+        },
         loadData: () => active(() => loadProfile(game, lifecycle, scope)),
         saveData: (text: string) =>
           active(

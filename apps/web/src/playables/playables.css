@@ -24,6 +24,12 @@ body:has(.fury-crash) #saddling {
   pointer-events: none;
   z-index: 2;
 }
+.playables-recovered {
+  width: max-content;
+  max-width: min(32rem, calc(100% - 6rem));
+  text-align: center;
+  text-wrap: balance;
+}
 body:has(.fury-canvas canvas) .playables-memory {
   display: none;
 }

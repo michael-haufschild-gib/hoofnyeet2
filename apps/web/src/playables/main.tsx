@@ -1,6 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
-import { holdShellControls, webPlatform } from '@kiln/platform';
+import {
+  holdShellControls,
+  type ProfileMirror,
+  webPlatform,
+} from '@kiln/platform';
 import type { KvPort } from '@kiln/core';
 import type { FuryServices } from '@game/fury';
 import { readPlayablesCloud } from './cloud';
@@ -58,6 +62,20 @@ async function load(session: Session) {
 
 type Player = Awaited<ReturnType<typeof load>>;
 
+function SaveStatus({
+  game,
+  slot,
+  profile,
+}: Player & { profile: ProfileMirror }) {
+  const recovered = useSyncExternalStore(profile.observe, slot.recovered);
+  if (!recovered) return <game.SaveIssue mirror={profile} />;
+  return (
+    <p className="playables-memory playables-recovered" role="alert">
+      Saved game found. Reopen to load it. This session won’t save.
+    </p>
+  );
+}
+
 function start({ game, slot }: Player, session: Session) {
   const profile =
     slot.status === 'ready'
@@ -78,7 +96,7 @@ function start({ game, slot }: Player, session: Session) {
     <>
       <game.FuryApp {...services} />
       {profile ? (
-        <game.SaveIssue mirror={profile} />
+        <SaveStatus game={game} slot={slot} profile={profile} />
       ) : (
         <p className="playables-memory">Unsaved play</p>
       )}

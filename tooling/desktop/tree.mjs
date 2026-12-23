@@ -91,7 +91,7 @@ async function details(node, output) {
 }
 
 /** Hash exact bytes, paths, modes, directory presence and link text. Optionally materialize a fresh tree. */
-export async function runtimeFingerprint(tree, output) {
+export async function runtimeFingerprint(tree, output, transfer) {
   if (output) mkdirSync(output);
   const rows = [];
   for (const [name, node] of tree) {
@@ -99,5 +99,12 @@ export async function runtimeFingerprint(tree, output) {
     rows.push([name, node.kind, ...(await details(node, path))]);
   }
   rows.sort((a, b) => compareText(a[0], b[0]));
+  // Windows file transfers drop POSIX mode bits. Keep the complete path and byte list as well.
+  if (transfer)
+    for (const [name, kind, , size, sha256] of rows) {
+      if (kind === 'dir') continue;
+      assert.equal(kind, 'file', 'Cannot transfer links in a Windows package');
+      transfer.push({ name, size, sha256 });
+    }
   return { count: rows.length, digest: digest(pretty(rows)) };
 }

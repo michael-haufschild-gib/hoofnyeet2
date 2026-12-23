@@ -32,6 +32,31 @@ function insert(nodes, names, name, node) {
   }
 }
 
+/** A separate depot installs beside the executable or .app. Never add its files to the base game. */
+export function depotLayout(packs) {
+  const nodes = new Map();
+  const names = new Map();
+  if (packs)
+    for (const [id, files] of packs) {
+      assert.ok(
+        Number.isInteger(id) && id > 0 && id <= 0xffffffff && files.size > 0,
+        'Invalid content depot',
+      );
+      for (const [path, bytes] of files) {
+        assert.ok(
+          path.startsWith('packs/') && Buffer.isBuffer(bytes),
+          'Unrecognized content depot member',
+        );
+        insert(nodes, names, id + '/' + path, {
+          kind: 'file',
+          mode: 0o644,
+          chunks: () => [bytes],
+        });
+      }
+    }
+  return nodes;
+}
+
 async function shortText(item) {
   assert.ok(item.size < 512, 'Invalid link or version length');
   const parts = [];

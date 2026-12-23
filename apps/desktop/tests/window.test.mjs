@@ -267,6 +267,13 @@ void test('One offline session resolves the local origin and denies external req
     held.emit('ready-to-show');
     assert.equal(held.reveals, 0, reason);
   }
+  assert.equal(
+    win.options.icon,
+    join(
+      root,
+      process.platform === 'win32' ? 'buttercup.ico' : 'buttercup.png',
+    ),
+  );
   const web = win.options.webPreferences;
   assert.equal(web.session, ses);
   assert.equal(web.sandbox, true);
@@ -320,4 +327,21 @@ void test('One offline session resolves the local origin and denies external req
     win.webContents.emit(eventName, event);
   ses.emit('will-download', event);
   assert.equal(stopped, 5);
+});
+
+void test('Big Picture opens fullscreen while a regular Steam controller keeps normal window controls', async (t) => {
+  const { root, bundle } = await playerPackage(t, '/assets/index-12345678.js');
+  for (const bigPicture of [false, true]) {
+    const { ses, MockWindow } = sessionStub();
+    const game = desktopWindow(MockWindow, ses, root, bundle, undefined, {
+      bigPicture,
+    });
+    assert.equal(game.options.fullscreen, bigPicture ? true : undefined);
+    assert.equal(game.options.show, false);
+    assert.equal(game.options.webPreferences.sandbox, true);
+    assert.deepEqual(
+      game.options.webPreferences.additionalArguments,
+      bigPicture ? ['--fury-activity', '--fury-keypad'] : ['--fury-activity'],
+    );
+  }
 });

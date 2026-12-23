@@ -73,3 +73,19 @@ export function offlineDirectory(app, runtime = process) {
   const profiles = directory(join(home, 'profiles'));
   return directory(join(profiles, 'offline'));
 }
+
+/** SteamID64 crosses the binding as a decimal string. Never round it through Number. */
+export function isSteamId(id) {
+  return (
+    typeof id === 'string' &&
+    /^[1-9]\d{15,19}$/.test(id) &&
+    BigInt(id) <= 0xffffffffffffffffn
+  );
+}
+
+/** Only the verified principal can select a sibling of the offline profile. */
+export function steamDirectory(offline, id) {
+  if (!isSteamId(id)) throw new Error('Invalid Steam account.');
+  const steam = directory(join(dirname(offline), 'steam'));
+  return directory(join(steam, id));
+}

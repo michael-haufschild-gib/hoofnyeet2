@@ -1,4 +1,6 @@
 import { join } from 'node:path';
+import { openDesktopRecords } from './files.mjs';
+import { openDesktopPlayer, openingReply } from './recovery.mjs';
 import { trustedFrame, sourceOrigin, playerReply } from './origin.mjs';
 
 /** A Mac can reject moving the game into a new Space midway through a resize. */
@@ -23,7 +25,7 @@ function observeWindow(window, profile) {
   let minimized = false;
   let reported = 'visible';
   function notify(force = false) {
-    const next = hidden || minimized ? 'hidden' : 'visible';
+    const next = hidden || minimized || profile.covered ? 'hidden' : 'visible';
     if (
       !profile.ready ||
       profile.closing !== 'open' ||
@@ -54,9 +56,40 @@ function observeWindow(window, profile) {
   return notify;
 }
 
-async function leave(window, profile) {
+// An account change revokes access immediately. A normal discard sheet
+// could otherwise reopen the prior user's game with a blocked writer.
+async function explainAccountChange(dialog) {
+  try {
+    await dialog.showMessageBox({
+      type: 'info',
+      buttons: ['Close game'],
+      message: 'The Steam account changed or became unavailable.',
+      detail:
+        'Your last confirmed save stays with its original account. Changes still in the game may be lost. Reopen Hoof & Yeet from Steam to play.',
+    });
+  } catch {
+    process.stderr.write('Steam profile closed. Reopen the game from Steam.\n');
+  }
+}
+
+function retireAccount(window, profile, dialog) {
+  if (profile.closing === 'leave') return;
+  const hide = () => {
+    if (!window.isDestroyed()) window.hide();
+  };
+  window.on('show', hide);
+  hide();
+  if (profile.closing === 'settling') return;
+  return leave(window, profile, dialog);
+}
+
+async function leave(window, profile, accountChange) {
   profile.closing = 'settling';
-  await profile.files.close();
+  clearTimeout(profile.timer);
+  profile.prompt?.abort();
+  const drain = profile.files.close();
+  const notice = accountChange && explainAccountChange(accountChange);
+  await Promise.all([drain, notice]);
   profile.closing = 'leave';
   if (!window.isDestroyed()) window.close();
 }
@@ -121,13 +154,54 @@ async function settleQuit(window, profile, dialog, notify, ticket, result) {
   notify(true);
 }
 
-function bindFiles(ipcMain, files, authorized) {
-  ipcMain.handle('profile:load', (event) => {
-    if (!authorized(event)) throw new Error('Profile access denied.');
-    return files.load();
+// One offer and one confirmation. Only a fresh document can reopen disk writes.
+async function inspectBackup(event, profile, authorized) {
+  const { page } = profile;
+  const active = () =>
+    page === profile.page &&
+    authorized(event) &&
+    !profile.ready &&
+    profile.closing === 'open';
+  if (!active() || (page.backups ?? 2) >= 2)
+    throw new Error('Backup access denied.');
+  page.backups++;
+  const rows = await profile.files.previous();
+  if (!active()) throw new Error('Backup access denied.');
+  return rows;
+}
+
+function bindFiles(ipcMain, profile, authorized) {
+  const { files } = profile;
+  // A slow read from a retired preload must not replace the writer's newer
+  // revision map. Check the queued caller's frame again when the read ends.
+  let opening;
+  const done = () => {
+    opening = undefined;
+  };
+  function load(event) {
+    if (
+      profile.closing !== 'open' ||
+      !authorized(event) ||
+      profile.page.backups
+    )
+      throw new Error('Profile access denied.');
+    if (opening) {
+      const next = () => load(event);
+      return opening.then(next, next);
+    }
+    profile.page.backups = 0;
+    opening = openDesktopRecords(files).finally(done);
+    return opening;
+  }
+  ipcMain.handle('profile:load', load);
+  ipcMain.handle('profile:previous', (event) => {
+    if (opening) return Promise.reject(new Error('Read in progress.'));
+    opening = inspectBackup(event, profile, authorized).finally(done);
+    return opening;
   });
   ipcMain.handle('profile:commit', (event, job) => {
-    if (!authorized(event)) throw new Error('Profile access denied.');
+    if (!authorized(event) || profile.page.backups)
+      throw new Error('Profile access denied.');
     return files.commit(job);
   });
 }
@@ -137,29 +211,60 @@ function bindOpening(ipcMain, profile, authorized, notify) {
   // before there can be a live checkpoint to discard.
   ipcMain.on('profile:retry', (event) => {
     if (authorized(event) && !profile.ready && profile.closing === 'open')
-      event.sender.reload();
+      return profile.reload();
   });
   ipcMain.on('profile:ready', (event) => {
-    if (!authorized(event)) return;
+    if (!authorized(event) || profile.closing !== 'open') return;
     profile.ready = true;
-    notify();
+    notify(profile.replacing);
+    profile.replacing = false;
   });
 }
 
-/** Only the game's main frame can use its profile. Closing drains the active revision once. */
-export function attachProfile(window, ipcMain, files, dialog) {
-  const profile = {
-    files,
-    ready: false,
-    closing: 'open',
-    ticket: 0,
-    timer: undefined,
-    prompt: undefined,
-  };
+// The origin handler and the close handshake must retire the same document.
+const sessions = new WeakMap();
+
+function sessionFor(game) {
+  if (!sessions.has(game))
+    sessions.set(game, {
+      page: {},
+      ready: false,
+      closing: 'open',
+      ticket: 0,
+      reload: () => game.webContents.reload(),
+    });
+  return sessions.get(game);
+}
+
+function bindStore(ipcMain, store, window, profile, authorized) {
+  const active = (event) =>
+    authorized(event) && profile.ready && profile.closing === 'open';
+  if (store.bigPicture)
+    ipcMain.on('profile:digits', (event, ...rect) => {
+      if (
+        active(event) &&
+        !profile.covered &&
+        window.isFocused() &&
+        !window.isMinimized()
+      )
+        store.keypad(rect);
+    });
+  ipcMain.on('profile:activity', (event, name, level) => {
+    if (!profile.page.backups && active(event)) store.activity(name, level);
+  });
+}
+
+/** Bind the main frame and return the opener for the first local document. */
+export function attachProfile(window, ipcMain, files, dialog, store) {
+  const profile = sessionFor(window);
+  profile.files = files;
   const notify = observeWindow(window, profile);
   const authorized = (event) =>
-    !window.isDestroyed() && trustedFrame(event, window.webContents);
-  bindFiles(ipcMain, files, authorized);
+    !profile.blocked &&
+    !window.isDestroyed() &&
+    trustedFrame(event, window.webContents);
+  bindFiles(ipcMain, profile, authorized);
+  if (store) bindStore(ipcMain, store, window, profile, authorized);
   bindOpening(ipcMain, profile, authorized, notify);
   const done = (ticket, result) =>
     settleQuit(window, profile, dialog, notify, ticket, result);
@@ -172,68 +277,46 @@ export function attachProfile(window, ipcMain, files, dialog) {
     if (authorized(event))
       return done(ticket, ok === true ? 'saved' : 'failed');
   });
-}
-
-async function recoverEntry(game, dialog) {
-  if (game.isDestroyed()) return;
-  const message = 'A game file is missing or damaged.';
-  try {
-    const { response } = await dialog.showMessageBox(game, {
-      type: 'error',
-      message,
-      detail:
-        'Try reloading. If the problem continues, repair the installation.',
-      buttons: ['Reload game', 'Quit'],
-      defaultId: 0,
-      cancelId: 1,
-    });
-    if (game.isDestroyed()) return;
-    if (response === 0) game.webContents.reload();
-    else game.close();
-  } catch {
-    if (game.isDestroyed()) return;
-    dialog.showErrorBox('Hoof & Yeet', message);
-    game.close();
-  }
-}
-
-async function openingScripts(response) {
-  const html = await response.clone().text();
-  const tags = /<script\b[^>]*\ssrc="(\/assets\/[\w.-]+\.js)"/g;
-  return new Set(
-    Array.from(html.matchAll(tags), ([, path]) => sourceOrigin + path),
-  );
-}
-
-// A missing static module leaves a loaded document without React. Only the
-// verified document's own scripts qualify. Later imports have a recovery UI.
-function openingReply(game, reply, dialog) {
-  const painted = new Promise((resolve) => game.once('ready-to-show', resolve));
-  let scripts;
-  let broken = false;
-  game.webContents.on('did-finish-load', async () => {
-    scripts = undefined;
-    if (!broken) return;
-    broken = false;
-    await painted;
-    await recoverEntry(game, dialog);
-  });
-  return async (request) => {
-    const { url, method } = request;
-    const response = await reply(request);
-    if (method !== 'GET') return response;
-    if (url === sourceOrigin + '/' || url === sourceOrigin + '/index.html') {
-      broken = false;
-      scripts = await openingScripts(response);
-    } else if (scripts?.delete(url) && !response.ok) broken = true;
-    return response;
+  const cover = (active) => {
+    profile.covered = active;
+    notify();
   };
+  store?.attach(window, cover, () => {
+    if (window.isDestroyed()) return;
+    cover(true);
+    return retireAccount(window, profile, dialog);
+  });
+  const drain = () => leave(window, profile);
+  return () => openDesktopPlayer(window, profile, dialog, drain);
+}
+
+function playerRoutes(root, bundle, packs) {
+  if (bundle.target !== 'desktop') throw new Error('Incorrect player package.');
+  const base = playerReply(join(root, 'player'), bundle.files);
+  if (!packs) return base;
+  return (request) =>
+    request.url.startsWith(sourceOrigin + '/packs/')
+      ? packs.reply(request)
+      : base(request);
+}
+
+function storeArguments(store) {
+  if (!store) return [];
+  return store.bigPicture
+    ? ['--fury-activity', '--fury-keypad']
+    : ['--fury-activity'];
 }
 
 /** Bind the local protocol and its permissions to the exact session used for play. */
-export function desktopWindow(BrowserWindow, session, root, bundle, dialog) {
-  if (bundle.target !== 'desktop') throw new Error('Incorrect player package.');
-  const reply = playerReply(join(root, 'player'), bundle.files);
+export function desktopWindow(
+  BrowserWindow,
+  session,
+  root,
+  bundle,
+  dialog,
+  store,
+) {
+  const reply = playerRoutes(root, bundle, store?.packs);
   session.setPermissionRequestHandler((_contents, _permission, callback) =>
     callback(false),
   );
@@ -248,11 +331,16 @@ export function desktopWindow(BrowserWindow, session, root, bundle, dialog) {
   const deny = (event) => event.preventDefault();
   session.on('will-download', deny);
   const game = new BrowserWindow({
+    ...(store?.bigPicture ? { fullscreen: true } : {}),
     width: 1280,
     height: 800,
     minWidth: 390,
     minHeight: 360,
     title: 'Hoof & Yeet',
+    icon: join(
+      root,
+      process.platform === 'win32' ? 'buttercup.ico' : 'buttercup.png',
+    ),
     show: false,
     backgroundColor: '#391329',
     autoHideMenuBar: true,
@@ -261,6 +349,7 @@ export function desktopWindow(BrowserWindow, session, root, bundle, dialog) {
       session,
       sandbox: true,
       nodeIntegration: false,
+      additionalArguments: storeArguments(store),
       contextIsolation: true,
       webSecurity: true,
       webviewTag: false,
@@ -270,10 +359,16 @@ export function desktopWindow(BrowserWindow, session, root, bundle, dialog) {
   });
   // Let Chromium paint the local cartoon before uncovering the window.
   // Profile reads and the player's dynamic import may still be pending.
+  const profile = sessionFor(game);
   game.once('ready-to-show', () => {
-    if (!game.isDestroyed() && !game.isMinimized()) game.show();
+    if (
+      profile.closing === 'open' &&
+      !game.isDestroyed() &&
+      !game.isMinimized()
+    )
+      game.show();
   });
-  session.protocol.handle('fury', openingReply(game, reply, dialog));
+  session.protocol.handle('fury', openingReply(game, reply, dialog, profile));
   game.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   for (const event of [
     'will-navigate',

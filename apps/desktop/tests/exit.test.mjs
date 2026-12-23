@@ -11,7 +11,7 @@ const source = readFileSync(
   new URL('../main/preload.mjs', import.meta.url),
   'utf8',
 );
-function preload() {
+function preload(argv = []) {
   const ipc = new EventEmitter();
   const sent = [];
   ipc.invoke = async (...args) => {
@@ -28,6 +28,7 @@ function preload() {
   };
   const code = compilePreload(source);
   runInNewContext(code, {
+    process: { argv },
     require(name) {
       assert.equal(name, 'electron');
       return { ipcRenderer: ipc, contextBridge };
@@ -142,6 +143,19 @@ void test('A failed startup can request one fresh document without selecting a d
   assert.deepEqual(active.sent, [['profile:ready']]);
 });
 
+void test('The store preload permits coarse presence and no arbitrary IPC channel, paths or account fields', () => {
+  const { service, sent } = preload(['--fury-activity']);
+  assert.deepEqual(Object.keys(service).sort(), [
+    'activity',
+    'beforeExit',
+    'commit',
+    'load',
+    'retry',
+  ]);
+  service.activity('play', 37, 'profile:load', 'untrusted');
+  assert.deepEqual(sent, [['profile:activity', 'play', 37]]);
+});
+
 void test('The sandbox preload compiles to plain script with a single Electron require and no additional modules', () => {
   const code = compilePreload(source);
   assert.deepEqual(code.match(/\brequire\([^)]+\)/g), ['require("electron")']);
@@ -155,4 +169,11 @@ void test('The sandbox preload compiles to plain script with a single Electron r
   ]) {
     assert.throws(() => compilePreload(source + '\n' + extra), /preload/i);
   }
+});
+
+void test('the couch keypad forwards four coordinates through one fixed channel with no player text', () => {
+  const { service, sent } = preload(['--fury-activity', '--fury-keypad']);
+  service.digits(400, 30, 128, 56, 'do not send');
+  assert.deepEqual(sent, [['profile:digits', 400, 30, 128, 56]]);
+  assert.equal(preload(['--fury-activity']).service.digits, undefined);
 });

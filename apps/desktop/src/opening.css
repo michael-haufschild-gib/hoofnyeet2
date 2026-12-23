@@ -2,8 +2,99 @@ body {
   background: #391329;
 }
 
-.profile-unavailable button:focus-visible {
-  outline-color: #fff8cb;
+#root:has(> .profile-unavailable) {
+  background:
+    radial-gradient(#66213a 1px, transparent 1.3px) 0 0 / 7px 7px,
+    linear-gradient(155deg, #521638, #210d20);
+}
+
+.profile-unavailable {
+  width: 27rem;
+  max-height: calc(100% - 1rem);
+  overflow: auto;
+  padding: clamp(0.85rem, 4vh, 1.5rem) 1.15rem;
+  border: 4px solid #290d24;
+  background: #fff7db;
+  color: #290d24;
+  box-shadow:
+    inset 0 -0.35rem #f4c48c,
+    0 0.35rem #170c18;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.profile-unavailable h1 {
+  font-size: clamp(1.65rem, 6vw, 2.1rem);
+  line-height: 1;
+}
+
+.profile-unavailable p {
+  margin-top: 0.5rem;
+}
+
+.profile-unavailable strong {
+  color: #a5133a;
+}
+
+.profile-unavailable button {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin: 0.8rem 0 0;
+  border: 3px solid currentColor;
+  box-shadow:
+    inset 0 -0.22rem #f49a3f,
+    0 3px #290d24;
+  font: 1.3rem/1.1 var(--display);
+}
+
+.profile-unavailable .backup-choice {
+  border-width: 2px;
+  background: transparent;
+  box-shadow: none;
+  font: inherit;
+}
+
+.profile-unavailable button:hover {
+  background: #ffe592;
+}
+
+.profile-unavailable .backup-choice:hover {
+  background: #f7e4c0;
+}
+
+.profile-unavailable button:focus {
+  outline: 3px solid #215cfd;
+  outline-offset: 3px;
+}
+
+.profile-unavailable button:active {
+  box-shadow: inset 0 0.2rem #290d2440;
+}
+
+/* Reserve a line on the two menus. The playfield always keeps its full height. */
+.desktop-backup {
+  display: none;
+}
+
+.fury:has(+ .desktop-backup) :is(.fury-title, .fury-paused) {
+  top: 1.625rem;
+  height: auto;
+}
+
+.fury:has(> .fury-title, > .fury-arena > .fury-paused):not(:has(:modal))
+  + .desktop-backup {
+  display: block;
+  position: fixed;
+  inset: 0 0 auto;
+  background: #ffd15f;
+  color: #290d24;
+  text-align: center;
+  font-size: min(4vw, 0.92rem);
+  font-weight: 900;
+  line-height: 1.625rem;
+  pointer-events: none;
 }
 
 /* Line up the wordmark and the two faces with the first title cel. */

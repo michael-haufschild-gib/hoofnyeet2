@@ -36,12 +36,25 @@ function contractOnly() {
 /** The packages besides core and testkit, which the empty core cannot build. */
 const DROPPED = ['assets', 'audio', 'platform'];
 
-// The desktop builder validates every request with the runtime's real URL
-// table. The scaffold's empty core cannot run a renderer.
-function launcherOnly(root) {
+// Release tooling imports the launcher's URL, awards and pack tables and
+// Studio's build receipts. Use the real modules without launching a player.
+function releaseInputs(root) {
   const desktop = 'apps/desktop/';
-  for (const file of ['package.json', 'main/origin.mjs']) {
-    const path = desktop + file;
+  for (const path of [
+    'apps/desktop/package.json',
+    'apps/desktop/main/origin.mjs',
+    'apps/desktop/main/awards.mjs',
+    'apps/desktop/main/pack-data.mjs',
+    'apps/roblox/package.json',
+    'apps/roblox/tsconfig.json',
+    'apps/roblox/scripts/project.ts',
+    'apps/roblox/scripts/artifacts.mjs',
+    'apps/roblox/scripts/inputs.mjs',
+    'apps/roblox/scripts/link.mjs',
+    'apps/roblox/scripts/paths.mjs',
+    'apps/roblox/scripts/projected.mjs',
+    'apps/roblox/scripts/runner.mjs',
+  ]) {
     plant(root, path, readFileSync(join(repoRoot, path), 'utf8'));
   }
   const project = desktop + 'tsconfig.json';
@@ -64,9 +77,10 @@ async function withScaffoldRepo(check) {
         readFileSync(join(repoRoot, 'tooling/gates/manifest.json'), 'utf8'),
       );
       manifest.apps.desktop = full.apps.desktop;
+      manifest.apps.roblox = full.apps.roblox;
     },
     (dir) => {
-      launcherOnly(dir);
+      releaseInputs(dir);
       for (const name of DROPPED)
         rmSync(join(dir, 'packages', name), { recursive: true });
       const config = join(dir, 'packages/testkit/tsconfig.json');
@@ -82,12 +96,13 @@ async function withScaffoldRepo(check) {
         '/** An empty core for the scaffold fixture. */\nexport {};\n',
       );
       plant(dir, 'packages/testkit/src/index.ts', contractOnly());
-      // The benchmark is part of tooling. Its imports must resolve even with
-      // the empty core, which cannot build Fury or run its scenarios.
+      // Benchmarks and the achievement exporter import Fury. The fixture
+      // checks those paths but its empty core cannot build the simulation.
       for (const file of [
         'games/fury/src/save/save.ts',
         'games/fury/src/sim/combat/kick.ts',
         'games/fury/src/sim/def.ts',
+        'games/fury/src/sim/gear/feats.ts',
         'games/fury/tests/support/fury-bot.ts',
       ]) {
         assert.equal(existsSync(join(repoRoot, file)), true, file);

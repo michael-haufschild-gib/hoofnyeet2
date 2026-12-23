@@ -21,7 +21,7 @@ profile="$(mktemp -d)"
 "$FURY_ELECTRON" "$PWD/output/desktop/app" --user-data-dir="$profile"
 ```
 
-Quit the game and repeat the second line with the same profile to check that controls and progress survive. These are development builds. Store signing, notarization and Steam services are separate release steps.
+Quit the game and repeat the second line with the same profile to check that controls and progress survive. These are development builds. Use the [private Steam rehearsal](STEAM.md) to test the overlay, account-specific saves, achievement data, controller labels and optional content. Ordinary offline builds open the offline profile even if the Steam client is running. Signing and notarization are separate release steps.
 
 ## Rehearse an installed layout
 
@@ -88,3 +88,33 @@ For a developer rehearsal, launch the prepared package root with the pinned stoc
 The app root contains the contents of `main/`, with the authored preload compiled by `tooling/build/preload.mjs` to `preload.cjs`, plus `player.json` and `player/`. The manifest identifies the desktop target and each file’s path, exact URL, type, byte count and SHA-256 digest. The protocol verifies the bytes it serves, including audio ranges.
 
 Keep app and file access in main. The [sandboxed preload](https://www.electronjs.org/docs/latest/tutorial/esm#sandboxed-preload-scripts-cant-use-esm-imports) exposes named profile operations through [context isolation](https://www.electronjs.org/docs/latest/api/context-bridge). The renderer can neither pick files nor name IPC channels. Keep [protocol registration](https://www.electronjs.org/docs/latest/api/protocol) and [profile selection](https://www.electronjs.org/docs/latest/api/app#appsetpathname-path) before readiness.
+
+## Prepare the installed name and icon
+
+Keep the original ZIPs, installed player, private configuration and stock runtime together until the handoff passes. The next command audits the selected parent and derives a separate package. It never signs, uploads, edits a signed binary, or replaces an existing handoff.
+
+Use an absolute path in `FURY_DESKTOP_IDENTITY` to an owner-approved JSON file outside this checkout. Keep the parent folder private. The fields below are strings.
+
+| Target             | Required fields                                                                                        |
+| ------------------ | ------------------------------------------------------------------------------------------------------ |
+| `darwin-universal` | `bundleId` (registered reverse DNS name), `version` (X.Y.Z), `build` (one to three numeric components) |
+| `win32-x64`        | `company`, `copyright`, `version` (X.Y.Z), `build` (positive integer)                                  |
+
+Use a nonzero game version. Each Windows component must fit a 16-bit word. A Steam version must match the private release settings. Run the Mac step on macOS. With the same inputs used to stage the private package, run both commands. Omit `--steam` for an offline rehearsal.
+
+```sh
+node tooling/desktop/cli.mjs handoff --steam --target "$target"
+node tooling/desktop/cli.mjs check-handoff --steam --target "$target"
+```
+
+Beside the identity file, open `steam-$target` or `offline-$target`. Archive the printed receipt digest separately. `handoff.json` binds the parent, owner fields and output. Keep it out of the player. The base files are under `runtime`, with any separate content in `depots`. Run the checks again before moving the handoff. Use a fresh directory for another candidate.
+
+On Mac, inspect `Hoof and Yeet.app` and its four helpers. Verify the icon at small and Retina sizes, confirm the version and smoke-test the renamed main executable with an isolated rehearsal profile. Keep the framework names, links, executable modes, slices and license files intact. Review privacy metadata and entitlements, [sign inside out](https://developer.apple.com/documentation/xcode/creating-distribution-signed-code-for-the-mac) and [notarize](https://www.electronjs.org/docs/latest/tutorial/code-signing#signing--notarizing-macos-builds) only with release authorization.
+
+The Windows handoff [keeps the crash helper paired](https://www.electronjs.org/docs/latest/tutorial/application-distribution) with `HoofAndYeet.exe`. It embeds the eight launcher images and [version metadata](https://learn.microsoft.com/en-us/windows/win32/menurc/versioninfo-resource) in an unsigned copy. It checks the original and rebuilt binary layouts and reads back the icons and versions. The checks preserve code, unrelated resources and relocation bytes. The receipt records the resource tool, original executable hash, artwork and release fields.
+
+1. Verify the receipt digest, paths, sizes and SHA-256 hashes in `transfer` after moving the files.
+2. Check Properties and an independent resource viewer. Match the publisher, copyright, product, description, original filename, internal name and all four components of both versions. Compare all eight sizes, including 24 px, with the installed ICO.
+3. Check Explorer at several scales, launch the renamed player, confirm the taskbar icon and exercise offline save recovery on Windows. Keep the signed candidate and its hashes separate from the handoff.
+
+Verify the final signatures and publisher, record the new hashes and exercise the signed games and Steam launch options on each target before any upload.

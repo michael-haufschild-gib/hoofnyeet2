@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { steamFiles } from '../../../apps/desktop/main/cloud.mjs';
 import { localFiles } from '../../../apps/desktop/main/files.mjs';
 import { readPlayablesCloud } from '../../../apps/web/src/playables/cloud.ts';
 import { FURY_SAVE } from '../../../games/fury/src/save/save.ts';
@@ -215,4 +216,14 @@ void test('YouTube and desktop persist a campaign encoded by the current Fury sc
   assert.deepEqual(await files.commit(job), saved, 'desktop');
   await files.close();
   assert.deepEqual((await localFiles(dir).load()).find(campaign), job);
+
+  const account = mkdtempSync(join(tmpdir(), 'fury-steam-writer-'));
+  t.after(() => rmSync(account, { recursive: true, force: true }));
+  const steam = steamFiles(account);
+  await steam.load();
+  assert.deepEqual(await steam.commit(job), saved, 'Steam');
+  await steam.close();
+  const joined = (await steamFiles(account).load()).find(campaign);
+  assert.equal(joined.revision, job.revision);
+  assert.deepEqual(JSON.parse(joined.text), JSON.parse(text));
 });

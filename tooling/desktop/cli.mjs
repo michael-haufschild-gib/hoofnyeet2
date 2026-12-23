@@ -48,17 +48,40 @@ export function runtimeRequest(args, zip, pair) {
   return { ...request, zip, sha256: archives[target] };
 }
 
-if (import.meta.main) {
-  const root = join(import.meta.dirname, '../..');
+/** The Steam edition is explicit even for cleanup, with separate ownership receipts. */
+export function depotRequest(args, env) {
+  const steam = args[1] === '--steam';
   const request = runtimeRequest(
-    process.argv.slice(2),
-    process.env.FURY_ELECTRON_ZIP,
+    steam ? [args[0], ...args.slice(2)] : args,
+    env.FURY_ELECTRON_ZIP,
     {
-      arm64: process.env.FURY_ELECTRON_ARM64_ZIP,
-      x64: process.env.FURY_ELECTRON_X64_ZIP,
+      arm64: env.FURY_ELECTRON_ARM64_ZIP,
+      x64: env.FURY_ELECTRON_X64_ZIP,
     },
   );
-  await stageRuntime(join(root, 'output'), request, () => {
+  if (!steam) return request;
+  assert.ok(
+    ['darwin-universal', 'win32-x64'].includes(request.target),
+    'Steam requires Windows x64 or universal macOS.',
+  );
+  const config = env.FURY_STEAM_CONFIG;
+  if (request.action !== 'clean')
+    assert.ok(
+      config && isAbsolute(config),
+      'Set FURY_STEAM_CONFIG to your private release settings.',
+    );
+  return { ...request, steam: true, config };
+}
+
+if (import.meta.main) {
+  const root = join(import.meta.dirname, '../..');
+  const [action, ...args] = process.argv.slice(2);
+  const handoff = action === 'handoff' || action === 'check-handoff';
+  const request = depotRequest(
+    [handoff ? 'audit' : action, ...args],
+    process.env,
+  );
+  const stock = await stageRuntime(join(root, 'output'), request, () => {
     execFileSync(
       process.execPath,
       ['tooling/build/player.mjs', 'audit', '--target', 'desktop'],
@@ -68,10 +91,28 @@ if (import.meta.main) {
       },
     );
   });
-  writeSummary(
-    '%s completed for output/desktop-dev/%s. Private development only. Stock Electron %s, no game signing, notarization, store SDK or device certification.',
-    request.action,
-    request.target,
-    request.electron,
-  );
+  if (handoff) {
+    const { desktopHandoff } = await import('./handoff.mjs');
+    const stamp = await desktopHandoff(
+      request,
+      stock,
+      process.env.FURY_DESKTOP_IDENTITY,
+      action,
+    );
+    writeSummary(
+      '%s completed for %s. Private pre-sign only. %s Handoff receipt SHA-256 %s.',
+      action,
+      request.target,
+      stamp.next,
+      stamp.digest,
+    );
+  } else
+    writeSummary(
+      request.steam
+        ? '%s completed for output/desktop-steam/%s. Private integration only. Stock Electron %s, no game signing, notarization or device certification.'
+        : '%s completed for output/desktop-dev/%s. Private development only. Stock Electron %s, no game signing, notarization, store SDK or device certification.',
+      request.action,
+      request.target,
+      request.electron,
+    );
 }

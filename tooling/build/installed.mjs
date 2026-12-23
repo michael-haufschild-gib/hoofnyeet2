@@ -15,6 +15,7 @@ import {
   writeSummary,
 } from '../portable/source.mjs';
 import { deliverPlayer, verifyPlayer } from './delivery.mjs';
+import { LAUNCHER_ART } from './launcher.mjs';
 import { desktopHost } from './desktop.mjs';
 import { mobileHost } from './mobile.mjs';
 import { checkApplication, rendererFiles } from './renderer.mjs';
@@ -48,14 +49,15 @@ function fingerprint(names) {
   return { count: pairs.length, digest: digest(pretty(pairs)) };
 }
 
-function sources(target) {
+/** The release review checks the same ordered files as the builder before and after packaging. */
+export function installedPlayerInputs(target) {
   const home = target === 'youtube' ? 'apps/web/' : 'apps/' + target + '/';
   const inputs = [
     ...roots,
     home + '{package,tsconfig}.json',
     home + 'src/**/*.{ts,tsx,css}',
   ];
-  if (target === 'desktop') inputs.push(home + 'main/*');
+  if (target === 'desktop') inputs.push(home + 'main/*', LAUNCHER_ART);
   else if (target === 'youtube') inputs.push('tooling/desktop/archive.mjs');
   else inputs.push(home + 'capacitor.config.json', home + 'unavailable.html');
   const paths = [];
@@ -71,7 +73,11 @@ function sources(target) {
 function runtimeLibrary(name, target) {
   if (!name.startsWith('node_modules/')) return true;
   const dep = name.split('node_modules/').at(-1);
-  if (/^(electron|@electron|steamworks\.js|@rbxts|roblox-ts)(\/|$)/.test(dep))
+  if (
+    /^(electron|@electron|steamworks\.js|steamworks-ffi-node|koffi|@koromix|@rbxts|roblox-ts)(\/|$)/.test(
+      dep,
+    )
+  )
     return false;
   return (
     !dep.startsWith('@capacitor/') ||
@@ -133,7 +139,7 @@ async function assemble(target, files, records) {
   checkApplication(files, records);
   const runtime =
     target === 'desktop'
-      ? desktopHost(files, records)
+      ? await desktopHost(files, records)
       : mobileHost(files, records);
   files.set('app/player.json', Buffer.from(pretty({ target, files: records })));
   return { payload: files, runtime };
@@ -177,7 +183,7 @@ export async function buildInstalledPlayer(target, config, audit) {
   assert.equal(repo, config.root, 'Build from the workspace root');
   const out = join(repo, 'output');
   assert.equal(config.build.write, false);
-  const before = sources(target);
+  const before = installedPlayerInputs(target);
   const game = identity(targetRules([]));
   const { output } = await build({ ...config, logLevel: 'error' });
   const { files, records } = rendererFiles(config.publicDir, output, target);
@@ -196,7 +202,7 @@ export async function buildInstalledPlayer(target, config, audit) {
     },
   };
   assert.deepEqual(
-    sources(target),
+    installedPlayerInputs(target),
     before,
     'Source files changed while building. Retry after they settle.',
   );

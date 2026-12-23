@@ -2,7 +2,20 @@ import { contextBridge, ipcRenderer } from 'electron';
 
 let phase = 'opening';
 contextBridge.exposeInMainWorld('furyProfile', {
-  load: () => ipcRenderer.invoke('profile:load'),
+  load: (which) =>
+    ipcRenderer.invoke(
+      which === 'previous' ? 'profile:previous' : 'profile:load',
+    ),
+  ...(process.argv.includes('--fury-keypad')
+    ? { digits: (x, y, w, h) => ipcRenderer.send('profile:digits', x, y, w, h) }
+    : {}),
+
+  ...(process.argv.includes('--fury-activity')
+    ? {
+        activity: (screen, level) =>
+          ipcRenderer.send('profile:activity', screen, level),
+      }
+    : {}),
   retry: () => {
     if (phase !== 'opening') return;
     phase = 'reloading';

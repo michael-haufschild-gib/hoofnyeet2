@@ -12,8 +12,9 @@ import {
 import { join } from 'node:path';
 import { verifyPlayer } from '../build/delivery.mjs';
 import { digest, pretty } from '../portable/identity.mjs';
+import { steamPlayer } from './steam/player.mjs';
 import { stockMembers } from './archive.mjs';
-import { runtimeLayout } from './layout.mjs';
+import { depotLayout, runtimeLayout } from './layout.mjs';
 import { checkUniversalSlices, universalMembers } from './universal.mjs';
 import {
   distributionFolder,
@@ -52,17 +53,35 @@ async function checkedPlayer(out, request, verify) {
   return { files, player: digest(before) };
 }
 
-function receipt(request, player, tree) {
+/** Hash a complete edition. The Windows handoff also needs a mode-independent transfer list. */
+export async function runtimeInventory(nodes, stage, transfer) {
+  const tree = await runtimeFingerprint(
+    nodes.runtime,
+    stage && join(stage, 'runtime'),
+    transfer?.runtime,
+  );
+  if (!nodes.depots.size) return { tree };
+  const depots = await runtimeFingerprint(
+    nodes.depots,
+    stage && join(stage, 'depots'),
+    transfer?.depots,
+  );
+  return { tree, depots };
+}
+
+function receipt(request, player, inventory) {
   const { target, electron, sha256 } = request;
   assert.match(player, /^[0-9a-f]{64}$/, 'Missing player digest');
   const contents = {
     format: 1,
-    product: 'Hoof and Yeet private development runtime',
+    product: request.steam
+      ? 'Hoof and Yeet private Steam rehearsal'
+      : 'Hoof and Yeet private development runtime',
     target,
     electron,
     sha256,
     player,
-    tree,
+    ...inventory,
   };
   return pretty({ ...contents, digest: digest(pretty(contents)) });
 }
@@ -70,11 +89,19 @@ function receipt(request, player, tree) {
 // Recompute from the directory itself. A receipt supplies no file paths or removal list.
 async function owned(root, request, expected, members) {
   assert.ok(distributionFolder(root), 'Missing desktop package');
-  assert.deepEqual(readdirSync(root).sort(), ['receipt.json', 'runtime']);
+  const hasDepots = request.steam && distributionFolder(join(root, 'depots'));
+  const allowed = hasDepots
+    ? ['depots', 'receipt.json', 'runtime']
+    : ['receipt.json', 'runtime'];
+  assert.deepEqual(readdirSync(root).sort(), allowed);
   const text = receiptAt(root);
   if (expected !== undefined)
     assert.equal(text, expected, 'Stale desktop package');
-  const actual = await runtimeFingerprint(inspectTree(join(root, 'runtime')));
+  const actual = await runtimeInventory({
+    runtime: inspectTree(join(root, 'runtime')),
+    depots: hasDepots ? inspectTree(join(root, 'depots')) : new Map(),
+  });
+  if (hasDepots) assert.ok(actual.depots, 'Empty desktop depots');
   assert.equal(
     text,
     receipt(request, JSON.parse(text).player, actual),
@@ -112,8 +139,11 @@ async function install(root, stage, request, nodes, player, members) {
   mkdirSync(stage, { mode: 0o700 });
   let transferred = false;
   try {
-    const tree = await runtimeFingerprint(nodes, join(stage, 'runtime'));
-    const proof = receipt(request, player, tree);
+    const proof = receipt(
+      request,
+      player,
+      await runtimeInventory(nodes, stage),
+    );
     writeFileSync(join(stage, 'receipt.json'), proof, { flag: 'wx' });
     await owned(stage, request, proof, members);
     assert.ok(!distributionFolder(root), 'Destination occupied during staging');
@@ -131,7 +161,7 @@ export async function stageRuntime(out, request, verify) {
     target,
     /^(?:darwin-arm64|darwin-x64|darwin-universal|win32-x64)$/,
   );
-  const base = join(out, 'desktop-dev');
+  const base = join(out, request.steam ? 'desktop-steam' : 'desktop-dev');
   const root = join(base, target);
   const stage = join(base, '.' + target + '-stage');
   if (checkedBase(out, base))
@@ -147,12 +177,23 @@ export async function stageRuntime(out, request, verify) {
       ? await universalMembers(request)
       : stockMembers(request);
   const { player, files } = await checkedPlayer(out, request, verify);
-  const nodes = await runtimeLayout(request, members, files);
+  const packs = request.steam
+    ? await steamPlayer(files, target, request.config)
+    : undefined;
+  const nodes = {
+    runtime: await runtimeLayout(request, members, files),
+    depots: depotLayout(packs),
+  };
   if (action === 'audit') {
-    const expected = receipt(request, player, await runtimeFingerprint(nodes));
+    const expected = receipt(request, player, await runtimeInventory(nodes));
     assert.ok(checkedBase(out, base), 'Missing desktop output');
     await owned(root, request, expected, members);
-    return;
+    // The pinned archive members are still in memory. Hand off those exact bytes.
+    return {
+      runtime: nodes.runtime,
+      depots: nodes.depots,
+      parent: digest(expected),
+    };
   }
   assert.equal(action, 'build');
   if (!checkedBase(out, base)) mkdirSync(base);

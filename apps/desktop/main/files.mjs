@@ -1,52 +1,93 @@
-import { randomUUID } from 'node:crypto';
+import { hash, randomUUID } from 'node:crypto';
+import { constants } from 'node:fs';
 import { lstat, open, rename, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 
 const progress = 'hoof-and-yeet:fury';
 const legacy = progress + ':v1';
+const boot = 'kiln:boot';
 const keyboard = progress + ':keyboard';
+const sound = Symbol('private sound settings');
 const files = new Map([
   [progress, 'progress.kv'],
   [legacy, 'legacy.kv'],
-  ['kiln:boot', 'boot.kv'],
+  [boot, 'boot.kv'],
   [keyboard, 'keyboard.kv'],
+  [sound, 'sound.kv'],
 ]);
 const validText = (value) => value === null || typeof value === 'string';
 const validRevision = (n) => Number.isSafeInteger(n) && n > 0;
 
-async function read(file, key) {
+function identity(node) {
+  return node.dev + ':' + node.ino;
+}
+
+async function directory(root) {
+  const node = await lstat(root, { bigint: true });
+  if (!node.isDirectory()) throw new Error('Unsafe profile directory.');
+  return identity(node);
+}
+
+async function read(file, key, proof) {
   let handle;
+  let node;
   try {
-    const node = await lstat(file);
-    if (!node.isFile() || node.nlink !== 1)
+    node = await lstat(file, { bigint: true });
+    if (!node.isFile() || node.nlink !== 1n)
       throw new Error('Expected a private save file.');
-    handle = await open(file, 'r');
+    handle = await open(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
   } catch (error) {
     if (error.code === 'ENOENT') return { key, revision: 0, text: null };
     throw error;
   }
   try {
-    const raw = new TextDecoder('utf-8', { fatal: true }).decode(
-      await handle.readFile(),
-    );
-    // Legacy browser text stays opaque and read-only.
-    if (key === legacy) return { key, revision: 0, text: raw };
-    const { format, revision, text } = JSON.parse(raw);
-    if (format !== 1 || !validRevision(revision) || !validText(text))
-      throw new Error('Unrecognized save envelope.');
-    return { key, revision, text };
+    const actual = await handle.stat({ bigint: true });
+    if (identity(node) !== identity(actual) || actual.nlink !== 1n)
+      throw new Error('Expected a private save file.');
+    const bytes = await handle.readFile();
+    if (proof) proof.id = identity(node) + ':' + hash('sha256', bytes);
+    return decode(key, bytes, proof);
   } finally {
     await handle.close();
   }
 }
 
-// A damaged keymap must survive a campaign write. The player still gets this session's edits.
-async function hydrate(file, key) {
+function damagedEnvelope(proof, envelope) {
+  return proof && (envelope?.format === undefined || envelope.format === 1);
+}
+
+// Only content errors are recoverable. A private file must open, read and close safely.
+function decode(key, bytes, proof) {
+  let envelope;
   try {
-    return await read(file, key);
+    const raw = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    // Legacy browser text stays opaque and read-only.
+    if (key === legacy) return { key, revision: 0, text: raw };
+    envelope = JSON.parse(raw);
+    const { format, revision, text } = envelope;
+    if (format !== 1 || !validRevision(revision) || !validText(text))
+      throw new Error('Unrecognized save envelope.');
+    // The mirror needs a revision for openBoot's immediate write and the next bank.
+    if (key === boot && (versionOf(text) !== 1 || !validRevision(revision + 2)))
+      return unavailable(key);
+    return { key, revision, text };
   } catch (error) {
-    if (key !== keyboard) throw error;
-    return { key, revision: 0, text: null, blocked: true };
+    if (key !== boot && !damagedEnvelope(proof, envelope)) throw error;
+    return unavailable(key);
+  }
+}
+
+// Keep damaged records read-only. With no usable boot token the host counts no crash.
+function unavailable(key) {
+  return { key, revision: 0, text: null, blocked: true };
+}
+
+async function hydrate(file, key, proof) {
+  try {
+    return await read(file, key, proof);
+  } catch (error) {
+    if (key !== keyboard && key !== sound) throw error;
+    return unavailable(key);
   }
 }
 
@@ -84,6 +125,7 @@ function validJob(job) {
 function changed(previous, current) {
   return (
     previous?.blocked ||
+    current.blocked ||
     (previous?.revision ?? 0) !== current.revision ||
     (previous?.text ?? null) !== current.text
   );
@@ -141,21 +183,85 @@ async function acknowledge(root, job, known) {
   }
 }
 
+class DamagedDesktopCampaign extends Error {}
+
+/** Return null only for damaged bytes. Permission errors, links and future formats still abort. */
+export async function openDesktopRecords(files) {
+  try {
+    return await files.load();
+  } catch (error) {
+    if (error instanceof DamagedDesktopCampaign) return null;
+    throw error;
+  }
+}
+
+async function previousCopy(root, proof, known) {
+  const file = join(root, files.get(progress));
+  if (!proof?.id || proof.root !== (await directory(root)))
+    throw new Error('Campaign folder changed.');
+  const now = {};
+  const prior = {};
+  const current = await read(file, progress, now);
+  const backup = await read(file + '.previous', progress, prior);
+  if (
+    proof.id !== now.id ||
+    (proof.previous && proof.previous !== prior.id) ||
+    proof.root !== (await directory(root))
+  )
+    throw new Error('Checkpoint changed.');
+  if (!backup.text || (current.revision && backup.revision >= current.revision))
+    throw new Error('No older checkpoint.');
+  proof.previous = prior.id;
+  // Never teach the writer an older revision or replay the broken game's boot token.
+  const copy = new Map(known);
+  copy.set(progress, backup);
+  copy.set(boot, { key: boot, revision: 0, text: null });
+  return [...copy.values()];
+}
+
+async function openFiles(root, withSound, known, state) {
+  state.proof = undefined;
+  const proof = { root: await directory(root) };
+  const snapshot = await Promise.all(
+    [...files]
+      .filter(([key]) => withSound || key !== sound)
+      .map(([key, name]) =>
+        hydrate(join(root, name), key, key === progress ? proof : undefined),
+      ),
+  );
+  for (const entry of snapshot) known.set(entry.key, entry);
+  state.proof = proof;
+  const current = known.get(progress);
+  if (current.blocked)
+    throw new DamagedDesktopCampaign('Unrecognized save envelope.');
+  if (current.revision && current.text === null) current.blocked = true;
+  return snapshot;
+}
+
+async function inspectPrevious(root, known, state, tail) {
+  const { proof } = state;
+  if (state.closed || !proof) throw new Error('Profile unavailable.');
+  proof.protected = true;
+  await tail;
+  const rows = await previousCopy(root, proof, known);
+  if (state.closed || state.proof !== proof)
+    throw new Error('Profile unavailable.');
+  return rows;
+}
+
 /** Profile directory selected exclusively in main. A filename never crosses the bridge. */
-export function localFiles(root) {
+export function localFiles(root, { withSound = false } = {}) {
   const known = new Map();
   let tail = Promise.resolve();
-  let closed = false;
-  const load = async () => {
-    await tail;
-    const snapshot = await Promise.all(
-      [...files].map(([key, name]) => hydrate(join(root, name), key)),
-    );
-    for (const entry of snapshot) known.set(entry.key, entry);
-    return snapshot;
-  };
+  const state = { closed: false };
+  const load = () => tail.then(() => openFiles(root, withSound, known, state));
+  const previous = () => inspectPrevious(root, known, state, tail);
   const commit = (job) => {
-    if (closed)
+    if (
+      state.closed ||
+      state.proof?.protected ||
+      (!withSound && job?.key === sound)
+    )
       return Promise.resolve({
         revision: validJob(job) ? job.revision : 0,
         status: 'blocked',
@@ -166,8 +272,18 @@ export function localFiles(root) {
   };
   // Seal the queue before awaiting it. Renderer teardown may still send IPC.
   const close = () => {
-    closed = true;
+    state.closed = true;
     return tail;
   };
-  return { load, commit, close };
+  if (!withSound) return { load, previous, commit, close };
+  // A device-only write must still verify the campaign it was based on.
+  const unchanged = async (key) => {
+    const prior = known.get(key);
+    return Boolean(
+      prior &&
+      (await lstat(root)).isDirectory() &&
+      !changed(prior, await read(join(root, files.get(key)), key)),
+    );
+  };
+  return { load, previous, commit, close, sound, unchanged };
 }

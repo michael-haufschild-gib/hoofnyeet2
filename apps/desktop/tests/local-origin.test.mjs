@@ -62,6 +62,21 @@ void test('Local renderer resolves the entry, lazy module, versioned music and W
   assert.doesNotMatch(csp, /'unsafe-eval'/);
   assert.equal(await page.text(), sample[0].body);
 });
+void test('A player opened under a case variant of its parent still requires exact URL case', async (t) => {
+  const home = await mkdtemp(join(tmpdir(), 'fury-install-'));
+  t.after(() => rm(home, { recursive: true, force: true }));
+  // On case-sensitive volumes the second spelling creates a separate install.
+  await mkdir(join(home, 'Café QA'));
+  const root = join(home, 'Café qa', 'player');
+  await mkdir(root, { recursive: true });
+  await writeFile(join(root, 'index.html'), sample[0].body);
+  const reply = playerReply(root, [sample[0]]);
+  const page = await reply(new Request(sourceOrigin + '/'));
+  assert.equal(page.status, 200);
+  assert.equal(await page.text(), sample[0].body);
+  const other = await reply(new Request(sourceOrigin + '/INDEX.HTML'));
+  assert.equal(other.status, 404);
+});
 void test('Local renderer refuses stale queries, other origins, credentials and extra methods', async (t) => {
   const get = await fixture(t);
   for (const url of [

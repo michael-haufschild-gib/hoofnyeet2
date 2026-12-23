@@ -15,7 +15,12 @@ import {
 } from '../../../../packages/react/src/index';
 import type { FuryAudio } from '../audio/audio';
 import { HeldFrames } from '../debug';
-import { createFuryHost, type FuryServices, playingHost } from '../launch';
+import {
+  followFuryActivity,
+  createFuryHost,
+  type FuryServices,
+  playingHost,
+} from '../launch';
 import type { FuryKit, FuryTypes } from '../game';
 import { wireFuryPad } from '../input';
 import { FuryKeyboard } from '../keyboard';
@@ -200,17 +205,32 @@ function useRunLaunch(
   return { back, open, leave };
 }
 
+function useActivity(screen: Screen, onActivity: FuryServices['onActivity']) {
+  useEffect(() => {
+    if (!onActivity) return;
+    if (screen.kind !== 'run') return onActivity('title', 0);
+    if (screen.match)
+      return followFuryActivity(
+        screen.match.run,
+        screen.plan.watch === true,
+        onActivity,
+      );
+  }, [screen, onActivity]);
+}
+
 /** The brawl on the page's host: the title, and runs, sharing one canvas and one audio device. */
 function FuryPage({
   host,
   prefersReducedData,
   onSystemBack,
   sound,
+  onActivity,
 }: { host: PreparedHost } & Pick<
   FuryServices,
-  'prefersReducedData' | 'onSystemBack' | 'sound'
+  'prefersReducedData' | 'onSystemBack' | 'sound' | 'onActivity'
 >) {
   const [screen, setScreen] = useState<Screen>(TITLE);
+  useActivity(screen, onActivity);
   const { current, toggle, playback } = useTitleSave(
     host,
     screen.kind !== 'run',

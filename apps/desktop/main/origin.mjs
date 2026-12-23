@@ -45,50 +45,74 @@ function seek(header, bytes) {
   return { start, end };
 }
 
-// A changed package must fail even when Chromium asks for only part of the file.
-async function content(root, record) {
+/** Reuse an unchanged sibling’s validation. Always verify bytes selected for delivery. */
+export async function verifiedDesktopFile(root, record, previous) {
   const file = join(root, record.path);
-  const stat = await lstat(file);
+  const tracked = previous !== undefined;
+  const stat = await lstat(file, { bigint: tracked });
   if (
     !stat.isFile() ||
-    stat.nlink !== 1 ||
-    stat.size !== record.bytes ||
+    Number(stat.nlink) !== 1 ||
+    Number(stat.size) !== record.bytes ||
     (await realpath(file)) !== file
   )
     throw new Error('Unsafe packaged file.');
+  const stamp = tracked
+    ? [stat.dev, stat.ino, stat.ctimeNs, stat.mtimeNs].join(':')
+    : null;
+  if (stamp === previous) return { stamp };
   const body = await readFile(file);
-  if (createHash('sha256').update(body).digest('hex') !== record.digest)
+  if (
+    body.length !== record.bytes ||
+    createHash('sha256').update(body).digest('hex') !== record.digest
+  )
     throw new Error('Damaged packaged file.');
-  return body;
+  return { stamp, body };
 }
 
-async function response(root, record, request) {
+function fileHeaders(record, packBytes) {
+  const headers = new Headers();
+  if (packBytes) {
+    headers.set('Cache-Control', 'no-store');
+    headers.set('Cross-Origin-Resource-Policy', 'same-origin');
+    headers.set('Content-Security-Policy', "default-src 'none'; sandbox");
+    return headers;
+  }
+  const cache =
+    record.path === '/index.html'
+      ? 'no-cache'
+      : 'public, max-age=31536000, immutable';
+  headers.set('Cache-Control', cache);
+  headers.set('Content-Security-Policy', policy);
+  return headers;
+}
+
+/** Serve ordinary player files or bytes already checked under a pack grant. */
+export async function desktopFileReply(root, record, request, packBytes) {
   const { bytes, type } = record;
   const range = request.headers.get('range');
   const part = range ? seek(range, bytes) : undefined;
-  if (part === null)
-    return new Response(null, {
-      status: 416,
-      headers: { 'Content-Range': 'bytes */' + bytes },
-    });
-  const headers = new Headers({
-    'Content-Type': type,
-    'Content-Length': String(part ? part.end - part.start + 1 : bytes),
-    'Accept-Ranges': 'bytes',
-    'Content-Security-Policy': policy,
-    'X-Content-Type-Options': 'nosniff',
-    'Cache-Control':
-      record.path === '/index.html'
-        ? 'no-cache'
-        : 'public, max-age=31536000, immutable',
-  });
+  const headers = fileHeaders(record, packBytes);
+  if (part === null) {
+    headers.set('Cache-Control', 'no-store');
+    headers.set('Content-Range', 'bytes */' + bytes);
+    return new Response(null, { status: 416, headers });
+  }
+  headers.set('Content-Type', type);
+  headers.set(
+    'Content-Length',
+    String(part ? part.end - part.start + 1 : bytes),
+  );
+  headers.set('Accept-Ranges', 'bytes');
+  headers.set('X-Content-Type-Options', 'nosniff');
   if (part)
     headers.set(
       'Content-Range',
       'bytes ' + part.start + '-' + part.end + '/' + bytes,
     );
   try {
-    const data = await content(root, record);
+    // Always verify the full resource before slicing a range.
+    const data = packBytes ?? (await verifiedDesktopFile(root, record)).body;
     const body = part ? data.subarray(part.start, part.end + 1) : data;
     return new Response(request.method === 'HEAD' ? null : body, {
       status: part ? 206 : 200,
@@ -162,7 +186,8 @@ function pagesFor(records) {
 /** Build an exact URL table once. Runtime requests never select a filesystem path. */
 export function playerReply(root, records) {
   if (!lstatSync(root).isDirectory()) throw new Error('Unsafe packaged root.');
-  const base = realpathSync(root);
+  // Match the native resolver used by fs.promises.realpath for each file.
+  const base = realpathSync.native(root);
   const pages = pagesFor(records);
   return (request) => {
     if (request.method !== 'GET' && request.method !== 'HEAD')
@@ -172,7 +197,7 @@ export function playerReply(root, records) {
       });
     const record = pages.get(request.url) ?? retry(pages, request.url);
     return record
-      ? response(base, record, request)
+      ? desktopFileReply(base, record, request)
       : new Response(null, { status: 404 });
   };
 }

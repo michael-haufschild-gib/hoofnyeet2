@@ -1,0 +1,16 @@
+"lang"
+{
+    "english"
+    {
+        "tokens"
+        {
+            "#Fury_Title"   "Picking a fight"
+            "#Fury_Play"    "Kicking ass on level %level%"
+            "#Fury_Boss"    "Boss fight on level %level%"
+            "#Fury_Smash"   "Wrecking the bonus round after level %level%"
+            "#Fury_Pause"   "Resting both thumbs on level %level%"
+            "#Fury_Watch"   "Watching Buttercup wreck level %level%"
+            "#Fury_Results" "Counting the damage on level %level%"
+        }
+    }
+}

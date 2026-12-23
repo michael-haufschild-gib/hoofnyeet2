@@ -43,14 +43,30 @@ const samples = [
   'tooling/assets/source.mjs',
   'tooling/assets/mp3.mjs',
 ];
-function hashes(dir, names) {
+function sourceNames(dir, names) {
   const files = new Set();
   for (const pattern of names) {
     const found = globSync(pattern, { cwd: dir });
     assert.ok(found.length, 'missing input ' + pattern);
     for (const name of found) files.add(name);
   }
-  return [...files].sort(compareText).map((name) => {
+  return [...files].sort(compareText);
+}
+
+/** The complete ordered input lists shared by Studio builds and retained-place reviews. */
+export function studioSourceFiles() {
+  return {
+    native: sourceNames(app, [
+      'scripts/**/*.{ts,mjs,luau,py}',
+      'src/**/*.luau',
+      'tests/**/*.{ts,mjs,luau}',
+    ]),
+    game: sourceNames(repo, samples),
+  };
+}
+
+function hashes(dir, names) {
+  return names.map((name) => {
     const file = join(dir, name);
     assert.ok(lstatSync(file).isFile(), name);
     return { name, digest: digest(readFileSync(file)) };
@@ -59,13 +75,10 @@ function hashes(dir, names) {
 function samplesNow() {
   const problems = staleCatalog(join(repo, 'games/fury'));
   assert.equal(problems.length, 0, problems.join('\n'));
+  const files = studioSourceFiles();
   return {
-    native: hashes(app, [
-      'scripts/**/*.{ts,mjs,luau,py}',
-      'src/**/*.luau',
-      'tests/**/*.{ts,mjs,luau}',
-    ]),
-    game: hashes(repo, samples),
+    native: hashes(app, files.native),
+    game: hashes(repo, files.game),
     node: process.versions.node,
     sharp: local('sharp').versions,
   };

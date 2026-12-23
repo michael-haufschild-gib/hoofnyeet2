@@ -51,7 +51,7 @@ Serve `dist/` at the site root over HTTPS. Keep the same origin so players can c
 
 ### Offline desktop player
 
-Run `pnpm build:player --target desktop` to assemble the local game and `pnpm build:player audit --target desktop` to check it against a fresh build. See [desktop launch and save checks](apps/desktop/README.md) for the pinned runtime and the separate rehearsal profile.
+Run `pnpm build:player --target desktop` to assemble the local game and `pnpm build:player audit --target desktop` to check it against a fresh build. See [desktop launch and save checks](apps/desktop/README.md) for the pinned runtime and the separate rehearsal profile. For a private Steam rehearsal, provide the [approved release inputs](apps/desktop/STEAM.md) and run `pnpm package:steam --target win32-x64` or `pnpm package:steam --target darwin-universal`. These commands stage unsigned files on this machine.
 
 ### Installed mobile players
 
@@ -64,6 +64,10 @@ Run `pnpm build:player --target youtube` to assemble a local Playables ZIP. The 
 ### Local Roblox Studio build
 
 Follow the [tool setup and Studio checks](apps/roblox/README.md) on an Apple Silicon Mac. The [Luau replay runner](tooling/portable/README.md) checks the same recording set as the browser rules. Once that passes, `pnpm build:roblox` writes a private place under `output/roblox/`. Run `pnpm build:roblox audit` to check its contents. Saves last for the server session. The rehearsal runs silently and exits outside Studio.
+
+### Check local builds
+
+Run `node tooling/build/release/review.mjs` to compare the local players, wrappers and optional store packages with their source files. The [release review](tooling/build/release/README.md) explains missing or stale evidence and the device, signing and rollback checks still needed before publication.
 
 ## Test
 
